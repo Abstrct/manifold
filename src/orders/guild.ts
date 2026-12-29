@@ -72,10 +72,41 @@ export function guildSession(identity: Identity, device: Device) {
   return { read, close }
 }
 
+type Member = Pick<Identity, 'playerId' | 'address' | 'guildId'>
+export function sameMembers(expected: readonly Member[], actual: readonly Member[]) {
+  const members = new Map(expected.map((i) => [i.playerId, i]))
+  return (
+    expected.length === actual.length &&
+    members.size === expected.length &&
+    new Set(actual.map((i) => i.playerId)).size === actual.length &&
+    new Set(actual.map((i) => i.address)).size === actual.length &&
+    actual.every(
+      (i) =>
+        !!i.playerId &&
+        !!i.address &&
+        members.get(i.playerId)?.address === i.address &&
+        members.get(i.playerId)?.guildId === i.guildId,
+    )
+  )
+}
+
+/** A check for an interrupted birth never resubmits it. The same guest may be
+ * offered explicitly if the guild hasn't acknowledged that request. */
+export class Unanswered extends Error {
+  constructor(readonly retry: boolean) {
+    super('Guild registration pending.')
+  }
+}
+
 export type GrowthGuard = {
   signal: AbortSignal
   check: () => Promise<void>
   current: () => boolean
+  manual?: {
+    members: readonly Member[]
+    resume?: string
+    sending: () => void
+  }
 }
 type Join = {
   name: string
@@ -84,16 +115,37 @@ type Join = {
   expected?: readonly string[]
   guard?: GrowthGuard
 }
-export async function guestConnection(signal: AbortSignal, join?: Join, requested?: string) {
+export async function guestConnection(signal: AbortSignal, join?: Join, requested?: string, listenOnly = false) {
   if (!navigator.locks || !globalThis.indexedDB || !crypto.subtle) {
     throw new Error('Guests need HTTPS or localhost and browser storage.')
   }
   return navigator.locks.request('structs.echo.join', { signal }, async () => {
     const all = await listGuests()
+    signal.throwIfAborted()
+    const manual = join?.guard?.manual
+    if (join && manual) {
+      const pending = all.filter((g) => !g.playerId)
+      if (
+        !sameMembers(
+          manual.members,
+          all.filter((g) => g.playerId),
+        ) ||
+        join.replicant !== !!manual.members.length ||
+        (manual.resume
+          ? pending.length !== 1 ||
+            pending[0].address !== manual.resume ||
+            pending[0].guildId !== join.guildId ||
+            pending[0].name !== join.name
+          : pending.length !== 0)
+      )
+        throw Error('Saved player inventory changed.')
+      requested = manual.resume
+    }
     // A timed invitation is for one new name. Resuming an unresolved birth
     // belongs to the existing recovery flow, never to a fresh invitation.
     if (
       join?.guard &&
+      !manual &&
       (!join.expected?.length || !join.replicant || all.some((g) => !g.playerId || g.name === join.name))
     )
       throw Error('Saved player inventory changed.')
@@ -127,7 +179,7 @@ export async function guestConnection(signal: AbortSignal, join?: Join, requeste
     ) {
       throw new Error(`Reconnect ${previous.name} first. Its signup is still pending.`)
     }
-    if (!previous && join) {
+    if (join && (!previous || manual?.resume)) {
       if (!join.name) join.name = 'Manifold-' + hex.encode(crypto.getRandomValues(new Uint8Array(4)))
       if (!/^[\p{L}\d_-]{3,20}$/u.test(join.name) || /^\d+-\d+$/.test(join.name)) {
         throw new Error('Use 3–20 letters, digits, hyphens or underscores for a public name.')
@@ -143,25 +195,29 @@ export async function guestConnection(signal: AbortSignal, join?: Join, requeste
     const { address, pubkey, guildId, name } = guest
     const device: Device = { wallet: 'guest', address, pubkey }
     let identity = await identify('guest', address)
+    signal.throwIfAborted()
     if (guest.playerId && identity?.playerId !== guest.playerId) {
       throw new Error('The network could not confirm this saved player.')
     }
     // An interrupted join uses the original key. The guild's proxy join is
     // idempotent. A pending response is never treated as a player ID.
-    if (!identity && (!guest.sent || Date.now() - guest.sent > 3_600_000)) {
+    const retry = !guest.sent || Date.now() - guest.sent > 3_600_000
+    if (!identity && listenOnly) throw new Unanswered(retry)
+    if (!identity && retry) {
       const signature = await signText(address, `GUILD${guildId}ADDRESS${address}NONCE0`)
       const firstSend = guest.unclaimed
       if (join?.guard) {
-        if (!firstSend || !join.guard.current()) throw Error('Growth interrupted.')
+        if ((!firstSend && !manual?.resume) || !join.guard.current()) throw Error('Growth interrupted.')
         await join.guard.check()
       }
       signal.throwIfAborted()
       await updateGuest(guest, { unclaimed: false })
       if (join?.guard && (signal.aborted || !join.guard.current())) {
-        await updateGuest(guest, { unclaimed: true })
+        if (firstSend) await updateGuest(guest, { unclaimed: true })
         throw Error('Growth interrupted.')
       }
       signal.throwIfAborted()
+      manual?.sending()
       await request(endpoint(guildId) + '/auth/signup', {
         primary_address: address,
         username: name,
@@ -185,11 +241,13 @@ export async function guestConnection(signal: AbortSignal, join?: Join, requeste
       await updateGuest(guest, { sent: Date.now() })
     }
     for (let poll = 0; !identity && poll < 16; poll++) {
+      signal.throwIfAborted()
       await delay(2_000)
       signal.throwIfAborted()
       identity = await identify('guest', address)
     }
     if (!identity) throw new Error(`Guild registration pending. Reconnect ${name} in a minute to check again.`)
+    if ((manual || listenOnly) && identity.guildId !== guildId) throw Error('Guild identity mismatch.')
     if (!guest.playerId) await updateGuest(guest, { playerId: identity.playerId, unclaimed: false })
     return { device, identity }
   })

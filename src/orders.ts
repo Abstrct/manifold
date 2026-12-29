@@ -1,4 +1,4 @@
-import { guestConnection, guildSession, type GrowthGuard } from './orders/guild'
+import { guestConnection, guildSession, sameMembers, type GrowthGuard } from './orders/guild'
 import { listGuests, loadGuest, type Device } from './orders/keys'
 import { id, identify, type Identity, type WalletName } from './orders/protocol'
 import { type Order } from './orders/messages'
@@ -7,6 +7,7 @@ import { checkOrder, reconcile, submit, submitRelay, type Receipt } from './orde
 import type { RelayIntent } from './accord-term'
 
 export { getGuest, listGuests, type Guest } from './orders/keys'
+export { Unanswered } from './orders/guild'
 export { type Identity, type WalletName } from './orders/protocol'
 export { type Order } from './orders/messages'
 export { orderError } from './orders/errors'
@@ -32,8 +33,8 @@ function register(device: Device, identity: Identity, signal: AbortSignal): Iden
 
 /** Restore completed bodies only. This path cannot enroll a player or retry
  * an interrupted signup. One unavailable body leaves its siblings usable. */
-export async function reconnectBodies(requested?: ReadonlySet<string>): Promise<Identity[]> {
-  const { signal } = lifetime
+export async function reconnectBodies(requested?: ReadonlySet<string>, stop?: AbortSignal): Promise<Identity[]> {
+  const signal = stop ? AbortSignal.any([lifetime.signal, stop]) : lifetime.signal
   const guests = (await listGuests()).filter(
     (guest) => guest.playerId && (!requested || requested.has(guest.playerId)),
   )
@@ -75,6 +76,14 @@ export async function joinGuest(
 ): Promise<Identity> {
   const signal = guard ? AbortSignal.any([lifetime.signal, guard.signal]) : lifetime.signal
   if (expected?.some((id) => !connected.has(id))) throw new Error('Connection closed.')
+  const manual = guard?.manual
+  const current = guard?.current
+  if (manual && guard && current) {
+    const present = () =>
+      sameMembers(manual.members, Array.from(connected.values(), (s) => s.identity)) && current()
+    if (!present()) throw Error('Growth interrupted.')
+    guard = { ...guard, current: present }
+  }
   const { device, identity } = await guestConnection(signal, {
     name: name.trim().normalize('NFC'),
     guildId,
@@ -82,6 +91,16 @@ export async function joinGuest(
     expected,
     guard,
   })
+  const saved = register(device, identity, signal)
+  defaultId = saved.playerId
+  return saved
+}
+
+/** Look only for the original answer. No signup, even for an old request. */
+export async function recoverGuest(address: string, stop: AbortSignal): Promise<Identity> {
+  if (!address) throw Error('Choose a saved guest.')
+  const signal = AbortSignal.any([lifetime.signal, stop])
+  const { device, identity } = await guestConnection(signal, undefined, address, true)
   const saved = register(device, identity, signal)
   defaultId = saved.playerId
   return saved
