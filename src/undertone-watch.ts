@@ -4,8 +4,10 @@ import { observe, type Sample } from './undertone-read'
 
 type Listening = Listen & { cancel: AbortController }
 type Note = { at: number; text: string }
+export type Round = { id: number; started: number; due?: number }
 export type Reading = {
   report?: Sample
+  round?: Round
   log: Note[]
   frames: Map<string, number>
 }
@@ -92,12 +94,16 @@ export function useWatch(muted: ReadonlySet<string>) {
     }
     async function read() {
       if (!rule || !alive() || ++rounds > 15) return
+      const started = Date.now()
       try {
         const sample = await observe(rule, cancel.signal)
         if (!alive()) return
-        keep((prev) => include(prev, sample, muted))
+        const wait = !!sample.guild || (!rule.hand && sample.power) ? 20_000 : 45_000
+        const next = Date.now() + wait
+        const round: Round = { id: rounds, started, due: rounds < 15 && next < at + span ? next : undefined }
+        keep((prev) => ({ ...include(prev, sample, muted), round }))
         tick(Date.now())
-        timer = window.setTimeout(read, !!sample.guild || (!rule.hand && sample.power) ? 20_000 : 45_000)
+        if (round.due) timer = window.setTimeout(read, wait)
       } catch {
         if (alive()) end('The watch slipped out of reach.')
       }
@@ -129,6 +135,7 @@ export function useWatch(muted: ReadonlySet<string>) {
     guild: recent(last.report?.guild, now),
     hand: recent(last.report?.hand, now),
     power: recent(last.report?.power, now),
+    round: last.round,
     log: last.log,
     frames: last.frames,
     read: !!last.report,

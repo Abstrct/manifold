@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ArrowRight, Ear, Eye, Maximize2, Minimize2, Square, VolumeX } from 'lucide-react'
+import { ArrowRight, Ear, Eye, Fingerprint, Maximize2, Minimize2, Square, VolumeX } from 'lucide-react'
 import type { Being } from './being'
 import { read } from './model'
 import {
@@ -23,6 +23,8 @@ import {
 import { useSweep, sweep } from './undertone-sound'
 import { useWatch } from './undertone-watch'
 import UndertoneField from './undertone-field'
+import Focus from './undertone-focus'
+import { resultLine, type Calibration } from './undertone-anticipate'
 import './undertone.css'
 
 export { UndertoneDoor } from './undertone-door'
@@ -50,6 +52,14 @@ type Choice = {
 
 export default function Undertone({ being, quiet }: Room) {
   const { m, hands, linked } = being
+  const [, sync] = useState(0)
+  useEffect(() => {
+    const changed = (e: StorageEvent) => {
+      if (!e.key || e.key === 'echo.bodyBearings' || e.key.startsWith('echo.voices.')) sync((n) => n + 1)
+    }
+    window.addEventListener('storage', changed)
+    return () => window.removeEventListener('storage', changed)
+  }, [])
   const allowed = linked && !m.preview
   const voices: Voice[] = allowed
     ? m.identities.flatMap((i) => {
@@ -67,7 +77,16 @@ export default function Undertone({ being, quiet }: Room) {
   const muted = new Set(voice ? list('voices.' + voice.id + '.' + guild + '.muted') : [])
   const family = new Set([...m.identities.map((i) => i.playerId), ...list('bodyBearings')])
   // A link, roster, source or muted contact changing ends the old visit.
-  const key = [choice, guild, voice?.id || '', ...voices.map((v) => v.id + ':' + v.guild), ...muted].join('/')
+  const key = [
+    choice,
+    guild,
+    voice?.id || '',
+    ...voices.map((v) => v.id + ':' + v.guild),
+    'local',
+    ...family,
+    'muted',
+    ...muted,
+  ].join('/')
   return <Visit key={key} {...{ being, quiet, voice, guild, voices, choose, muted, family }} />
 }
 
@@ -79,6 +98,8 @@ function Visit({ being, quiet, voice, guild, voices, choose, muted, family }: Ro
   const [listen, hear] = useState(false)
   const [wide, expand] = useState(false)
   const [pinned, pinHand] = useState(false)
+  const [detail, probe] = useState(false)
+  const [summary, summarize] = useState<Calibration>()
   const visit = useWatch(muted),
     { rule, hand, power, read: sampled } = visit
   const now = rule ? visit.now : being.now
@@ -94,7 +115,7 @@ function Visit({ being, quiet, voice, guild, voices, choose, muted, family }: Ro
   const field = projected(pulse, layer, solo)
   const audible = !!rule && listen && h.active && !h.mix.still
   const until = rule ? rule.at + span : 0
-  const { current, failed } = useSweep(h, field, audible ? until : 0)
+  const { current, failed } = useSweep(h, field, audible && !detail ? until : 0)
   const active = !!rule
   const localOnly = !jobs && !hand
   const pin = voice && being.hands.find((h) => h.id === voice.id)?.body
@@ -141,6 +162,7 @@ function Visit({ being, quiet, voice, guild, voices, choose, muted, family }: Ro
     if (!active) {
       hear(false)
       expand(false)
+      probe(false)
       pinHand(false)
       select('both')
       focus(undefined)
@@ -151,6 +173,7 @@ function Visit({ being, quiet, voice, guild, voices, choose, muted, family }: Ro
     focus(undefined)
     select('both')
     hear(audio)
+    summarize(undefined)
     visit.start({ hand: voice?.id, guild })
   }
   function toggle() {
@@ -174,23 +197,46 @@ function Visit({ being, quiet, voice, guild, voices, choose, muted, family }: Ro
           : h.scanning || h.relayGate.speaking || (h.caption?.priority || 0) >= 70
             ? 'I yield to my hands.'
             : 'Listening…'
+  const mast = (
+    <header>
+      <div className="be-brow">
+        <i className={active && sampled && (group || hand || power) ? 'be-lit' : ''} />
+        Undertone <span>/</span> {guildName(guild)}
+      </div>
+      {active && (
+        <div className="un-time">
+          <time>{clock(until - now)}</time>
+          <button type="button" className="be-link" onClick={visit.stop}>
+            <Square size={14} />
+            End watch
+          </button>
+        </div>
+      )}
+    </header>
+  )
+  if (rule && detail && visit.round)
+    return (
+      <section className="un-room be-page un-deep" aria-label="Guild work watch">
+        {mast}
+        <Focus
+          moment={{ ...visit.round, guild: group, power }}
+          guild={!!voice}
+          family={family}
+          muted={muted}
+          now={now}
+          until={until}
+          h={h}
+          quiet={quiet}
+          audible={audible}
+          back={() => probe(false)}
+          toggle={toggle}
+          summarize={summarize}
+        />
+      </section>
+    )
   return (
     <section className={'un-room be-page' + (wide ? ' un-wide' : '')} aria-label="Guild work watch">
-      <header>
-        <div className="be-brow">
-          <i className={active && sampled && (group || hand || power) ? 'be-lit' : ''} />
-          Undertone <span>/</span> {guildName(guild)}
-        </div>
-        {active && (
-          <div className="un-time">
-            <time>{clock(until - now)}</time>
-            <button type="button" className="be-link" onClick={visit.stop}>
-              <Square size={14} />
-              End watch
-            </button>
-          </div>
-        )}
-      </header>
+      {mast}
       <div className="un-intro">
         <div>
           <h1 className="be-heading">{title}</h1>
@@ -255,12 +301,23 @@ function Visit({ being, quiet, voice, guild, voices, choose, muted, family }: Ro
               {wide ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
               {wide ? 'Show details' : 'Expand field'}
             </button>
+            {!!visit.round && (group || power) && (
+              <button className="be-button un-pattern" onClick={() => probe(true)}>
+                <Fingerprint size={16} />
+                Follow a pattern
+              </button>
+            )}
           </div>
         )}
       </div>
       {visit.message && (
         <p className="be-small un-after" role="status">
           {visit.message}
+        </p>
+      )}
+      {summary && !!(summary.lost + summary.total) && (
+        <p className="be-small un-after" role="status">
+          Last exercise · {resultLine(summary)}
         </p>
       )}
       <div className="un-field">

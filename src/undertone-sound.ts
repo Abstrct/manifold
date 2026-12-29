@@ -51,7 +51,7 @@ export function texture(mark: Mark) {
   return out
 }
 
-function permitted(h: Mind['hearing'], until: number) {
+export function permitted(h: Mind['hearing'], until: number) {
   const gate = h.relayGate,
     now = Date.now()
   return (

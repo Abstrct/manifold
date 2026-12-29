@@ -23,6 +23,27 @@ const root=createRoot(document.getElementById('app'))
 const id='1-12',fixtureGuild='0-5'
 const saved=Date.now
 Date.now=()=>saved()+(window.options.offset||0)
+// Keep the normal watch cadence and cancellation logic, but allow a
+// test to release the next scheduled round while advancing local time.
+const later=window.setTimeout.bind(window),cancel=window.clearTimeout.bind(window)
+let nextRead
+window.setTimeout=(f,delay,...args)=>{
+  if(window.options.manual&&(delay===20000||delay===45000)){
+     if(nextRead)throw Error('overlapping requests')
+     nextRead={f,delay}
+     return -500
+  }
+  return later(f,delay,...args)
+}
+window.clearTimeout=(id)=>{if(id===-500)nextRead=undefined;else cancel(id)}
+window.advance=async()=>{
+ const {f,delay}=nextRead
+ nextRead=undefined
+ window.options.offset=(window.options.offset||0)+delay
+ window.options.step=(window.options.step||0)+1
+ await f()
+}
+window.scheduled=()=>!!nextRead
 let active=false
 window.show=(state={})=>{
  Object.assign(window.options,state)
@@ -56,6 +77,23 @@ const mock = {
    if(window.options.broken || window.options.noPage && scope==='guild')throw Error('unavailable')
    const row=(object_id,player_id,category)=>({object_id,player_id,category,block_start:'9810',challenge:'do-not-store'})
    const hand=[row('5-10','1-12','BUILD'),row('5-22','1-12','MINE')]
+   const opts=window.options
+   if(opts.manual){
+     const step=opts.step||0
+     const ring=(n,k='MINE',start='9800',slot=n)=>({...row('5-'+slot,'1-'+n,k),block_start:String(start)})
+     const sequence=[
+       [ring(16),ring(17),ring(18),ring(21,'REFINE',9900)],
+       [ring(17),ring(18),ring(21,'REFINE',10003),ring(31,'BUILD',10004)],
+       [ring(16),ring(18),ring(21,'REFINE',10003),ring(31,'BUILD',10004)],
+       [ring(23,'BUILD',10029),ring(24,'BUILD',10029),ring(25,'BUILD',10029)],
+       [],[]
+     ]
+     const view=sequence[step]
+     const field=view?[...hand,...view,ring(19,'RAID')].map(v=>v.category==='RAID'?{...v,object_id:'9-19'}:v):
+       Array.from({length:100},(_,i)=>ring(2000+i%51,i<91?'BUILD':'MINE',9200+i,3000+i))
+     const height=String(10000+10*(step===5?4:step))
+     return {data:scope==='hand'?hand:field,meta:{chain_id:'structstestnet-111',data_ready:true,models:{work:{height,ready:true}},required_models:['work'],height,indexed_height:height,observed_tip:height}}
+   }
    const rows=scope==='hand'?hand:[...hand,row('5-14','1-16','REFINE'),row('9-55','1-58','RAID'),row('5-15','1-19','BUILD')]
    return {data:rows,meta:{chain_id:'structstestnet-111',data_ready:true,models:{work:{height:'10000',ready:true}},required_models:['work'],height:'10000',indexed_height:'10000',observed_tip:'10001'}}
  }`,
@@ -108,7 +146,8 @@ async function fits(p, label) {
   if (process.env.UNDERTONE_SCREENSHOTS === '1')
     await p.screenshot({ path: '.private/undertone-probe/' + label + '.png' })
 }
-test('observe, isolate and release a guild without an order, including missing readings and mobile', async (t) => {
+async function rehearsal(t) {
+  let draw = '125555500'
   const files = await bundle(),
     entry = files.find((v) => v.isEntry),
     css = files.find((v) => v.fileName.endsWith('.css'))
@@ -163,7 +202,7 @@ test('observe, isolate and release a guild without an order, including missing r
         headers: { 'access-control-allow-origin': '*' },
         json: {
           success: true,
-          data: { guild_id: u.pathname.split('/')[3], total_load_p: '125555500', total_capacity_p: '225666600' },
+          data: { guild_id: u.pathname.split('/')[3], total_load_p: draw, total_capacity_p: '225666600' },
         },
       })
     }
@@ -181,6 +220,17 @@ test('observe, isolate and release a guild without an order, including missing r
   })
   await p.goto(host)
   await shows(p, 'Listen for 5 min')
+  return {
+    p,
+    reads,
+    errors,
+    setDraw: (value) => {
+      draw = String(value)
+    },
+  }
+}
+test('observe, isolate and release a guild without an order, including missing readings and mobile', async (t) => {
+  const { p, reads, errors } = await rehearsal(t)
   await fits(p, 'ready390')
   assert.deepEqual(reads, [])
   assert.deepEqual(await p.evaluate(() => window.traffic), [])
@@ -252,5 +302,158 @@ test('observe, isolate and release a guild without an order, including missing r
     await p.evaluate(() => Object.values(localStorage).some((v) => /do-not-store|synthetic|10000/.test(v))),
     false,
   )
+  assert.deepEqual(errors, [])
+})
+
+test('the guild pattern game follows a voice, a task, a wave and public draw using the ordinary watch alone', async (t) => {
+  const { p, reads, errors, setDraw } = await rehearsal(t)
+  const noSecrets = async () => {
+    const text = await p.locator('.un-focus').innerText()
+    assert.doesNotMatch(text, /1-16|1-17|1-18|5-21|do-not-store|synthetic|structstestnet|credential|transaction/i)
+  }
+  const advance = async () => {
+    const old = reads.length
+    await p.evaluate(() => window.advance())
+    assert.equal(reads.length, old + 1)
+  }
+  const privateReads = () => p.evaluate(() => window.traffic.length)
+  await p.evaluate(() => localStorage.setItem('echo.voices.1-12.0-5.muted', '["1-19"]'))
+  await state(p, { manual: true })
+  await click(p, 'Watch silently')
+  await shows(p, '4 other hands')
+  await click(p, 'Follow a pattern')
+  await shows(p, 'A field of strangers.')
+  await shows(p, '3 voices · Mining · one cycle')
+  await noSecrets()
+  await fits(p, 'pattern390')
+  assert.deepEqual(await p.evaluate(() => window.audio), [])
+  await click(p, 'Voice')
+  await shows(p, 'Voice 1 comes through.')
+  await click(p, 'Listen')
+  await p.waitForFunction(() => window.audio.some((n) => n > 0 && n < 0.86))
+  await shows(p, 'Five taps · Voice 1 · Stone')
+  await click(p, '55%')
+  await click(p, 'Out of view')
+  await shows(p, 'Voice 1 · Out of view · 55%')
+  await click(p, 'Compare by ear')
+  await shows(p, 'Which one repeats?')
+  assert.ok(await find(p, 'First · Voice 1').isDisabled())
+  await fits(p, 'practice390')
+  await p.waitForFunction(() => !document.querySelector('.un-pairs button')?.disabled, undefined, {
+    timeout: 8000,
+  })
+  await p.keyboard.press('ArrowRight')
+  await shows(p, 'of 1 recognized')
+  await click(p, 'Another pair')
+  await shows(p, 'Which one repeats?')
+  await click(p, 'End practice')
+  await shows(p, 'Voice 1 · Out of view · 55%')
+  await click(p, 'Wave')
+  await shows(p, 'A shared start.')
+  await click(p, 'Task')
+  await click(p, 'Draw')
+  assert.equal(reads.length, 1)
+  assert.equal(await privateReads(), 2)
+  await advance()
+  await shows(p, 'Voice 1 is out of view.')
+  await shows(p, 'I heard it coming.')
+  await shows(p, '1 of 1 matched.')
+  await click(p, '95%')
+  await click(p, 'In view')
+  await advance()
+  await shows(p, 'Voice 1 returns.')
+  await shows(p, '2 of 2 matched.')
+  await noSecrets()
+  await fits(p, 'return390')
+  await click(p, 'Task')
+  await shows(p, 'The same task returns.')
+  await click(p, 'In view')
+  await advance()
+  await shows(p, 'The task faded.')
+  await shows(p, 'I was surprised.')
+  await click(p, 'Wave')
+  await shows(p, 'A shared start.')
+  await p.setViewportSize({ width: 1370, height: 945 })
+  await p.evaluate(() => (document.querySelector('.be-scroll').scrollTop = 0))
+  await fits(p, 'pattern1370')
+  await click(p, 'At least half')
+  await advance()
+  await shows(p, 'The wave faded.')
+  await click(p, 'Chorus')
+  await shows(p, 'No other voices in view.')
+  await click(p, 'No entrance')
+  await advance()
+  await shows(p, 'The trace breaks.')
+  await shows(p, '1 guess set aside.')
+  await advance()
+  await shows(p, '51 voices · 100 tasks')
+  await noSecrets()
+  await state(p, { move: true })
+  await fits(p, 'full1370')
+  const shell = p.locator('.un-shell canvas')
+  await p.waitForFunction(() => {
+    const c = document.querySelector('.un-shell canvas')
+    return (
+      c &&
+      c
+        .getContext('2d')
+        .getImageData(0, 0, c.width, c.height)
+        .data.some((v) => v > 0)
+    )
+  })
+  const center = await shell.evaluate((c) => {
+    const angle = Math.PI * 2 * ((9 * 0.61803398875) % 1) - Math.PI / 2
+    return {
+      x: c.clientWidth * (0.5 + (Math.cos(angle) * 205) / 566),
+      y: c.clientHeight * (0.5 + (Math.sin(angle) * 205) / 502),
+    }
+  })
+  await shell.click({ position: center })
+  await shows(p, 'Voice 9 comes through.')
+  await p.setViewportSize({ width: 320, height: 700 })
+  await fits(p, 'full320')
+  await click(p, 'Hear again')
+  await p.waitForTimeout(150)
+  await state(p, { alert: true })
+  await p.waitForTimeout(250)
+  const early = await p.evaluate(() => window.audio.length)
+  await p.waitForTimeout(300)
+  assert.equal(await p.evaluate(() => window.audio.length), early)
+  await state(p, { alert: false, move: false })
+  await click(p, 'Return to field')
+  await shows(p, 'Last exercise')
+  await click(p, 'Follow a pattern')
+  await shows(p, 'A field of strangers.')
+  assert.equal(await p.getByText('1 guess set aside.').count(), 0)
+  assert.equal(reads.length, 7)
+  assert.equal(await privateReads(), 14)
+  await p.evaluate(() => {
+    localStorage.setItem('echo.voices.1-12.0-5.muted', '["1-19","1-20"]')
+    window.dispatchEvent(new StorageEvent('storage', { key: 'echo.voices.1-12.0-5.muted' }))
+  })
+  await shows(p, 'Listen for 5 min')
+  assert.equal(await p.evaluate(() => window.scheduled()), false)
+  await state(p, { preview: true })
+  await click(p, 'Watch silently')
+  await click(p, 'Follow a pattern')
+  await shows(p, 'Below every hand.')
+  assert.equal(await find(p, 'Chorus').count(), 0)
+  await click(p, 'More')
+  setDraw(125558500)
+  await advance()
+  await shows(p, 'More pull.')
+  await shows(p, '3 W more')
+  await shows(p, 'I heard it coming.')
+  await click(p, 'Same or less')
+  await advance()
+  await shows(p, 'The draw holds.')
+  assert.equal(await privateReads(), 14)
+  assert.equal(reads.length, 10)
+  await fits(p, 'publicPattern320')
+  await p.evaluate(() => window.dispatchEvent(new Event('manifold-rest')))
+  await shows(p, 'Listen for 5 min')
+  assert.equal(await p.evaluate(() => window.scheduled()), false)
+  assert.deepEqual(await p.evaluate(() => Object.keys(localStorage)), ['echo.voices.1-12.0-5.muted'])
+  assert.deepEqual(await p.evaluate(() => Object.keys(sessionStorage)), [])
   assert.deepEqual(errors, [])
 })
