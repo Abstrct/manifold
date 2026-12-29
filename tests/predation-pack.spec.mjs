@@ -14,6 +14,7 @@ const sources = [
   'strategy',
   'raid-log',
   'rival',
+  'ambush-returns',
   'campaign',
   'predation-history',
   'predation-field',
@@ -238,15 +239,13 @@ test('exact assignment matches exhaustive search for 180 irregular home, relay, 
     for (const [i, h] of hands.entries()) {
       h.hold = h.guardHold = undefined
       h.limit = locks[Math.floor(i / 3)]
-      h.worlds = h.worlds
-        .slice(0, 5)
-        .map((w, k) => ({
-          ...w,
-          owner: k === 4 ? 'rival.2' : w.owner,
-          rank: rand(100),
-          risk: rand(85),
-          hold: rand(6) === 0 ? 'Held' : undefined,
-        }))
+      h.worlds = h.worlds.slice(0, 5).map((w, k) => ({
+        ...w,
+        owner: k === 4 ? 'rival.2' : w.owner,
+        rank: rand(100),
+        risk: rand(85),
+        hold: rand(6) === 0 ? 'Held' : undefined,
+      }))
     }
     const o = {
       ...defaults(board),
@@ -469,6 +468,61 @@ test('a late interruption vetoes unsent orders, never substitutes, and releases 
     assert.equal(x.issued.length, 0, String(alter))
     assert.equal(x.held.size, 0, String(alter))
   }
+})
+test('a measured guarded return can close a named Pack route before the vote or at the send boundary', async () => {
+  function share(x) {
+    const { GuardedShelf } = x.environment['./ambush-returns']
+    const { read, write } = x.environment['./model']
+    const elsewhere = new GuardedShelf(read, write)
+    for (const [i, t] of x.targets.entries()) {
+      // One former rival has a new world. The other world has a new owner.
+      const site = i ? { ...t, ownerId: '1-98' } : { ...t, planetId: '2-98' }
+      assert.ok(
+        elsewhere.keep('inert-pack', '1-13', site, {
+          uncertain: false,
+          sent: 1920 + i * 10,
+          shots: 2,
+          result: { outcome: 'withdrew', ore: 0, height: 1923 + i * 10 },
+        }),
+      )
+    }
+  }
+  const early = setup()
+  const shown = early.sample()
+  assert.equal(shown.pack.lines.length, 2)
+  share(early)
+  assert.equal(shown.launch(), false)
+  assert.equal(early.sample().pack.lines.length, 0)
+  assert.deepEqual(early.issued, [])
+  const late = setup()
+  let prepared = false
+  late.behavior.hook = () => {
+    if (!prepared) share(late)
+    prepared = true
+  }
+  assert.ok(late.sample().launch())
+  await flush()
+  assert.ok(prepared)
+  assert.deepEqual(late.issued, [])
+  assert.equal(late.held.size, 0)
+  assert.deepEqual(late.m.campaign.lessons, [])
+  const returning = setup()
+  assert.ok(returning.sample().launch())
+  await flush()
+  assert.equal(returning.issued.length, 2)
+  share(returning)
+  assert.equal(returning.m.campaign.readGuarded().length, 2)
+  returning.m.campaign.withdrawPack('trial')
+  await returning.advance(10000)
+  assert.deepEqual(
+    returning.issued
+      .slice(2)
+      .map((o) => o.planetId)
+      .sort(),
+    ['2-11', '2-12'],
+  )
+  await returning.advance(10000)
+  assert.equal(returning.held.size, 0)
 })
 test('one newly guarded line and a fresh incomplete home each hold the pair before departure', async () => {
   for (const fault of ['guard', 'home', 'reserve']) {

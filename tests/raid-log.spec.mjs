@@ -230,6 +230,7 @@ test('patrol authority expires during preflight, stop all releases reservations 
     },
   }
   const { CampaignController, canPatrol } = load('campaign.ts', {
+    './ambush-returns': load('ambush-returns.ts', { './strategy': strategy }),
     './instinct': load('instinct.ts'),
     './model': {
       read: (key, initial) => storage.get(key) ?? initial,

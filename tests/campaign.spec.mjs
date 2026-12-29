@@ -11,6 +11,7 @@ test('standing raid orders stay scoped to each opt-in fleet', async (t) => {
       'export const read=(k,v)=>globalThis.scene.storage.get(k)??v; export const write=(k,v)=>globalThis.scene.storage.set(k,v)',
     'strategy.ts': `
       export const defaultRaidPolicy={risk:45,minOre:1,yieldBias:50}
+      export const encounterCycles=300
       export const raidHold=p=>p.hold
       export const protectHome=(_p,_policy,obligations)=>obligations?.duty
       export const protectedWorld=(_p,t,c)=>c.memories.some(m=>m.label==='World · Ally'&&(m.planetId===t.planetId||m.playerId===t.ownerId))

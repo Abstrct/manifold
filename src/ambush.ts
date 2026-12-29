@@ -1,7 +1,7 @@
 import type { Player } from './network'
 import type { CampaignFleet } from './campaign'
 import type { Row } from './predation-field'
-import type { RaidTarget } from './strategy'
+import { encounterCycles, type RaidTarget } from './strategy'
 import type { Visit } from './sortie'
 import { guardHold, richest } from './challenge'
 
@@ -126,7 +126,7 @@ export function options(
         (memories.some(
           (m) =>
             (m.world === t.planetId || m.rival === t.ownerId) &&
-            (row.body?.height ?? 0) - m.height < 300 &&
+            (row.body?.height ?? 0) - m.height < encounterCycles &&
             m.outcome !== 'held',
         )
           ? 'I only just visited this rival.'

@@ -32,6 +32,7 @@ for (const name of [
   'conductor-build',
   'energy',
   'strategy',
+  'ambush-returns',
   'instinct',
   'campaign',
   'shifts',

@@ -77,6 +77,7 @@ function FleetPlan({ p, exerciseOnly, now }: { p: Player; exerciseOnly: boolean;
             ? 'Another task is in progress'
             : undefined,
     lessons: exerciseOnly ? [] : c.lessons,
+    guarded: exerciseOnly ? [] : c.guarded,
     avoid: Object.entries(c.fleets).flatMap(([key, value]) =>
       key !== id && value.enabled && value.reserved ? [value.reserved] : [],
     ),

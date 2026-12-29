@@ -6,7 +6,7 @@ import ts from 'typescript'
 
 // Exercise the actual thresholds and clock. No browser, signer or transport.
 const store = new Map()
-const modules = { './raid-log': {} }
+const modules = { './raid-log': {}, './strategy': { encounterCycles: 300 } }
 for (const name of ['predation-history', 'challenge', 'ambush']) {
   const js = ts.transpileModule(readFileSync(new URL('../src/' + name + '.ts', import.meta.url), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },

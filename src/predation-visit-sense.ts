@@ -5,7 +5,7 @@ import { readOrbit, type Orbit } from './accord-orbit'
 import { currentHome } from './last-ore'
 import { canPatrol } from './campaign'
 import { verifiedPledges, dutyFor, reserveFor } from './collective'
-import { raidHold } from './strategy'
+import { encounterCycles, raidHold, remainingCycles } from './strategy'
 import { read } from './model'
 import type { Side, Memory } from './predation-visit-log'
 import { expect, owns, type Seat, type Visit } from './predation-visit-mark'
@@ -121,6 +121,9 @@ export function ready(
     'I cannot verify my protections.',
   )
   const branch = new Map<string, number>()
+  // A late return may reach storage before another window repaints. This
+  // gate belongs to departure alone. A recall never passes through ready().
+  const guarded = side === 'guest' ? m.campaign.readGuarded() : []
   for (const [i, s] of v.seats.entries()) {
     if (i < 2 !== (side === 'host')) {
       expect(
@@ -188,9 +191,17 @@ export function ready(
     expect(
       !m.campaign.lessons.some(
         (r) =>
-          m.state.height - r.height < 300 &&
+          m.state.height - r.height < encounterCycles &&
           (r.target.planetId === target.world || r.target.ownerId === target.id),
-      ),
+      ) &&
+        !guarded.some(
+          (r) =>
+            (r.world === target.world || r.rival === target.id) &&
+            remainingCycles(
+              Math.min(local.height, m.state.height, fresh?.[i]?.height ?? local.height),
+              r.height,
+            ) > 0,
+        ),
       'Our last encounter is still too close.',
     )
   }

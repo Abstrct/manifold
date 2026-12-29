@@ -263,6 +263,7 @@ export default function Predation({ being: b, quiet }: Props) {
     [mode, tab] = useState<Mode>('Openings')
   const [small, prefer] = useState(false)
   const [timing, startTiming] = useState(false)
+  const [returnKey, chooseReturn] = useState('')
   const lastPair = crossing(b)
   const now = Date.now()
   const inventory = read<unknown>('bodyBearings', [])
@@ -319,15 +320,19 @@ export default function Predation({ being: b, quiet }: Props) {
     if (p === 'Lessons' || p === 'Pack' || panel === 'Pack') stop()
   }
   const current = target && stamped(target, now)
-  const closed =
+  const local =
     mine &&
     row &&
     (panel === 'Openings' || panel === 'Lessons') &&
     m.state.chainId === CHAIN &&
     read<string>('active', '') === 'linked' &&
     m.identities.some((h) => h.playerId === row.id)
-      ? holds(m.campaign.records, row.id, now)
-      : []
+  const closed = local ? holds(m.campaign.records, row.id, now) : []
+  const members = new Set(m.identities.map((h) => h.playerId))
+  const hands = new Set(b.hands.map((h) => h.id))
+  const returns = local
+    ? (m.campaign.guarded ?? []).filter((v) => members.has(v.playerId) && hands.has(v.playerId))
+    : []
   const remembered = target && closed.some((f) => f.options.some((t) => sameView(t, target))) ? target : undefined
   const headline = !mine
     ? 'What do they see in me?'
@@ -392,7 +397,9 @@ export default function Predation({ being: b, quiet }: Props) {
             {panel === 'Lessons'
               ? closed.length
                 ? 'Why did I stay?'
-                : 'Which loss should change me?'
+                : returns.length
+                  ? 'What did we bring home?'
+                  : 'Which loss should change me?'
               : panel === 'Replies'
                 ? 'I rehearse their answer.'
                 : headline}
@@ -626,7 +633,15 @@ export default function Predation({ being: b, quiet }: Props) {
         )}
       </div>
       {panel === 'Lessons' && row ? (
-        <Study key={row.id} b={b} row={row} watching={!!run} closed={closed} remembered={remembered} />
+        <Study
+          key={row.id}
+          b={b}
+          row={row}
+          watching={!!run}
+          closed={closed}
+          remembered={remembered}
+          guarded={returns.length ? { records: returns, selected: returnKey, choose: chooseReturn } : undefined}
+        />
       ) : (
         <>
           {panel === 'Replies' && row && target ? (
@@ -662,7 +677,21 @@ export default function Predation({ being: b, quiet }: Props) {
               {!ambush.active && (
                 <Challenge b={b} row={row} watching={watching} selected={world} choose={select} />
               )}
-              <Ambush b={b} row={row} watch={ambush} small={small} select={(id) => pick(row.id, id)} />
+              <Ambush
+                b={b}
+                row={row}
+                watch={ambush}
+                small={small}
+                select={(id) => pick(row.id, id)}
+                study={
+                  returns.length && !watching
+                    ? () => {
+                        chooseReturn('')
+                        turn('Lessons')
+                      }
+                    : undefined
+                }
+              />
               <DuelView b={b} row={row} watching={watching} />
             </div>
           )}

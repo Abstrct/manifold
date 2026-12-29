@@ -107,6 +107,7 @@ function patrol(t) {
   const timing = [],
     checks = { update: (p) => p }
   const strategy = {
+    encounterCycles: 300,
     defaultRaidPolicy: { risk: 45, minOre: 1, yieldBias: 40 },
     raidHold: (p) => (p.visitor ? 'A fleet is visiting.' : null),
     rankTargets: (_, targets, ctx) =>
@@ -117,6 +118,7 @@ function patrol(t) {
   const { CampaignController } = load(
     'campaign',
     {
+      './ambush-returns': load('ambush-returns', { './strategy': strategy }),
       './instinct': instinct,
       './model': { read: (key, fallback) => tab.get(key) ?? fallback, write: (key, v) => tab.set(key, v) },
       './strategy': strategy,

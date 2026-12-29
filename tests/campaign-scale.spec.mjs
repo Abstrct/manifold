@@ -78,6 +78,7 @@ function exercise(t, { open = false, guilds = 1, failed = false } = {}) {
     notices = []
   const mind = {
     state: {
+      chainId: 'isolated-mind',
       height: template.height,
       bodies: profiles,
       bodyStatus: Object.fromEntries(ids.map((id) => [id, 'live'])),
@@ -157,16 +158,19 @@ function exercise(t, { open = false, guilds = 1, failed = false } = {}) {
   }
   const strategy = load('strategy', { './network': api, './orders': api, './orders/protocol': api })
   const log = load('raid-log', { './strategy': strategy })
+  const guarded = load('ambush-returns', { './strategy': strategy })
+  const model = {
+    read: (key, initial) => store.get(key) ?? initial,
+    write: (key, value) => store.set(key, value),
+  }
   const { CampaignController } = load('campaign', {
+    './ambush-returns': guarded,
     './instinct': load('instinct', {}),
     react: {},
     './network': api,
     './strategy': strategy,
     './raid-log': log,
-    './model': {
-      read: (key, initial) => store.get(key) ?? initial,
-      write: (key, value) => store.set(key, value),
-    },
+    './model': model,
     './collective': { readPledges: () => [], reserveFor: () => 0, dutyFor: () => undefined },
   })
   const c = new CampaignController(
@@ -193,10 +197,12 @@ function exercise(t, { open = false, guilds = 1, failed = false } = {}) {
     strategy,
     ids,
     view: () => c.view(),
-    sync: () =>
-      c.sync(mind, async () => {
+    otherTab: new guarded.GuardedShelf(model.read, model.write),
+    sync: (
+      execute = async () => {
         throw Error('Unexpected order')
-      }),
+      },
+    ) => c.sync(mind, execute),
     queries,
     surfaces,
     commands,
@@ -614,4 +620,120 @@ test('a guarded opportunity claims the fleet, route and branch until a single ha
   x.sync()
   assert.equal(x.view().belief('4-1', 1).available, 1)
   assert.equal(x.commands.length, 0)
+})
+
+const visit = {
+  uncertain: false,
+  sent: 2001,
+  shots: 3,
+  result: { outcome: 'won', height: 2005, ore: 2 },
+}
+async function twoGuards(t) {
+  const x = exercise(t)
+  const [first, other] = x.mind.bodies
+  for (const [i, p] of x.mind.bodies.entries()) {
+    x.mind.identities[i].guildId = p.guildId
+    p.ore = 0
+    p.height = 2005
+  }
+  const read = x.api.lcd
+  x.api.lcd = async (path) => {
+    const data = await read(path)
+    if (data.Struct) {
+      data.Struct.operatingAmbit = 'land'
+      data.structAttributes.health = '6'
+    }
+    return data
+  }
+  const at = Date.now()
+  for (const p of [first, other]) x.view().scoutTagged(p.id, false, 'ambush.' + p.id)
+  await flush()
+  const seen = x.view().fleets[first.id].targets[0]
+  const reserve = (p) =>
+    x.view().reserveApproach(p, seen, 'ambush.' + p.id, at, { minOre: 1, risk: 30, reserve: 100 })
+  const slot = reserve(first)
+  assert.ok(slot)
+  assert.equal(slot.check(first, seen, false), 9)
+  return { x, first, other, seen, slot, reserve }
+}
+test('a terminal ambush closes an already-cached sighting for every hand and expires from its return height', async (t) => {
+  const { x, first, other, seen, slot, reserve } = await twoGuards(t)
+  assert.deepEqual(x.view().guarded, [])
+  slot.release(false, visit)
+  slot.release(false, { ...visit, sent: 1990, result: { ...visit.result, height: 1991 } })
+  assert.equal(x.view().guarded.length, 1)
+  assert.equal(x.view().guarded[0].playerId, first.id)
+  assert.equal(x.view().guarded[0].rival, seen.ownerId)
+  assert.equal(x.view().guarded[0].world, seen.planetId)
+  assert.equal(x.view().guarded[0].ore, 2)
+  assert.deepEqual(x.view().lessons, [])
+  assert.ok(x.view().records.every((f) => !f.report))
+  const reading = (p) =>
+    x
+      .view()
+      .warRow(p.id)
+      .targets.find((v) => v.planetId === seen.planetId)
+  for (const p of [first, other]) {
+    assert.equal(reading(p).blocked, 'Recent ambush return')
+    assert.equal(reading(p).learned.count, 0)
+  }
+  assert.equal(reserve(other), undefined)
+  first.height = 2305
+  other.height = 2304
+  assert.equal(reading(first).blocked, 'Command Ship on station')
+  assert.equal(reading(other).blocked, 'Recent ambush return')
+  assert.equal(reserve(other), undefined)
+  other.height++
+  const second = reserve(other)
+  assert.ok(second)
+  assert.equal(second.check(other, seen, false), 9)
+  second.release(false, { uncertain: false, shots: 0, hold: 'Closed.' })
+  assert.equal(x.view().guarded.length, 1)
+  assert.deepEqual(x.commands, [])
+})
+
+test('a measured sibling return from a different tab reaches the final ambush check before its storage event', async (t) => {
+  const { x, first, other, seen, slot } = await twoGuards(t)
+  assert.ok(x.otherTab.keep(x.mind.state.chainId, other.id, { ...seen, planetId: '2-9001' }, visit))
+  assert.deepEqual(x.view().guarded, [], 'a delayed storage event has not repainted the room')
+  assert.equal(slot.check(first, seen, false), undefined, 'the rival has just moved to another world')
+  slot.release(true, visit)
+  assert.deepEqual(
+    x.view().guarded.map((r) => r.playerId),
+    [other.id],
+    'a doubtful settlement adds no evidence',
+  )
+  assert.match(x.view().warRow(first.id).hold, /later home reading/)
+  assert.deepEqual(x.commands, [])
+})
+
+test('an automatic sibling patrol refuses its unsent move on a late guarded return, without selecting a substitute', async (t) => {
+  const x = exercise(t, { open: true })
+  const [p, peer] = x.mind.bodies
+  p.height = 2304
+  const checks = []
+  x.sync(async (order, label, id, signal, permit) => {
+    checks.push([order.kind, id, permit()])
+    x.otherTab.keep(
+      x.mind.state.chainId,
+      peer.id,
+      {
+        ownerId: '1-9999',
+        planetId: order.planetId,
+        name: 'Test world',
+      },
+      visit,
+    )
+    if (permit()) x.commands.push(order)
+    return { status: 'busy' }
+  })
+  x.view().start(p.id, { tag: 'watch', until: Date.now() + 90000, reserve: 100 })
+  await flush()
+  assert.deepEqual(checks, [['move', p.id, true]])
+  assert.equal(x.view().guarded.length, 1)
+  assert.equal(x.view().fleets[p.id].enabled, false)
+  assert.deepEqual(x.commands, [])
+  assert.equal(x.held.size, 0)
+  assert.equal(x.view().records[0].disposition, 'hold')
+  assert.deepEqual(x.view().lessons, [])
 })

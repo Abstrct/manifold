@@ -68,6 +68,7 @@ export function garden(clock = Date.now) {
         warRow: () => ({}),
         records: [],
         lessons: [],
+        readGuarded: () => [],
         fleets: {},
         safeguards: { limit: 2 },
         belief: () => ({ available: 2 }),

@@ -17,6 +17,8 @@ import {
   type Intent,
 } from './instinct'
 import { capture, review, type Forecast, type PolicyVersion } from './raid-log'
+import { GuardedShelf, guardedKey } from './ambush-returns'
+import type { Visit } from './sortie'
 import {
   defaultRaidPolicy,
   findTargets,
@@ -179,6 +181,7 @@ export class CampaignController {
   private sessions = new Map<string, Session>()
   private policies = read<Record<string, RaidPolicy>>('raidPolicy', {}) || {}
   private lessons = read<Lesson[]>('raidLessons', []) || []
+  private returns = new GuardedShelf(read, write)
   private versions = read<PolicyVersion[]>('raidVersions', [])
   private records = read<Forecast[]>('raidRecords', [])
   private searches = new Map<string, Sweep>()
@@ -291,6 +294,7 @@ export class CampaignController {
         pack.minOre > 1_000_000)
     )
       return false
+    this.returns.invalidate()
     const p = this.mind.state.bodies[draft.reserve]
     if (this.watchGuard(p)) return false
     const lines: WarLine[] = []
@@ -524,6 +528,12 @@ export class CampaignController {
     this.releaseGuard?.()
     this.disperse()
   }
+  invalidateReturns() {
+    this.returns.invalidate()
+  }
+  private guarded() {
+    return this.returns.entries(this.mind.state.chainId, this.mind.identities)
+  }
   view() {
     const { rule, at } = principle()
     return {
@@ -552,6 +562,11 @@ export class CampaignController {
       belief: this.belief,
       fleets: this.fleets,
       lessons: this.lessons,
+      guarded: this.guarded(),
+      readGuarded: () => {
+        this.returns.invalidate()
+        return this.guarded()
+      },
       versions: this.versions,
       records: this.records,
       policy: this.policy,
@@ -764,6 +779,7 @@ export class CampaignController {
       identities,
       memories,
       lessons: this.lessons,
+      guarded: this.guarded(),
       policy,
       withdraw: !!(this.sessions.get(id)?.line && this.war?.exit),
       avoid,
@@ -811,7 +827,6 @@ export class CampaignController {
       t.observedAt < sweep.searchedAt ||
       t.observedAt > now ||
       now - t.observedAt >= 90000 ||
-      this.warRow(id).hold ||
       !t.guildId ||
       this.mind.identities.some(
         (i) => i.playerId === t.ownerId || i.guildId === t.guildId || i.planetId === t.planetId,
@@ -836,16 +851,32 @@ export class CampaignController {
       )
     )
       return
+    this.returns.invalidate()
+    const current = this.warRow(id)
+    if (
+      current.hold ||
+      !current.targets.some(
+        (v) => v.planetId === t.planetId && v.ownerId === t.ownerId && v.blocked === 'Command Ship on station',
+      )
+    )
+      return
+    const chain = this.mind.state.chainId
+    const destination = { ownerId: t.ownerId, planetId: t.planetId, name: t.name }
     const claim = { id, fleet: p.fleetId, branch: p.substationId || '', planet: t.planetId }
     this.approach = claim
     this.update(id, { tag: undefined, searchedAt: undefined })
-    const release = (uncertain: boolean) => {
+    let released = false
+    const release = (uncertain: boolean, visit?: Visit) => {
+      if (released) return
+      released = true
       if (uncertain) this.missingVisits.set(id, { ...claim, until: Date.now() + 90000 })
       if (this.approach === claim) this.approach = undefined
+      if (!uncertain && visit && this.returns.keep(chain, id, destination, visit)) this.render()
     }
     const check = (actor: Player, seen: RaidTarget, away: boolean) => {
       if (
         this.approach !== claim ||
+        this.mind.state.chainId !== chain ||
         this.sessions.has(id) ||
         this.war?.active ||
         this.catching ||
@@ -868,6 +899,7 @@ export class CampaignController {
         )
       )
         return
+      if (!away) this.returns.invalidate()
       const ctx = this.context(id)
       const local = limits(read<Record<string, RaidPolicy> | null>('raidPolicy', null)?.[id])
       const memory = this.mind.protection ? this.mind.protection() : ctx.memories
@@ -1334,6 +1366,7 @@ export class CampaignController {
       if (kind === 'move' && planetId === s.home) return true
       if (s.line && (!this.war?.active || this.war.exit || !this.guardReady(this.war))) return false
       if (!this.packAllows(s, p, target, kind === 'completeRaid' ? 'seize' : 'depart')) return false
+      if (kind === 'move') this.returns.invalidate()
       const ctx = this.context(s.id)
       // Re-read pins here. A different tab may have added a friend while
       // this one was waiting for an order, before its storage event arrived.
@@ -1657,11 +1690,16 @@ export function useCampaign(mind: Source, execute: Execute) {
   useLayoutEffect(() => controller.sync(mind, execute))
   useLayoutEffect(() => {
     function changed(e: StorageEvent) {
-      if (!e.key || e.key === 'echo.' + principleKey) render()
+      if (!e.key || guardedKey(e.key)) {
+        controller.invalidateReturns()
+        render()
+        return
+      }
+      if (e.key === 'echo.' + principleKey) render()
     }
     window.addEventListener('storage', changed)
     return () => window.removeEventListener('storage', changed)
-  }, [])
+  }, [controller])
   useLayoutEffect(() => () => controller.close(), [controller])
   return controller.view()
 }

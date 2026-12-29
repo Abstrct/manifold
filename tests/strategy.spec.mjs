@@ -104,6 +104,74 @@ test('policy changes rank the same observations without drift and use shared out
   assert.ok(rankTargets(exposed, [target], context())[0].risk > base.risk)
 })
 
+test('a guard falling never opens a second line for this hand or a sibling before cycle 300', async () => {
+  const event = {
+    playerId: sibling.id,
+    world: target.planetId,
+    rival: target.ownerId,
+    name: target.name,
+    departure: 2000,
+    height: 2020,
+    shots: 3,
+    outcome: 'won',
+    ore: 2,
+  }
+  const base = rankTargets(me, [target], context())[0]
+  assert.equal(base.blocked, undefined)
+  for (const [i, outcome] of ['won', 'won', 'lost', 'withdrew'].entries())
+    for (const playerId of [me.id, sibling.id]) {
+      const guarded = [{ ...event, outcome, playerId, ore: i ? 0 : 2 }]
+      const rank = (delta, patch = {}, more = {}) =>
+        rankTargets(
+          { ...me, height: event.height + delta },
+          [{ ...target, ...patch }],
+          context({ guarded, ...more }),
+        )[0]
+      for (const patch of [{}, { planetId: '2-992' }, { ownerId: '1-992' }]) {
+        for (const delta of [-12, 0, 1, 299]) {
+          const wait = rank(delta, patch)
+          assert.equal(wait.blocked, 'Recent ambush return')
+          assert.equal(wait.constraint, wait.blocked)
+          assert.equal(wait.score, 0)
+          assert.equal(wait.risk, base.risk)
+          assert.deepEqual(wait.learned, base.learned)
+        }
+        assert.equal(rank(300, patch).blocked, undefined)
+      }
+      assert.equal(rank(299, { planetId: '2-992', ownerId: '1-992' }).blocked, undefined)
+      assert.equal(rank(299, { guarded: true, away: false }).blocked, 'Recent ambush return')
+      assert.equal(rank(300, { guarded: true, away: false }).blocked, 'Command Ship on station')
+      assert.equal(rank(299, {}, { avoid: [target.planetId] }).blocked, 'Already targeted')
+      assert.equal(rank(299, { guildId: me.guildId }).blocked, 'My guild')
+      assert.equal(rank(299, {}, { replay: true }).blocked, undefined, 'no rewriting an older reading')
+      const prior = rank(299)
+      assert.equal(
+        rank(302, prior, { replay: true }).blocked,
+        prior.blocked,
+        'held readings remain held in replay',
+      )
+      assert.equal(rank(302, prior).blocked, undefined, 'a fresh ranking reads the new cycle')
+      assert.equal(
+        rank(302, {}, { lessons: [{ target, height: 2050, ore: 4, outcome: 'won' }] }).blocked,
+        'Recent encounter',
+        'a more recent ordinary lesson still applies',
+      )
+    }
+  let sensed = 0
+  const { findTargets } = strategy({
+    guildRead: async () => [
+      { id: target.ownerId, planet_id: '2-994', ore: '40', under_attack: '0' },
+      { id: '1-998', planet_id: target.planetId, ore: '40', under_attack: '0' },
+    ],
+    lcd: async () => {
+      sensed++
+      throw Error('Should not read a held rival')
+    },
+  })
+  assert.deepEqual(await findTargets({ ...me, height: 2319 }, context({ guarded: [event] })), [])
+  assert.equal(sensed, 0)
+})
+
 const owner = () => ({
   Player: { id: '1-33', planetId: '2-33', guildId: sibling.guildId, fleetId: '9-33' },
   gridAttributes: { ore: '12' },

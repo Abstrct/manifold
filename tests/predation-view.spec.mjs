@@ -6,7 +6,11 @@ import { readFileSync, existsSync } from 'node:fs'
 import { build } from 'vite'
 import { chromium } from '@playwright/test'
 const mock = {
-  'hearing.ts': `export function cancelAuditions(){}; export const sound={play:(...args)=>window.chimes.push(args),say:text=>window.words.push(text)}`,
+  'hearing.ts': `export function cancelAuditions(){}; export const sound={
+    play:(...args)=>window.chimes.push(args),say:text=>window.words.push(text),
+    get ctx(){return window.ear},get outer(){return window.ear?{}:undefined},
+    readThought(text){window.readings.push(text);return ()=>window.readings.push('release')}
+  }`,
   'orders.ts': `
     export async function guildRead(path,id){
       if(window.trial && path.includes('category=raid_status'))return window.trial.returns()
@@ -24,6 +28,8 @@ const mock = {
   'network.ts': `
     export const LCD='https://isolated-hunt.invalid'
     export async function readTypes(){return new Map()}
+    export function generatorSource(){throw Error('No live power source')}
+    export function readGeneratorSupply(){throw Error('No live power read')}
     export async function readPlayer(id){if(window.trial)return window.trial.read(id);throw Error('No physical movement')}
     export async function scoutPlanet(id){
       if(window.trial)return window.trial.world(id)
@@ -56,6 +62,8 @@ const fixture = `
  import {createRoot} from 'react-dom/client'
  import {useSortie} from './sortie-view'
  import {CampaignController} from './campaign'
+ import {MindContext} from './model'
+ import {Tactics} from './tactics'
  import {capture,review} from './raid-log'
  import {rankTargets,defaultRaidPolicy} from './strategy'
  import './style.css'
@@ -103,6 +111,7 @@ const fixture = `
    const choice=window.trial?{plan:{risk:35,minOre:1,reserve:100},observeOnly:window.silent}:undefined
    const self={purpose:window.purpose,roles:{'1-1':window.calling}}
    window.rethink=draw
+   if(window.fleetPlan)return <MindContext.Provider value={{...m,bodies:[bodies[0]]}}><Tactics/></MindContext.Provider>
    return <Predation being={{m,hands,self,choice,linked:!m.preview,now:Date.now()}} quiet/>
  }
  function draw(){
@@ -119,6 +128,8 @@ const fixture = `
 `
 const approach = `
  function setup(){
+   m.state.chainId=CHAIN
+   localStorage.setItem('echo.active',JSON.stringify('linked'))
    const h=bodies[0], gun={type:8,id:'5-701',locationId:h.fleetId,built:true,online:true,hp:3,ambit:'land'}
    h.mine.online=false
    h.structs[0].hp=h.structs[0].maxHp=6
@@ -133,6 +144,21 @@ const approach = `
      structs:hull?[{type:1,id:'5-'+i,locationId:'9-'+i,ambit:'land',built:true,online:true,hp:hull,maxHp:6}]:[]})
    window.trial={
      again(){ draw() },
+     guarded(){return c.view().guarded},
+     sense(n){
+       m.state.height=n
+       for(const hand of bodies)Object.assign(hand,{height:n,observedAt:Date.now()})
+       draw()
+     },
+     listen(){
+       window.readings=[]
+       window.signals=[]
+       m.hearing.mix={voice:true,level:0.45,pitch:1,width:1,mono:false}
+       window.ear={state:'running',createBuffer:(_,n)=>({getChannelData:()=>new Float32Array(n)}),
+         createBufferSource:()=>({connect(){},disconnect(){},playbackRate:{},start(){window.signals.push('sound')},stop(){window.signals.push('rest')}})}
+       draw()
+     },
+     urgent(){m.hearing.caption={priority:80};draw()},
      after(ms){
        const clock=Date.now
        Date.now=()=>clock()+ms
@@ -332,7 +358,7 @@ test('Hunt shares scouts, cancels its own listeners, compares replies and adopts
 })
 
 test('Ambush hears one choice, protects a sibling guild, and remembers a single measured visit on a phone', async (t) => {
-  const { p, origin, button, click, errors } = await open(t)
+  const { p, origin, button, click, screen, errors } = await open(t)
   await p.setViewportSize({ width: 390, height: 844 })
   const url = origin + '/?ambush#predation'
   await p.goto(url)
@@ -393,6 +419,80 @@ test('Ambush hears one choice, protects a sibling guild, and remembers a single 
     await p.locator('.am').screenshot({ path: '.private/accord-dist/ambush-desktop.png' })
   }
   assert.ok(await within())
+  const returned = await p.evaluate(() => window.trial.guarded())
+  assert.deepEqual(returned, [
+    {
+      playerId: '1-1',
+      world: '2-55',
+      rival: '1-55',
+      name: 'Star 55',
+      departure: 16001,
+      height: 16005,
+      shots: 3,
+      outcome: 'won',
+      ore: 2,
+    },
+  ])
+  const book = () => p.evaluate(() => JSON.stringify(Object.entries(localStorage)))
+  const before = await book()
+  await click('Study shared returns')
+  const trace = p.getByRole('region', { name: 'Guarded return' })
+  await trace.getByText(/Waiting for Vela to sense this return/).waitFor()
+  await p.evaluate(() => window.trial.sense(16005))
+  await trace.getByText(/Vela · 2 ore seized/).waitFor()
+  await trace.getByText(/Star 55 · 3 volleys · 4 cycles away/).waitFor()
+  await trace.getByText(/holds for 300/).waitFor()
+  assert.equal(
+    (await p.locator('.pr-total b').allTextContents())[0],
+    '3',
+    'guarded results stay out of ordinary policy learning',
+  )
+  await click('Trace the guarded return')
+  await trace.getByRole('status').filter({ hasText: 'Vela. Star 55' }).waitFor()
+  await p.getByLabel('Read through').selectOption('1-2')
+  await trace.getByText(/Star 2 holds for 300/).waitFor()
+  await p.setViewportSize({ width: 320, height: 740 })
+  await screen('guarded-return')
+  if (process.env.GUARDED_PREVIEW === '1') await trace.screenshot({ path: '.private/guarded-mobile.png' })
+  assert.deepEqual(await p.locator('.pr-total b').allTextContents(), ['0', '0', '0', '0', '0', '0'])
+  await p.evaluate(() => {
+    window.trial.sense(16301)
+    window.trial.listen()
+  })
+  await trace.getByText(/Star 2 holds for 4 more cycles/).waitFor()
+  await click('Hear the guarded return')
+  await p.evaluate(() => window.trial.sense(16304))
+  await trace.getByText(/Star 2 holds for 1 more cycle/).waitFor()
+  await p.waitForFunction(() => window.readings.some((t) => t.includes('Star 2 holds for 1 more cycle')), null, {
+    timeout: 12000,
+  })
+  assert.match(await p.evaluate(() => window.readings[0]), /Vela.*Star 55.*2 ore seized/)
+  await p.evaluate(() => window.trial.urgent())
+  await p.waitForFunction(() => window.signals.at(-1) === 'rest')
+  assert.deepEqual(await p.evaluate(() => window.signals), ['sound', 'rest', 'sound', 'rest'])
+  await p.evaluate(() => window.trial.sense(16305))
+  await trace.getByText(/pause has passed for Star 2/).waitFor()
+  await p.setViewportSize({ width: 1320, height: 860 })
+  await screen('guarded-return-desktop')
+  if (process.env.GUARDED_PREVIEW === '1') await trace.screenshot({ path: '.private/guarded-desktop.png' })
+  assert.equal(await book(), before)
+  assert.deepEqual(await p.evaluate(() => [window.sent.length, window.looks.length]), [5, 2])
+  await p.evaluate(() => {
+    window.fleetPlan = true
+    window.trial.sense(16304)
+  })
+  const plan = p.locator('.plan')
+  const former = plan.getByRole('button', { name: /Star 55/ })
+  await former.click()
+  await plan.getByText('Recent ambush return', { exact: true }).waitFor()
+  await click('Rehearse')
+  await former.waitFor({ state: 'detached' })
+  assert.equal(await plan.getByText('Recent ambush return').count(), 0)
+  await click('Return to fleets')
+  await p.evaluate(() => window.trial.sense(16305))
+  await former.click()
+  await plan.getByText('Command Ship on station', { exact: true }).waitFor()
+  assert.equal(await book(), before)
   await p.reload()
   await p
     .locator('.am-past')
@@ -400,8 +500,101 @@ test('Ambush hears one choice, protects a sibling guild, and remembers a single 
     .waitFor()
   assert.deepEqual(await p.evaluate(() => [window.sent.length, window.looks.length]), [0, 0])
   assert.equal(await button('Stop ambush').count(), 0)
+  assert.deepEqual(await p.evaluate(() => window.trial.guarded()), returned)
+  await p.evaluate(() => window.trial.sense(16304))
+  await click('Lessons')
+  await trace.getByText(/Vela holds for 1 more cycle/).waitFor()
+  await p.evaluate(() => window.mirror())
+  await trace.waitFor({ state: 'detached' })
+  assert.deepEqual(await p.evaluate(() => [window.sent.length, window.looks.length]), [0, 0])
   assert.deepEqual(errors, [])
 })
+
+test('an unverified Ambush and old notes with no departure never become a shared return', async (t) => {
+  const { p, origin, click, errors } = await open(t)
+  await p.goto(origin + '/?ambush#predation')
+  await p.evaluate(() => {
+    window.trial.returns = () => []
+  })
+  await click('Ambush once with Vela')
+  const key = 'echo.ambush.v1.1-1'
+  await p.waitForFunction((key) => {
+    const note = JSON.parse(localStorage.getItem(key))?.[0]
+    return note?.outcome === 'unknown' && note.shots === 3
+  }, key)
+  assert.deepEqual(await p.evaluate(() => window.trial.guarded()), [])
+  await click('Lessons')
+  await p.locator('.pr-total').waitFor()
+  assert.equal(await p.locator('.ph-return').count(), 0)
+  await p.evaluate((key) => {
+    const [note] = JSON.parse(localStorage.getItem(key))
+    localStorage.setItem(key, JSON.stringify([{ ...note, outcome: 'won', ore: 4 }]))
+  }, key)
+  await p.reload()
+  await p
+    .locator('.am-past')
+    .getByText(/returned with 4 ore/)
+    .waitFor()
+  await click('Lessons')
+  await p.locator('.pr-total').waitFor()
+  assert.equal(await p.locator('.ph-return').count(), 0)
+  assert.deepEqual(await p.evaluate(() => [window.trial.guarded(), window.sent, window.looks]), [[], [], []])
+  assert.deepEqual(errors, [])
+})
+
+test('a shared return keeps its place when I listen through another hand and hides other rosters', async (t) => {
+  const { p, origin, click, screen, errors } = await open(t)
+  await p.setViewportSize({ width: 320, height: 760 })
+  await p.goto(origin + '/?ambush#predation')
+  await p.evaluate(() => {
+    const save = (n, name, outcome, height, chain = 'isolated-hunt-317') => {
+      const playerId = '1-' + n
+      localStorage.setItem(
+        'echo.ambush.returns.v1.' + chain + '.' + playerId,
+        JSON.stringify([
+          {
+            playerId,
+            name,
+            outcome,
+            height,
+            departure: height - 8,
+            shots: 2,
+            ore: 0,
+            world: '2-' + (n + 100),
+            rival: '1-' + (n + 201),
+          },
+        ]),
+      )
+    }
+    save(1, 'A world I would have overlooked', 'won', 15998)
+    save(33, '', 'lost', 15992)
+    save(98, 'A different roster', 'lost', 15999)
+    save(7, 'A different network', 'withdrew', 15999, 'foreign')
+  })
+  await p.reload()
+  await click('Lessons')
+  const trace = p.getByRole('region', { name: 'Guarded return' })
+  const choice = trace.getByLabel('Shared return')
+  await trace.getByText(/Vela · 0 ore seized/).waitFor()
+  assert.equal(await choice.locator('option').count(), 2)
+  await choice.selectOption({ index: 1 })
+  await trace.getByText(/Star 33 · Command Ship lost/).waitFor()
+  await trace.getByText(/World 133 · 2 volleys/).waitFor()
+  await click('Trace the guarded return')
+  await p.getByLabel('Read through').selectOption('1-9')
+  await trace.getByText(/Star 9 holds for 292 more cycles/).waitFor()
+  assert.equal(await choice.inputValue(), '1-33/15984')
+  assert.equal(await trace.getByRole('button', { name: 'Stop' }).count(), 0)
+  await screen('guarded-choices')
+  await p.evaluate(() => {
+    localStorage.setItem('echo.active', JSON.stringify('public'))
+    window.trial.again()
+  })
+  await trace.waitFor({ state: 'detached' })
+  assert.deepEqual(await p.evaluate(() => [window.sent, window.looks]), [[], []])
+  assert.deepEqual(errors, [])
+})
+
 test('an automatic ambush respects silence, a homebound purpose and an explicitly assigned guardian', async (t) => {
   const { p, origin, button, click, errors } = await open(t)
   await p.goto(origin + '/?ambush#predation')
@@ -453,6 +646,7 @@ test('a late protection, changed policy or hidden tab can each veto a pending am
     if (mode === 'leave') await button('Stop ambush').waitFor({ state: 'detached' })
     await p.evaluate(() => window.release())
     await p.waitForFunction(() => JSON.parse(localStorage.getItem('echo.ambush.v1.1-1'))?.[0]?.outcome === 'held')
+    assert.deepEqual(await p.evaluate(() => window.trial.guarded()), [], mode)
     assert.deepEqual(await p.evaluate(() => [window.sent.length, window.looks.length]), [0, 2], mode)
     await p.evaluate(() => localStorage.removeItem('echo.raidPolicy'))
     await p.goto('about:blank')

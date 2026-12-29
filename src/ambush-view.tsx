@@ -57,12 +57,14 @@ export function Ambush({
   watch,
   small,
   select,
+  study,
 }: {
   b: Being
   row: Row
   watch: Control
   small: boolean
   select: (world: string) => void
+  study?: () => void
 }) {
   const { m } = b
   const bounds = limits(row, b.choice.plan)
@@ -215,6 +217,11 @@ export function Ambush({
               : recent.shots + (recent.shots === 1 ? ' confirmed volley' : ' confirmed volleys')}
             . {lesson(recent, terms)}
           </p>
+          {study && (
+            <button className="be-link" onClick={study}>
+              Study shared returns
+            </button>
+          )}
           {older.length > 0 && (
             <details>
               <summary>Compare earlier attempts</summary>

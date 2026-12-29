@@ -2,6 +2,7 @@ import { scoutPlanet, type NetworkEvent, type Player } from './network'
 import { guildRead, type Identity } from './orders'
 import { lcd } from './orders/protocol'
 import type { DuelPact } from './duel'
+import type { GuardedReturn } from './ambush-returns'
 
 export interface RaidPolicy {
   risk: number
@@ -82,6 +83,9 @@ export interface RaidContext {
   identities: Identity[]
   memories: NetworkEvent[]
   lessons: RaidLesson[]
+  // A guarded fight can close a destination. It can never teach an
+  // open-route fleet to expect the same risk or yield.
+  guarded?: readonly GuardedReturn[]
   avoid: string[]
   policy: RaidPolicy
   obligations?: Obligations
@@ -90,6 +94,28 @@ export interface RaidContext {
   unavailable?: string
   withdraw?: boolean
   survey?: { cursor: { page: number; pass: number; more: boolean; small?: boolean }; active: () => boolean }
+}
+
+export const encounterCycles = 300
+export function remainingCycles(height: number, event: number) {
+  // A hand behind the return must catch up before its wait starts to fall.
+  return Number.isSafeInteger(height) && height > event
+    ? Math.max(0, encounterCycles - (height - event))
+    : encounterCycles
+}
+function encounter(p: Player, planet: string, owner: string, ctx: RaidContext) {
+  if (
+    ctx.lessons.some(
+      (l) =>
+        p.height - l.height < encounterCycles && (planet === l.target.planetId || owner === l.target.ownerId),
+    )
+  )
+    return 'Recent encounter'
+  if (
+    !ctx.replay &&
+    ctx.guarded?.some((r) => (planet === r.world || owner === r.rival) && remainingCycles(p.height, r.height) > 0)
+  )
+    return 'Recent ambush return'
 }
 
 export interface RaidStep {
@@ -212,11 +238,7 @@ export function rankTargets(p: Player, targets: RaidTarget[], ctx: RaidContext):
         ctx.unavailable ||
         protectedWorld(p, t, ctx) ||
         (ctx.avoid.includes(t.planetId) && 'Already targeted') ||
-        (ctx.lessons.some(
-          (l) =>
-            p.height - l.height < 300 && (t.planetId === l.target.planetId || t.ownerId === l.target.ownerId),
-        ) &&
-          'Recent encounter') ||
+        encounter(p, t.planetId, t.ownerId, ctx) ||
         (t.occupied && 'Another fleet is here') ||
         (t.guarded && 'Command Ship on station') ||
         (t.partialSurface && 'Surface unverified') ||
@@ -457,9 +479,7 @@ export async function findTargets(p: Player, ctx: RaidContext): Promise<RaidTarg
       planets.has(row.planet_id) ||
       ctx.avoid.includes(row.planet_id) ||
       protectedWorld(p, { ownerId: row.id, planetId: row.planet_id }, ctx) ||
-      ctx.lessons.some(
-        (l) => p.height - l.height < 300 && (l.target.ownerId === row.id || l.target.planetId === row.planet_id),
-      )
+      encounter(p, row.planet_id, row.id, ctx)
     )
       continue
     unique.set(row.id, row)

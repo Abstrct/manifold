@@ -73,16 +73,17 @@ export function Listen({
   busy?: (v: boolean) => void
   hand?: { name: string; cue: Breath }
 }) {
-  const [point, set] = useState(-1)
-  const [solo, alone] = useState(false)
+  const [phrase, show] = useState<Breath>()
   const release = useRef<(() => void) | undefined>(undefined)
   const timer = useRef(0)
   const sounding = useRef(false)
   const latest = useRef(m)
+  const script = useRef(phrases)
   const buttons = useRef<HTMLDivElement>(null)
   const ready = hearable(m)
   useLayoutEffect(() => {
     latest.current = m
+    script.current = phrases
   })
   const silence = () => {
     clearTimeout(timer.current)
@@ -91,33 +92,35 @@ export function Listen({
   }
   const stop = () => {
     silence()
-    set(-1)
+    show(undefined)
     busy?.(false)
   }
-  const cue = (n: number, readings: Breath[]) => {
+  const cue = (n: number, solo?: Breath) => {
     silence()
-    if (n >= readings.length || document.hidden) return stop()
-    set(n)
-    const performance = sounding.current ? tell(latest.current, readings[n]) : undefined
+    // The answering hand may have advanced several cycles while the first
+    // one spoke. Sample at each onset and keep its caption still as it plays.
+    const next = solo ? (n === 0 ? solo : undefined) : script.current[n]
+    if (!next || document.hidden) return stop()
+    show(next)
+    const performance = sounding.current ? tell(latest.current, next) : undefined
     release.current = performance?.stop
     const duration = performance?.spoken
-      ? Math.min(15000, readings[n].text.length * 84 + 600)
-      : Math.min(5300, readings[n].text.length * 38)
-    timer.current = window.setTimeout(() => cue(n + 1, readings), Math.max(2380, duration))
+      ? Math.min(15000, next.text.length * 84 + 600)
+      : Math.min(5300, next.text.length * 38)
+    timer.current = window.setTimeout(() => cue(n + 1, solo), Math.max(2380, duration))
   }
   const start = (one = false) => {
-    if (point >= 0) return stop()
+    if (phrase) return stop()
     sounding.current = ready
-    alone(one)
     busy?.(true)
-    cue(0, one && hand ? [hand.cue] : phrases)
+    cue(0, one ? hand?.cue : undefined)
   }
   useLayoutEffect(() => {
     const away = () => {
       if (document.hidden) stop()
     }
     const focus = (e: FocusEvent) => {
-      const d = (e.target as HTMLElement)?.closest?.('dialog')
+      const d = (e.target as HTMLElement)?.closest?.('dialog, .pn-listen')
       if (d && !d.contains(buttons.current)) stop()
     }
     stop()
@@ -141,10 +144,10 @@ export function Listen({
     }
   }, [ready])
   useEffect(() => {
-    if (!m.hearing.mix?.voice && point >= 0) stop()
+    if (!m.hearing.mix?.voice && phrase) stop()
   }, [m.hearing.mix?.voice])
   useEffect(() => {
-    if (point < 0 || !sounding.current) return
+    if (!phrase || !sounding.current) return
     const watch = window.setInterval(() => {
       if (hearable(latest.current)) return
       sounding.current = false
@@ -153,21 +156,20 @@ export function Listen({
       window.clearInterval(watch)
     }, 90)
     return () => window.clearInterval(watch)
-  }, [point])
+  }, [phrase])
   return (
     <div className="pn-listen" ref={buttons}>
-      <button className="be-button" aria-pressed={point >= 0} disabled={!phrases.length} onClick={() => start()}>
-        {point >= 0 ? <Square size={15} /> : ready ? <AudioLines size={17} /> : <ScanLine size={17} />}
-        {point >= 0 ? 'Stop' : (ready ? 'Hear ' : 'Trace ') + name}
+      <button className="be-button" aria-pressed={!!phrase} disabled={!phrases.length} onClick={() => start()}>
+        {phrase ? <Square size={15} /> : ready ? <AudioLines size={17} /> : <ScanLine size={17} />}
+        {phrase ? 'Stop' : (ready ? 'Hear ' : 'Trace ') + name}
       </button>
-      {hand && point < 0 && (
+      {hand && !phrase && (
         <button className="be-link" onClick={() => start(true)}>
           Feel {hand.name}
         </button>
       )}
       <small role="status" aria-atomic="true">
-        {(point >= 0 && solo ? hand?.cue.text : phrases[point]?.text) ??
-          (ready ? 'Each hand keeps its bearing.' : 'Silent · captions follow the hands.')}
+        {phrase?.text ?? (ready ? 'Each hand keeps its bearing.' : 'Silent · captions follow the hands.')}
       </small>
     </div>
   )

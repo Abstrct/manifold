@@ -248,6 +248,8 @@ test('preflight checks every public and local hand. A guard with a home calling 
     ({ g }) => (g.m.duties.plans['1-11'] = { enabled: true }),
     ({ g }) => (g.m.conductor.outstanding = () => true),
     ({ g }) => (g.m.campaign.lessons = [{ height: 1900, target: { ownerId: '1-21' } }]),
+    ({ g }) => (g.m.campaign.readGuarded = () => [{ height: 1701, rival: '1-21', world: '2-91' }]),
+    ({ g }) => (g.m.campaign.readGuarded = () => [{ height: 1701, rival: '1-91', world: '2-22' }]),
     ({ g }) => (g.m.campaign.records = [{ destination: '2-22', disposition: 'unknown' }]),
     ({ g }) => g.m.memories.push({ id: 'p', label: 'World · Ally', playerId: '1-22' }),
     ({ g }) => g.m.memories.push({ id: 'born.17', playerId: '1-21' }),
@@ -286,6 +288,8 @@ test('preflight checks every public and local hand. A guard with a home calling 
     assert.deepEqual(x.a.events, [])
   }
   const x = await pair()
+  x.g.m.campaign.readGuarded = () => [{ height: 1700, rival: '1-21', world: '2-21' }]
+  assert.ok(await x.read(), 'a paired guest can inspect again at exactly 300 cycles')
   const duty = {
     id: 'p',
     playerId: '1-13',
@@ -374,6 +378,7 @@ test('neither hand can cross before both final simulations. A late visitor, chan
 
 test('a changed profile, branch, or active watch after public inspection can veto both final synchronous permits', async () => {
   for (const expire of [
+    ({ g }) => (g.m.campaign.readGuarded = () => [{ height: 1950, rival: '1-22', world: '2-96' }]),
     ({ g }) => (g.m.conductor.active = true),
     ({ g }) => (g.m.identities[0].address = 'other'),
     ({ g }) => (g.b.self.roles['1-12'] = 'guard'),
@@ -442,6 +447,7 @@ test('each return is independently verified against the original front. It can o
   assert.equal(a.events.length, 2)
   g.m.identities.splice(1, 1)
   g.b.self.purpose = 'sanctuary'
+  g.m.campaign.readGuarded = () => [{ height: 2000, rival: '1-21', world: '2-21' }]
   await g.recall(g.r, m, 0)
   assert.deepEqual(a.events[2].order.relief, {
     from: '2-21',

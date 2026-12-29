@@ -5,6 +5,7 @@ import { num } from './model'
 import type { RaidPolicy, RaidTarget } from './strategy'
 import type { Forecast } from './raid-log'
 import HoldStudy from './predation-study-memory'
+import GuardedStudy, { type SharedReturn } from './predation-study-guarded'
 import type { Row } from './predation-field'
 import { changes, choice, compare, history, stricter, teach, type Journey } from './predation-history'
 
@@ -86,12 +87,14 @@ export function Study({
   watching,
   closed,
   remembered,
+  guarded,
 }: {
   b: Being
   row: Row
   watching: boolean
   closed: Forecast[]
   remembered?: RaidTarget
+  guarded?: SharedReturn
 }) {
   const { m } = b,
     c = m.campaign
@@ -146,10 +149,13 @@ export function Study({
   }
   const compareTo = compare(trips, base, trial)
   const holds = !!closed.length && <HoldStudy b={b} closed={closed} remembered={remembered} />
+  const shared = guarded && <GuardedStudy b={b} row={row} {...guarded} />
   const pending = scope.open > 0 || scope.missing > 0
   return (
     <div className="pr-lessons">
+      {!pending && shared}
       {!pending && holds}
+      {shared && <div className="be-brow ph-ordinary">Open routes · This hand</div>}
       <div className="pr-total">
         <div>
           <b>{scope.trips.length}</b>
@@ -200,6 +206,7 @@ export function Study({
           )}
         </div>
       ))}
+      {pending && shared}
       {pending && holds}
       <div className="pr-study">
         <section>
@@ -301,7 +308,7 @@ export function Study({
             </>
           ) : (
             <>
-              <h3>No measured return here yet.</h3>
+              <h3>{shared ? 'No open-route return here yet.' : 'No measured return here yet.'}</h3>
               <p className="be-small">
                 I can still work on a missing fact. That rehearsal stays separate from these journeys.
               </p>

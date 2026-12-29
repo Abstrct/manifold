@@ -59,6 +59,18 @@ Every row starts with the campaign controller’s existing judgment for that fle
 
 ## Lessons
 
+### One guard falls. Why does every hand wait?
+
+After **Ambush once**, choose **Study shared returns** or go to **Hunt → Lessons**. The first pulse comes from the hand that went out. Listen for the world, volleys, measured result and cycles away. Choose another hand under **Read through**. **Hear the guarded return** lets that hand answer with its own remaining wait. **Trace the guarded return** follows the same sequence silently. A missing or lagging home reading has no countdown until it catches up.
+
+A confirmed win, loss or withdrawal closes that world **and** its owner to the linked hands for 300 cycles from the terminal event. A rival who moves remains covered, as does a world that changes hands. At cycle 299 there is one cycle left. At 300 a new reading may qualify. The end of the wait never sends a fleet. A new guard, stale sighting, earlier unresolved visit, pledge or tighter rule can keep the line closed.
+
+This pause applies to sweeps and cached rankings, ordinary and Instinct patrols, named Pack departures, Ambush and the guest’s Paired visit checks. A fresh check just before departure catches returns already recorded by another window of the same browser profile. The hold cannot prevent a homeward recall. Open-route totals, risk estimates and tighter-rule proposals use their own evidence. Defeating a guard teaches no shortcut through an open route.
+
+Only an Ambush with a confirmed departure and a later matching terminal reading creates this shared memory. A held search, an unresolved attempt, a manual challenge, a duel, an invited visit or a rehearsal creates none. Older Ambush notes without departure evidence remain with their original hand. The existing uncertain-order checks still apply.
+
+The device keeps the last twelve measured returns per hand separately from attempted visits, plus any still within 300 cycles of that hand’s latest stored return. Each entry holds the hand, world and rival identifiers, a short world label, departure and return cycles, volley count, result and measured ore. Only hands linked here in the same game contribute. There is no saved authority. Full or denied storage can limit a new memory to the current window.
+
 ### Why did I stay?
 
 After a sweep with no opening, choose a world and **Study this hold**. Later, use **Hunt → Lessons → Held sweep**. The left side remembers each hand’s actual reason for staying. **Hear the hold** plays the reasons at those hands’ bearings. **Trace the hold** follows them silently.
@@ -83,7 +95,7 @@ Later returns can reject the candidate. They never select or modify it. A tighte
 
 ## Verification
 
-Run `node --test --test-concurrency=1 tests/ambush.spec.mjs tests/predation.spec.mjs tests/predation-view.spec.mjs tests/predation-pack.spec.mjs tests/predation-pack-view.spec.mjs tests/strategy.spec.mjs tests/campaign-scale.spec.mjs tests/sortie.spec.mjs`. The browser tests block all external traffic. The phone exercise uses the actual Hunt, campaign, and sortie code with synthetic readings for 33 hands. It checks the richest eligible guard, a new ally, a tighter limit, hidden and closed views, the four-sweep ceiling and a reload after return. Its two-ore return is a fixture. A real testnet ambush or Pack flight needs separate evidence.
+Run `node --test --test-concurrency=1 tests/ambush*.spec.mjs tests/predation.spec.mjs tests/predation-view.spec.mjs tests/predation-pack.spec.mjs tests/predation-pack-view.spec.mjs tests/predation-visit.spec.mjs tests/strategy.spec.mjs tests/campaign-scale.spec.mjs tests/sortie.spec.mjs`. The browser tests block all external traffic. The phone exercise uses the actual Hunt, campaign, and sortie code with synthetic readings for 33 hands. It checks the richest eligible guard, a new ally, a tighter limit, hidden and closed views, the four-sweep ceiling, a second hand’s audible countdown, the older fleet plan and a reload after return. Its two-ore return is a fixture. A real testnet ambush or Pack flight needs separate evidence.
 
 ## A single guarded approach
 

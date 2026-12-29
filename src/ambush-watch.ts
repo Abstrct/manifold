@@ -155,7 +155,7 @@ export function useAmbush(b: Being, row: Row | undefined, watching: boolean) {
     const settle = (visit: Visit) => {
       if (settled) return
       settled = true
-      slot.release(visit.uncertain)
+      slot.release(visit.uncertain, visit)
       clear(s)
       s.release?.()
       const record = note(w, target, height, visit)
