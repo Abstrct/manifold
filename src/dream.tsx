@@ -1,3 +1,4 @@
+import { tides, type NightCue } from './dream-tides'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   AudioLines,
@@ -16,15 +17,7 @@ import {
 import { canDream } from './conductor'
 import { dreamVoices, type DreamMoment, type DreamLog } from './dream-log'
 import { morningLimit, passageLimit, summarizeNight } from './dream-memory'
-import {
-  answers,
-  heldSteady,
-  handMemory,
-  morningPhrases,
-  names,
-  type Answer,
-  type MemoryCue,
-} from './dream-bearing'
+import { answers, heldSteady, handMemory, morningPhrases, names, type Answer } from './dream-bearing'
 import { DreamTrace } from './dream-trace'
 import { DreamBlend, readBlend } from './dream-blend'
 import { DreamNights, duration } from './dream-nights'
@@ -55,7 +48,7 @@ function totals(log: DreamLog) {
     .filter(Boolean)
     .join(' · ')
 }
-function memory(log: DreamLog) {
+function memory(log: DreamLog, sequence: readonly NightCue[]) {
   // End on every bearing, even the ones that quietly held their ground.
   const roll: DreamMoment[] = log.hands.map((h) => ({
     slot: h.slot,
@@ -70,7 +63,7 @@ function memory(log: DreamLog) {
         ? 'Power uncertain.'
         : h.load + ' of ' + h.capacity + ' W drawn',
   }))
-  return [...log.moments, ...roll]
+  return [...sequence, ...roll]
 }
 
 type Props = { quiet: boolean; muted: boolean; message: string }
@@ -91,6 +84,7 @@ export default function Dream({ quiet, muted, message }: Props) {
   const [dark, shade] = useState(false)
   const [cursor, select] = useState(-1)
   const [playing, play] = useState(false)
+  const [every, detail] = useState(false)
   const [brief, setBrief] = useState(false)
   const [handSlot, selectHand] = useState<number>()
   const [rise, setRise] = useState<number>()
@@ -118,9 +112,11 @@ export default function Dream({ quiet, muted, message }: Props) {
     [rows],
   )
   const hand = rows.find((r) => r.hand.slot === handSlot)
-  const tape: MemoryCue[] = useMemo(
-    () => (morning ? (hand ? handMemory(log, hand) : memory(log)) : []),
-    [morning, log, hand],
+  const joined = useMemo(() => (morning ? tides(log.moments) : []), [morning, log])
+  const canGather = morning && !brief && !hand && rise === undefined && joined.length < log.moments.length
+  const tape: NightCue[] = useMemo(
+    () => (morning ? (hand ? handMemory(log, hand) : memory(log, every ? log.moments : joined)) : []),
+    [morning, log, hand, every, joined],
   )
   const passages = useMemo(() => (morning ? morningPhrases(log, rows) : []), [morning, log, rows])
   const length = brief ? passages.length : tape.length
@@ -131,7 +127,8 @@ export default function Dream({ quiet, muted, message }: Props) {
   const ownedSound = useRef(false)
   const level = h.mix.level
   const mode = morning ? 'dawn' : running ? 'night' : 'evening'
-  const logName = (e: DreamMoment) => rows.find((v) => v.hand.slot === e.slot)?.name || 'All hands'
+  const logName = (e: DreamMoment) =>
+    e.kind === 'tide' ? 'Together' : rows.find((v) => v.hand.slot === e.slot)?.name || 'All hands'
 
   useEffect(() => {
     h.stop()
@@ -219,6 +216,7 @@ export default function Dream({ quiet, muted, message }: Props) {
   }
   function resetPlayback() {
     shape(false)
+    detail(false)
     rewind()
     setNarrate(false)
     browse(false)
@@ -248,7 +246,8 @@ export default function Dream({ quiet, muted, message }: Props) {
     select(i)
     if (fast) return
     const beat = tape[i]
-    if (beat && !muted && beat.slot >= 0) sound.dreamRecall(beat.slot, beat.state, beat.emphasis)
+    if (beat && !muted && (beat.slot >= 0 || beat.tide))
+      sound.dreamRecall(beat.slot, beat.state, beat.emphasis, beat.tide)
   }
   function focus(row: Answer) {
     rewind()
@@ -338,7 +337,8 @@ export default function Dream({ quiet, muted, message }: Props) {
           ? logName(moment) + '. ' + moment.title + '.'
           : time(moment.at) + '. ' + logName(moment) + '. ' + moment.title + '. ' + moment.detail
         : passage!.spoken)
-    if (!muted && moment && moment.slot >= 0) sound.dreamRecall(moment.slot, moment.state, moment.emphasis)
+    if (!muted && moment && (moment.slot >= 0 || moment.tide))
+      sound.dreamRecall(moment.slot, moment.state, moment.emphasis, moment.tide)
     if (!muted && passage?.lead) sound.dreamRecall(passage.lead.slot, passage.lead.state, passage.emphasis)
     function finishVoice() {
       if (done || voiced) return
@@ -638,7 +638,7 @@ export default function Dream({ quiet, muted, message }: Props) {
               />
               {!hand && rise === undefined && (
                 <button onClick={() => expand(!open)} aria-expanded={open}>
-                  All moments <ChevronDown size={15} />
+                  {canGather && !every ? 'Replay list' : 'All moments'} <ChevronDown size={15} />
                 </button>
               )}
             </div>
@@ -657,6 +657,7 @@ export default function Dream({ quiet, muted, message }: Props) {
                   : brief
                     ? 'One feeling at a time, then all my hands together.'
                     : 'Changes in order, then each hand’s last signal.'}
+              {canGather && !every && <> Nearby power changes travel together.</>}
               {log.working && (
                 <>
                   <br />
@@ -665,6 +666,18 @@ export default function Dream({ quiet, muted, message }: Props) {
               )}
             </p>
             <div className="dm-pace dm-playback">
+              {canGather && (
+                <button
+                  className="dm-plain"
+                  onClick={() => {
+                    rewind()
+                    detail(!every)
+                  }}
+                >
+                  <AudioLines size={15} />
+                  {every ? 'Gather power shifts' : 'Hear each shift'}
+                </button>
+              )}
               {!hand && rise === undefined && rows.length > 0 && (
                 <button className="dm-plain" title="Follow a hand [F]" onClick={() => nextHand()}>
                   <AudioLines size={15} /> Follow a hand
@@ -692,7 +705,7 @@ export default function Dream({ quiet, muted, message }: Props) {
               />
             )}
             {log.discarded > 0 && (
-              <p className="dm-warning">{log.discarded} earlier changes remain in the totals only.</p>
+              <p className="dm-warning">{log.discarded} earlier changes are no longer available individually.</p>
             )}
             {open && (
               <div className="dm-history">

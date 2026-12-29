@@ -68,7 +68,15 @@ export async function openManifold(beforeLoad, room = 'awaken', peer = false, he
       headless,
       viewport: headless ? { width: 1440, height: 900 } : null,
       serviceWorkers: 'block',
-      args: ['--window-size=1510,1000', '--no-first-run'],
+      // The silent watch can start when macOS has no active display link.
+      // Keep the ordinary window on its native rendering path.
+      args: [
+        '--window-size=1510,1000',
+        '--no-first-run',
+        ...(headless && process.platform === 'darwin'
+          ? ['--disable-gpu', '--disable-gpu-vsync', '--disable-renderer-backgrounding']
+          : []),
+      ],
     })
   const ctx = peer
     ? await launch()

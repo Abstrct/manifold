@@ -477,7 +477,17 @@ function append(log: DreamLog, more: DreamMoment[]) {
   if (!more.length) return log
   const moments = [...log.moments, ...more].sort((a, b) => a.at - b.at)
   const dropped = Math.max(0, moments.length - maxMoments)
-  return { ...log, moments: moments.slice(dropped), discarded: log.discarded + dropped }
+  if (!dropped) return { ...log, moments }
+  // A shared supply change can produce dozens of routine readings at once.
+  // Let the oldest of these go first, keeping distress, arrivals and rewards.
+  let left = dropped
+  const retained = moments.filter((m) => {
+    if (!left || m.kind !== 'power' || !['mine', 'refine', 'ready', 'rest', 'build'].includes(m.state))
+      return true
+    left--
+    return false
+  })
+  return { ...log, moments: retained.slice(left), discarded: log.discarded + dropped }
 }
 function gap(at: number, interrupted: boolean): DreamMoment {
   return {

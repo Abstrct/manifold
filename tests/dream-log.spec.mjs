@@ -522,3 +522,16 @@ test('history storage sheds the oldest details before losing totals and refuses 
   full.raw.set('echo.dream.v1.' + a.id, 'not a record')
   assert.deepEqual(full.readNights(mind()), [])
 })
+
+test('a long run of power readings preserves actual credit, danger and the newest readings within the same limit', () => {
+  const yes = { ...a, mine: { ...a.mine, progress: 1, solvedToday: true } }
+  let log = observeDream(start(), mind([yes]), 2000)
+  log = observeDream(log, mind([{ ...yes, capacity: 0 }]), 3000)
+  for (let i = 1; i <= 850; i++) log = observeDream(log, mind([{ ...yes, capacity: 1000 + i }]), 3000 + i * 10000)
+  const restored = restoreDream(JSON.parse(JSON.stringify(endDream(log, log.last))))
+  assert.equal(restored.moments.length, 768)
+  assert.ok(restored.discarded > 0)
+  assert.ok(restored.moments.some((m) => m.kind === 'power' && m.state === 'blocked' && m.at === 3000))
+  assert.ok(restored.moments.some((m) => m.kind === 'mine'))
+  assert.equal(restored.moments.at(-1).at, log.last)
+})

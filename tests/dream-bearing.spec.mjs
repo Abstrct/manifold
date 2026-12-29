@@ -11,6 +11,7 @@ for (const name of [
   'sonify',
   'perception',
   'dream-log',
+  'dream-tides',
   'dream-archive',
   'dream-return',
   'dream-memory',
@@ -287,6 +288,57 @@ test('tuning never restarts a live hand, raises its gain above the original, or 
   assert.deepEqual(felt, [])
   field.recall(2, 'impact', settings, 3)
   assert.deepEqual(felt, [memoryTouch(2, 3)])
+  const start = ctx.sources.length
+  field.tide(voices.map((v) => v.slot).reverse(), settings)
+  const spread = ctx.sources.slice(start)
+  assert.equal(spread.length, 8)
+  assert.ok(spread.every((s) => !s.loop && s.target.gain.value < 0.18))
+  const pan = spread.map((s) => s.target.target.pan.value)
+  assert.deepEqual(
+    pan,
+    [...pan].sort((a, b) => a - b),
+  )
+  assert.ok(pan[0] < -0.7 && pan.at(-1) > 0.7)
+  field.update(null, settings)
+  assert.ok(spread.every((s) => s.target.gain.value === 0))
+  assert.deepEqual(felt, [memoryTouch(2, 3)])
+})
+
+test('the night gathers only neighboring ordinary power readings, keeps each interruption and leaves the recording untouched', () => {
+  const { tides } = modules['./dream-tides']
+  const step = (slot, at, state = 'rest', kind = 'power') => ({
+    slot,
+    at,
+    state,
+    kind,
+    playerId: '1-' + slot,
+    title: 'Power',
+    detail: '',
+  })
+  const group = [step(1, 1000), step(2, 1000), step(3, 61000), step(3, 61000)]
+  const once = [step(1, 0), step(1, 1), step(2, 1)]
+  assert.deepEqual(tides(once), once)
+  const separated = [step(1, 0), step(2, 60000), step(3, 60001)]
+  assert.deepEqual(tides(separated), separated)
+  const next = [step(2, 62000), step(3, 64000), step(5, 64000)]
+  for (const special of [
+    step(5, 61000, 'blocked'),
+    step(4, 61000, 'credit', 'mine'),
+    step(3, 61000, 'visitor'),
+    step(-1, 61000, 'lost', 'gap'),
+    step(3, 61000, 'rest', 'stores'),
+  ]) {
+    const input = [...group, special, ...next]
+    const saved = structuredClone(input)
+    const result = tides(input)
+    assert.deepEqual(input, saved)
+    assert.equal(result.length, 3)
+    assert.equal(result[1], special)
+    assert.equal(result[0].readings, 4)
+    assert.deepEqual(result[0].tide, [1, 2, 3])
+    assert.deepEqual(result[2].tide, [2, 3, 5])
+    assert.equal(result[2].at, 62000)
+  }
 })
 
 test('reordered hands find the same memory and a missing hand keeps the entire recording private', () => {

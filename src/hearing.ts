@@ -408,7 +408,12 @@ class SoundField {
     if (hands) this.night ??= new NightField(this.ctx, this.master!)
     this.night?.update(hands, this.settings)
   }
-  async dreamRecall(slot: number, state: DreamVoice['state'], emphasis?: 0 | 1 | 2 | 3) {
+  async dreamRecall(
+    slot: number,
+    state: DreamVoice['state'],
+    emphasis?: 0 | 1 | 2 | 3,
+    tide?: readonly number[],
+  ) {
     if (!this.settings.active || this.test || !this.ctx) return
     const request = ++this.recallRequest
     if (this.ctx.state !== 'running') {
@@ -423,7 +428,8 @@ class SoundField {
       if (request !== this.recallRequest || performance.now() > deadline) return
     }
     this.night ??= new NightField(this.ctx, this.master!)
-    this.night.recall(slot, state, this.settings, emphasis)
+    if (tide?.length) this.night.tide(tide, this.settings)
+    else if (slot >= 0) this.night.recall(slot, state, this.settings, emphasis)
   }
   private duck(sec: number) {
     const ctx = this.ctx!

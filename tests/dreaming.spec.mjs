@@ -441,3 +441,42 @@ test('Reentry with an abandoned checkpoint is read-only and distinguishes stale 
   assert.deepEqual(await getLog(p), active)
   assert.deepEqual(errors, [])
 })
+
+test('First light gathers a supply shift, replays a single hand on demand and preserves the full record', async (t) => {
+  const { visit, errors } = await room(t)
+  const p = await visit()
+  await button(p, 'Listen only').tap()
+  await button(p, 'Wake now').tap()
+  const raw = await getLog(p)
+  raw.moments = raw.hands.map((h) => ({
+    at: raw.last,
+    slot: h.slot,
+    playerId: h.playerId,
+    state: 'ready',
+    kind: 'power',
+    title: 'My draw shifted',
+    detail: '100 W free',
+  }))
+  await p.evaluate(([k, log]) => localStorage.setItem(k, JSON.stringify(log)), [journal, raw])
+  await p.reload()
+  await p.locator('.dm-last').tap()
+  const bar = p.getByLabel('Night memory')
+  await button(p, 'Hear each shift').waitFor()
+  assert.equal(await bar.getAttribute('max'), '34')
+  await button(p, 'Feel the night').tap()
+  await p
+    .getByText(/Power moved through 33 hands/)
+    .first()
+    .waitFor()
+  await button(p, 'Hear each shift').tap()
+  await button(p, 'Gather power shifts').waitFor()
+  assert.equal(await bar.getAttribute('max'), '66')
+  await button(p, 'All moments').tap()
+  assert.equal(await p.locator('.dm-history button').count(), 66)
+  await p.locator('.dm-history button').nth(30).tap()
+  assert.equal(await bar.inputValue(), '31')
+  await button(p, 'Gather power shifts').tap()
+  assert.equal(await bar.getAttribute('max'), '34')
+  assert.deepEqual(await getLog(p), raw)
+  assert.deepEqual(errors, [])
+})

@@ -171,7 +171,7 @@ type Strand = {
 export class NightField {
   private loops = new Map<number, Strand>()
   private buffers = new Map<string, AudioBuffer>()
-  private memory?: Strand
+  private memory = new Set<Strand>()
   private breath?: { oscillator: OscillatorNode; depth: GainNode; seconds: number; amount: number }
   private field: GainNode
 
@@ -205,7 +205,7 @@ export class NightField {
       .connect(pan)
       .connect(mark ? this.master : this.field)
     source.onended = () => {
-      if (this.memory?.source === source) this.memory = undefined
+      for (const voice of this.memory) if (voice.source === source) this.memory.delete(voice)
       source.disconnect()
       gain.disconnect()
       pan.disconnect()
@@ -220,7 +220,7 @@ export class NightField {
   }
 
   update(hands: readonly DreamVoice[] | null, mix: Mix) {
-    if (!hands?.length && !this.loops.size && !this.memory) return
+    if (!hands?.length && !this.loops.size && !this.memory.size) return
     const ctx = this.ctx
     const now = ctx.currentTime
     const live = new Map((hands ?? []).filter((h) => h.state !== 'lost').map((h) => [h.slot, h]))
@@ -229,9 +229,9 @@ export class NightField {
       this.fade(voice, 0.48)
       this.loops.delete(slot)
     }
-    if (this.memory) {
+    if (this.memory.size) {
       if (hands === null) this.stopRecall()
-      else this.memory.pan.pan.setTargetAtTime(bearing(this.memory.slot) * mix.width, now, 0.15)
+      else for (const v of this.memory) v.pan.pan.setTargetAtTime(bearing(v.slot) * mix.width, now, 0.15)
     }
     if (!hands || !live.size) {
       this.breath?.depth.gain.setTargetAtTime(0, now, 0.2)
@@ -292,10 +292,26 @@ export class NightField {
   }
 
   stopRecall() {
-    if (this.memory) this.fade(this.memory, 0.075)
-    this.memory = undefined
+    for (const v of this.memory) this.fade(v, 0.075)
+    this.memory.clear()
   }
 
+  // A single sweep of the affected bearings. A falling pressure sound
+  // crosses the field. The whole group shares a ceiling.
+  tide(slots: readonly number[], mix: Mix) {
+    this.stopRecall()
+    const all = [...new Set(slots)].sort((a, b) => bearing(a) - bearing(b) || a - b)
+    const size = Math.min(all.length, 8)
+    const start = this.ctx.currentTime + 0.02
+    for (let i = 0; i < size; i++) {
+      const slot = all[Math.round((i * (all.length - 1)) / Math.max(1, size - 1))]
+      const v = this.strand(slot, 'rest', mix, 1)
+      v.gain.gain.value = 0.49 / Math.sqrt(size)
+      v.source.playbackRate.value = mix.pitch * (1.15 - i * 0.045)
+      v.source.start(start + (1.08 * i) / Math.max(1, size - 1))
+      this.memory.add(v)
+    }
+  }
   recall(slot: number, state: State, mix: Mix, emphasis?: Emphasis) {
     this.stopRecall()
     const voice = this.strand(slot, state, mix, taps(slot), emphasis)
@@ -304,6 +320,6 @@ export class NightField {
     voice.gain.gain.value = 0.54
     voice.source.playbackRate.value = mix.pitch
     voice.source.start()
-    this.memory = voice
+    this.memory.add(voice)
   }
 }

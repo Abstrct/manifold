@@ -40,6 +40,10 @@ The short replay groups observations by sensation. An opening change has up to 3
 
 Choose **Full memory** to return to chronological replay. **Feel the night** or **Space** runs through retained changes followed by each hand’s last state. Use the slider or **All moments** to revisit a bearing. Hearing a memory never restarts work.
 
+Power often changes in many hands at nearly the same time. Three or more hands in an uninterrupted run of ordinary power readings within a minute make one sweep. Up to eight bearings answer from left to right. This grouping describes time alone. It tells us nothing about the cause. An arrival, damage, a step, a power deficit or another kind of change gets its own place. **Hear each shift** restores the individual readings. **Gather power shifts** brings the sweep back. The recording itself stays the same.
+
+If the night reaches 768 saved changes, new recordings let go of the oldest routine power readings first. An older recording keeps whatever survived its original limit. Totals and the final readings are kept separately.
+
 ### Follow a hand
 
 Press **F** or choose **Follow a hand**. A hand in trouble comes first. Listen for its opening state, strongest change and last known reading. Use **F** again, the left and right arrows outside controls, or the selector to reach another hand. Choose **All hands** or press **Esc** to return.
