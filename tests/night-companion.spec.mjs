@@ -7,7 +7,7 @@ import { compileFunction } from 'node:vm'
 import { checkpoint, dreamPage, parse, runWatch } from '../scripts/night-companion.mjs'
 import { snapshot, requireProfile } from '../scripts/night-browser.mjs'
 import { acquire, duringLaunch, lease, ownerNotice, readReport, signalNight } from '../scripts/night-state.mjs'
-import { waitForMorning } from '../scripts/night-wake.mjs'
+import { revealMorning, waitForMorning } from '../scripts/night-wake.mjs'
 
 // A temporary directory, simulated Dream UI and accelerated clock only.
 // Never launch Chrome, use a real profile or import an order adapter.
@@ -94,6 +94,28 @@ test('wake waits for the exact watch to release before offering its saved mornin
   await aborted.report('stopped')
   await aborted.release()
   await assert.rejects(waitForMorning(dir), /No companion reading/)
+})
+
+test('morning allows a slow reconnect, then only focuses the exact private recording', async () => {
+  const actions = []
+  const page = {
+    locator(selector) {
+      return {
+        waitFor: ({ timeout }) => actions.push([selector, timeout]),
+        isVisible: () => true,
+        getByRole: (_, { name }) => ({
+          focus: () => actions.push(name),
+          getAttribute: () => 'false',
+        }),
+      }
+    },
+  }
+  assert.deepEqual(await revealMorning(page, 123), { muted: true })
+  assert.deepEqual(actions, [
+    ['.dream[data-private="true"]', 120_000],
+    ['.dream[data-private="true"][data-phase="dawn"][data-started="123"]', 12_000],
+    'Under a minute',
+  ])
 })
 
 test('a stuck or replaced companion cannot be relaunched or stopped under a second ticket', async (t) => {

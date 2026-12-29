@@ -34,14 +34,17 @@ export async function waitForMorning(dir, { pause = sleep, onWake = () => {} } =
 // Only a linked night whose timestamp exactly matches the companion can be
 // selected. The ordinary app separately validates the complete linked roster.
 // Never click a work, sound, forget or replay control on the user's behalf.
-export async function revealMorning(page, started, timeout = 12_000) {
+export async function revealMorning(page, started, reconnectMs = 120_000) {
   if (!Number.isSafeInteger(started) || started <= 0) throw new NightError('Missing night identifier.')
   const room = page.locator('.dream[data-private="true"]')
   const match = '[data-started="' + started + '"]'
   const dawn = page.locator('.dream[data-private="true"][data-phase="dawn"]' + match)
   const evening = page.locator('.dream[data-private="true"][data-phase="evening"]')
   try {
-    await room.waitFor({ timeout })
+    // A slow full restoration can take as long as the evening startup.
+    // Keep individual controls on their shorter timeout once linked.
+    await room.waitFor({ timeout: reconnectMs })
+    const timeout = Math.min(reconnectMs, 12_000)
     if (!(await dawn.isVisible())) {
       await evening.locator('.dm-last').waitFor({ timeout })
       const last = evening.locator('.dm-last' + match)
@@ -68,7 +71,7 @@ export async function revealMorning(page, started, timeout = 12_000) {
   } catch (error) {
     if (error instanceof NightError) throw error
     throw new NightError(
-      'No matching linked recording opened. Check My hands and Nights in memory in this launcher.',
+      'No matching linked recording opened. If any saved hands are missing, choose Reach again. Check Nights in memory in this launcher.',
     )
   }
 }

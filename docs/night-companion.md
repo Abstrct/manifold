@@ -20,7 +20,7 @@ In the ordinary launcher a partial return still lets you play with the hands tha
 
 Double-click **Wake Manifold.command** or run `node scripts/night-companion.mjs --wake`. During an active companion watch this requests an early wake and waits up to about 45 seconds for the final reading and Chrome to close. After a completed watch it opens the recording directly. It never stops an ordinary launcher session. A second watch starting during handoff is left alone.
 
-Manifold opens **First light** only for the start time in the companion report. It looks through **Last dream** and **Nights in memory** in the linked installation, including a retained older watch. Opening a recording marks it seen. Playback waits for you.
+Manifold waits up to two minutes for the link and opens **First light** only for the start time in the companion report. It looks through **Last dream** and **Nights in memory** in the linked installation, including a retained older watch. Opening a recording marks it seen. Playback waits for you.
 
 - Press **M** if Sound is off.
 - Press **B** for **Under a minute** or **R** for Sunrise through every hand.
