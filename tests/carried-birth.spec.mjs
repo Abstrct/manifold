@@ -7,8 +7,10 @@ import { chromium } from '@playwright/test'
 import { build } from 'vite'
 const mount = `
 import {createRoot} from 'react-dom/client'
+import {flushSync} from 'react-dom'
 import { useInvitation } from './invitation'
-import { invite,signOf } from './growth'
+import { invite } from './growth'
+import { openingFor } from './next-hand'
 import SecondName from './second-name'
 import { CHAIN } from './orders/protocol'
 import './inheritance.css'
@@ -17,26 +19,28 @@ const parent='1-7',child='1-98', origin='0-5'
 localStorage.setItem('echo.active',JSON.stringify('linked'))
 const events=window.log=[]
 const players=id=>({id,name:id,guildId:origin,load:id===child?25:575,capacity:3600,powerVerified:true,
-  observedAt:Date.now(),personalCapacity:0,substationId:'4-1',planetId:id===parent?'2-1':'',structs:[],
+  observedAt:Date.now(),personalCapacity:0,substationId:'4-1',planetId:id===parent?'2-1':id===child?'':'2-2',structs:[],
   mine:{progress:window.credit?1:0,solvedToday:!!window.credit,structId:window.machine||'5-6',online:!window.credit},refine:{},deadline:window.deadline})
 window.deadline=Math.floor(Date.now()/1000)+86400
 window.fetch=async url=>{
  if(url.endsWith('guild/0-5'))return Response.json({Guild:{id:origin,entrySubstationId:'4-1'}})
  if(!url.endsWith('substation/4-1'))throw Error('Unexpected read')
  return Response.json({Substation:{id:'4-1',deletion_pending:false},gridAttributes:{
-   capacity:4000000,load:0,connectionCount:1,connectionCapacityMaximum:'0',connectionCapacity:3600000}})
+   capacity:window.family?8000000:4000000,load:0,connectionCount:window.family?2:1,connectionCapacityMaximum:'0',connectionCapacity:3600000}})
 }
 function View(){
  const [room,go]=useState('inheritance'),[,paint]=useState(0)
- const update=window.redraw=()=>paint(v=>v+1)
- const ids=window.engaged?[parent,child]:[parent]
- const hands=ids.map((id,slot)=>({id,slot,body:slot&&!window.witness?undefined:players(id),free:2800,reserved:0}))
+ const update=()=>paint(v=>v+1)
+ window.redraw=()=>flushSync(update)
+ const ids=window.family?[...window.family]:[parent]
+ if(window.engaged)ids.push(child)
+ const hands=ids.map((id,slot)=>({id,slot,name:id===parent?'Tide':'Sea',body:id===child&&!window.witness?undefined:players(id),free:2800,reserved:0}))
  const m={
   identities:ids.map(playerId=>({playerId,address:'mock',guildId:origin})), own:true,preview:false,
   state:{chainId:CHAIN,bodyStatus:Object.fromEntries(ids.map(id=>[id,'live'])),time:new Date().toISOString(),bodies:Object.fromEntries(hands.map(h=>[h.id,h.body])),height:500},
   duties:{plans:{}},campaign:{fleets:{}},tasks:{},
   conductor:{options:{reserve:100},shift:{},outstanding:()=>false},
-  hearing:{active:true,relayGate:{interrupt(){}},mix:{}},
+  hearing:{active:true,enable(){},relayGate:{interrupt(){}},mix:{}},
   open:window.go=value=>{location.hash=value;go(value)},
   engage(identity){events.push('joined '+identity.playerId);window.engaged=true;update()},
   notify:msg=>events.push(msg),save:e=>events.push(e.label)
@@ -45,8 +49,8 @@ function View(){
  const nursery=useInvitation(b,room)
  const strip=useCarriedBirth(b,nursery,room)
  const [opening,set]=useState()
- window.imagine=()=>{m.open('inhabit');set({when:window.credit?'power':'mine',key:signOf(hands[0],'mine'),id:parent})}
- const form=opening&&<SecondName being={b} nursery={nursery} opening={opening} close={()=>set(undefined)} slot={1}/>
+ window.imagine=id=>{m.open('inhabit');set(openingFor(b,id))}
+ const form=opening&&<SecondName being={b} nursery={nursery} opening={opening} close={()=>set(undefined)} slot={hands.length}/>
  const ask=keep=>nursery.ask(invite({origin,station:'4-1',parent,minimum:575,reserve:120,when:'mine',inherited:'mine',name:'Wander'},hands),keep)
  return <><b id="state">{nursery.rule?'waiting':nursery.answer?'answered':nursery.gate?'ready':'idle'}</b>
  <p>{nursery.note}</p><button onClick={()=>ask(true)}>Carry</button><button onClick={()=>ask(false)}>Stay</button>{strip}{form}</>
@@ -54,7 +58,7 @@ function View(){
 root.render(<View/>)
 `
 const orders = `
-export const listGuests=async()=>[{playerId:'1-7',name:'older'}],orderError=()=> 'closed'
+export const listGuests=async()=>(window.family||['1-7']).map(playerId=>({playerId,name:'older'})),orderError=()=> 'closed'
 export async function joinGuest(name,guildId,x,family,guard){
  window.log.push('checked')
  await guard.check()
@@ -79,7 +83,7 @@ async function stage(t) {
           if (id.endsWith('/src/orders.ts')) return orders
           if (id.endsWith('/src/lineage.ts')) return 'export const entrust=()=>{}'
           if (id.endsWith('/src/hearing.ts'))
-            return 'export const sound={reachEvent:(e,slot)=>window.log.push(e+slot)}'
+            return 'export const sound={call:(n,i)=>{window.log.push(n+i);return ()=>{}},reachEvent:(e,slot)=>window.log.push(e+slot)}'
           if (id.endsWith('/src/collective.ts')) return 'export const readPledges=()=>[],reserveFor=()=>0'
         },
       },
@@ -250,5 +254,41 @@ test('the same hand can invite after a new step or explicitly invite now on an a
     await p.getByText('Reaching', { exact: true }).waitFor()
     assert.deepEqual(await p.evaluate(() => window.log.slice(0, 3)), ['checked', 'sent', 'joined 1-98'])
   }
+  assert.deepEqual(errors, [])
+})
+test('I hear a later name from its new direction, keep the parent, and lose the offer if the family shifts', async (t) => {
+  const { p, errors } = await stage(t)
+  await p.goto('https://nursery.test/#inheritance')
+  await p.locator('#state').filter({ hasText: 'ready' }).waitFor()
+  await p.evaluate(() => {
+    window.credit = true
+    window.family = ['1-7', '1-9']
+    window.redraw()
+  })
+  await p.locator('#state').waitFor()
+  await p.evaluate(() => window.imagine())
+  const panel = p.getByRole('region', { name: 'Imagine hand 03' })
+  await panel.waitFor()
+  await panel.getByLabel('Next name').fill('Tide')
+  const send = panel.getByRole('button', { name: 'Invite one hand now' })
+  await panel.getByText(/already carries/).waitFor()
+  assert.ok(await send.isDisabled())
+  await panel.getByLabel('Next name').fill('Lake')
+  await panel.getByRole('button', { name: 'Hear both names' }).click()
+  await p.waitForFunction(() => window.log.length === 2)
+  assert.deepEqual(await p.evaluate(() => window.log), ['Sea1', 'Lake2'])
+  assert.ok(await send.isEnabled())
+  await p.evaluate(() => {
+    window.family.reverse()
+    window.redraw()
+  })
+  await panel.getByText(/This turn changed/).waitFor()
+  assert.ok(await send.isDisabled())
+  await panel.getByRole('button', { name: 'Return' }).click()
+  await p.evaluate(() => window.imagine('1-9'))
+  await panel.getByLabel('Next name').fill('Lake')
+  await send.click()
+  await p.getByText('Reaching', { exact: true }).waitFor()
+  assert.deepEqual(await p.evaluate(() => window.log.slice(2, 5)), ['checked', 'sent', 'joined 1-98'])
   assert.deepEqual(errors, [])
 })

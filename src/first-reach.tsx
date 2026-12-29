@@ -8,7 +8,7 @@ import { nextStep } from './foundry'
 import { rootOffer } from './rooting'
 import { num } from './model'
 import { sound } from './hearing'
-import { signOf } from './growth'
+import { openingFor, type Opening } from './next-hand'
 
 export type Reach = {
   title: string
@@ -19,7 +19,6 @@ export type Reach = {
   disabled?: boolean
   live?: boolean
 }
-export type Opening = { id: string; key: string; when: 'mine' | 'power' }
 export function useFirstReach(b: Being, nursery: Nursery, offer: (o: Opening) => void) {
   const { hands, linked, m, choice } = b
   const c = m.conductor
@@ -30,7 +29,7 @@ export function useFirstReach(b: Being, nursery: Nursery, offer: (o: Opening) =>
     m.state.chainId === CHAIN &&
     m.identities.length === hands.length &&
     hands.length > 0 &&
-    hands.length <= 2
+    (hands.length <= 2 || hands.some((h) => h.body && !h.body.planetId))
   const { types, retry } = useDesigns(local)
   const [begun, begin] = useState(false)
   const issuing = useRef(false)
@@ -64,7 +63,10 @@ export function useFirstReach(b: Being, nursery: Nursery, offer: (o: Opening) =>
   const instinct = () => m.open('autonomy')
   const feel = () => m.open('metabolism')
   if (!only) {
-    const other = hands.find((h) => h.id !== id)
+    const waiting = hands.filter((h) => h.id !== id && !h.body?.planetId)
+    if (waiting.length !== 1) return
+    const other = waiting[0]
+    const together = hands.length === 2 ? 'I have two hands.' : other.name + ' is here.'
     const baby = other?.body
     if (!other || !baby || !!baby.planetId || baby.fleetId || baby.structs.length || !p.planetId) return
     const reserve = growthReserve(b)
@@ -75,17 +77,22 @@ export function useFirstReach(b: Being, nursery: Nursery, offer: (o: Opening) =>
     })
     const order = nextStep(baby, '', '', reserve)
     if (m.tasks[baby.id] || sent === baby.id)
-      return result('I am reaching further.', 'A second sky is coming into focus.', 'Listen again', () =>
-        m.refresh(baby.id),
+      return result(
+        'I am reaching further.',
+        hands.length === 2 ? 'A second sky is coming into focus.' : 'Another sky is coming into focus.',
+        'Listen again',
+        () => m.refresh(baby.id),
       )
     if (departure.disabled || !('order' in order) || order.order.kind !== 'explore')
-      return result('I have two hands.', departure.detail || 'I need a clear reading.', 'Listen again', () => {
+      return result(together, departure.detail || 'I need a clear reading.', 'Listen again', () => {
         m.refresh(baby.id)
         if (types === null) retry()
       })
     return result(
-      'I have two hands.',
-      'One has ground. ' + other.name + ' is still in the dark.',
+      together,
+      hands.length === 2
+        ? 'One has ground. ' + other.name + ' is still in the dark.'
+        : 'I can send this hand to find ground.',
       'Find the next world',
       () => {
         if (issuing.current || document.hidden) return
@@ -163,17 +170,15 @@ export function useFirstReach(b: Being, nursery: Nursery, offer: (o: Opening) =>
       'Feel the next turn',
       feel,
     )
-  const guild = p.guildId === '0-1' || p.guildId === '0-5' ? p.guildId : undefined
-  const key = signOf(me, 'mine')
-  if (guild && key && (paid || cutting) && !nursery.answer) {
-    const when = paid ? 'power' : 'mine'
+  const opening = openingFor(b, id)
+  if (opening && (paid || cutting) && !nursery.answer) {
     return result(
       title,
       part + (paid ? ' I can reach for another world.' : ' When this cut comes, another hand could answer.'),
       'Imagine a second hand',
       () => {
-        nursery.pick(guild)
-        offer({ id, key, when })
+        nursery.pick(opening.guild)
+        offer(opening)
       },
     )
   }

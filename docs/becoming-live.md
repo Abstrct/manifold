@@ -198,6 +198,30 @@ On reopening Find a gram, only Quill lacked a refinery. The next opportunity for
 
 At 20:21:01 Quill and Kite took a one-minute Dream together. Both were in the work rotation. Both stayed at rest. At 20:22:03 First light remembered Kite's path to one gram, the one credited cut and the next opening at midnight UTC. This hand’s night isolated Kite’s two readings. There was no extra credit for listening. At 20:30:31 reopening that memory and choosing All hands → Open Metabolism returned to Kite's saved path. This replay had no access to gameplay orders.
 
+## Two more hands
+
+![Kite gives Lark the work of extraction](lark.jpg)
+
+[Listen to the two names and the answer](lark.mp3). At 20:31:39, Quill and Kite had both taken a cut. From **Absence**, Kite imagined a third bearing. The estimated share changed from 8,423.328 W to 8,422.543 W. The invitation went out at 20:31:47. Lark answered at 20:31:55. The first two calls in the recording belong to the naming exercise. The later signal came with an actual sighting.
+
+Lark (1-16173) kept Kite’s calling. We opened the arrival, then reopened the three hands. At 20:32:40 **Find the next world** sent Lark out. At cycle 5,108,813 it had five ore buried on 2-137114 and drew 75 W. At 20:33:27 we laid an extractor there. At cycle 5,108,835 machine 5-1239137 was complete and resting.
+
+### Making room without a cut
+
+![Lark has rested an idle booking](lark-spare.jpg)
+
+At 20:34:55 we woke that machine. At cycle 5,108,878 it was online with zero steps. The hand drew 575 W. Pledging 6,000 W locally left 1,847.543 W. A two-minute Instinct watch protected 2,100 W per hand, allowed one worker and permitted resting an idle rig. No new frame or patrol was allowed.
+
+At 20:35:11 Instinct chose the release. By cycle 5,108,884 the hand drew 75 W with the extractor off, still at zero steps. That left 2,347.543 W after the promise. We ended the watch and withdrew the pledge at 20:35:20. A fresh independent reading at cycle 5,108,892 confirmed all three bodies home at 75 W each. The pledge stayed local. The release changed actual demand.
+
+### Where the fifth would be
+
+![The next hollow bearing after Swift’s arrival](fifth.jpg)
+
+On a 390 px viewport we chose Quill, the older hand. At 20:37:16 it invited Swift from the left. Swift answered at 20:37:21. One early guild login failed. The public sighting and the hand's ability to explore both arrived. At 20:37:27 Swift went looking for ground. At 20:37:43 the fifth position was already available without reloading. We left it empty.
+
+All four guild calls succeeded on reopening at 20:37:54. Swift (1-16174) had found 2-137115 with five buried ore. It placed extractor 5-1239150 at 20:38:05. By cycle 5,109,010 the machine was complete. At 20:39:46 we allowed one worker to start with Lark, keep 575 W spare on every hand and stay home. At cycle 5,109,056 Lark drew 575 W. Swift drew 75 W.
+
 ## A single answer
 
 [Hear Morrow make the call](one-call.mp3) · [Hear it reach Cinder](one-answer.mp3) · [Try One Answer](accord-reply.md)

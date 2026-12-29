@@ -51,6 +51,18 @@ Stay in Becoming and keep this tab in view. **Withdraw** lets go of a pending in
 
 [Hear River finish a cut and Rain arrive](rain.mp3) · [Follow the live readings](becoming-live.md#river-and-rain)
 
+## A third voice
+
+![The third bearing wakes in the field](lark-answered.jpg)
+
+With two or more hands on solid ground, choose **Absence** or press **5**. An extractor can give me a reason to grow. I feel the newest hand with a cut first, then a powered cutter waiting to earn one. To choose a different parent, touch its light or use the arrows. A hand with no opening of its own stays quiet. **Feel its cost** still leads to Grow for other conditions and callings.
+
+Choose **Imagine 03**. Type a name and touch the waveform. [Hear the two names and a live answer](lark.mp3). Kite ripples across the right side. There is a breath of space. Lark answers in imagination, a little nearer the center. Only the invitation can bring it to life. Near the end of this recording, a second arrival from that direction belongs to the hand the world actually returned.
+
+Use **All of me → Find the next world** to give it ground. If a single new hand is waiting, this instruction belongs to that hand alone. Once it lands, the next hollow place can open. The old answer stays available until I choose another voice. A new watch can give the new hand work. The existing watch keeps its original hands.
+
+Beyond the first 33 linked hands, **Work & dream** can hear the next arrivals while its workers stay with the original rotation. **Instinct** reaches the first 128. Neither watch grows a hand on its own.
+
 ## Tend the whole field
 
 Press **T** or choose **Power → Tend**. Press **V** for a local English voice reading of the opening and limits. **Hear the sweep** lets it pass without giving work. A cutter rattles, refining hisses, a frame knocks twice. Quieter contacts mark the rest of the rim. On the public field these are signs of power and assembly. The gesture stays in rehearsal.

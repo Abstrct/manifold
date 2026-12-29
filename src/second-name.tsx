@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { AudioLines, ArrowLeft } from 'lucide-react'
 import { useEntrance, growthReserve, type Nursery } from './invitation'
-import { headroom, invite, signOf, origins } from './growth'
+import { headroom, invite, origins } from './growth'
 import { birthRoom } from './birth-safety'
 import { readPledges } from './collective'
 import { type Being } from './being'
-import { type Opening } from './first-reach'
+import { canImagine, type Opening } from './next-hand'
+import { callLength, ripples } from './name-call'
 import { sound } from './hearing'
 import { num } from './model'
 import { designation } from './birth-model'
-import { CHAIN } from './orders/protocol'
 import { side } from './sonify'
 import './second-name.css'
 
@@ -36,34 +36,48 @@ export default function SecondName({
   const seen = useRef(false)
   const name = raw.trim().normalize('NFC')
   const me = hands.find((h) => h.id === opening.id)
-  const p = me?.body
   const after = opening.when === 'mine'
-  const intact =
-    p &&
-    hands.length === 1 &&
-    m.identities.length === 1 &&
-    me?.id === m.identities[0].playerId &&
-    origin === p.guildId &&
-    m.state.bodyStatus[p.id] === 'live' &&
-    m.state.chainId === CHAIN &&
-    m.own &&
-    b.linked &&
-    !b.choice.observeOnly &&
-    !nursery.rule &&
-    !nursery.answer &&
-    signOf(me, 'mine') === opening.key &&
-    p.mine.solvedToday === !after
+  const second = opening.family.length === 1
+  const number = String(opening.family.length + 1).padStart(2, '0')
+  const intact = canImagine(b, opening) && origin === opening.guild && !nursery.rule && !nursery.answer
+  const taken = !!name && hands.some((h) => h.name === name)
+  function listen() {
+    if (!me || document.hidden) return
+    soundOff.current?.()
+    m.hearing.enable()
+    if (second) {
+      soundOff.current = sound.call(name, slot)
+      return
+    }
+    const parent = sound.call(me.name, me.slot)
+    if (!parent) return
+    let child: (() => void) | undefined
+    const gap = window.setTimeout(
+      () => {
+        if (!document.hidden && !m.hearing.scanning && !m.hearing.relayGate.speaking)
+          child = sound.call(name, slot)
+      },
+      callLength(ripples(me.name)) * 1000 + 210,
+    )
+    soundOff.current = () => {
+      clearTimeout(gap)
+      parent()
+      child?.()
+    }
+  }
   const reserve = Math.max(575, growthReserve(b))
   const now = Date.now()
   const shared = gate && headroom(gate, hands, 575, reserve, now)
   const hold =
     (!intact
       ? 'This turn changed. I can return and listen again.'
-      : !gate
-        ? absent
-          ? 'I lost the supply.'
-          : 'I am listening for a share of power.'
-        : shared?.holds[0] || birthRoom(m, gate, readPledges(), now).holds[0]) || ''
+      : taken
+        ? 'Another hand already carries that name.'
+        : !gate
+          ? absent
+            ? 'I lost the supply.'
+            : 'I am listening for a share of power.'
+          : shared?.holds[0] || birthRoom(m, gate, readPledges(), now).holds[0]) || ''
   const compose = () =>
     !hold &&
     intact &&
@@ -97,21 +111,30 @@ export default function SecondName({
   function ask() {
     const exact = compose()
     if (!available || !exact || seen.current || document.hidden) return
-    if (nursery.ask(exact, true, { firstCut: opening.key })) {
+    if (nursery.ask(exact, true, opening)) {
       seen.current = true
       close()
     } else explain('I cannot keep a place just now.')
   }
   return (
-    <section className="sn-own" aria-label="Imagine a second hand">
+    <section className="sn-own" aria-label={second ? 'Imagine a second hand' : 'Imagine hand ' + number}>
       <div>
         <button className="sn-return" onClick={close}>
           <ArrowLeft size={16} />
           Return
         </button>
-        <span>{side(slot)} · 02</span>
-        <h1>{after ? 'When the cut comes.' : 'There is room for two.'}</h1>
+        <span>
+          {side(slot)} · {number}
+        </span>
+        <h1>
+          {after ? 'When the cut comes.' : second ? 'There is room for two.' : 'I reach for ' + number + '.'}
+        </h1>
         <p>
+          {!second && (
+            <>
+              {me?.name} · {side(me?.slot ?? 0)}.{' '}
+            </>
+          )}
           {after
             ? 'If this extractor earns a step this turn, I can ask once for another hand.'
             : 'I can ask for one more hand now.'}{' '}
@@ -121,8 +144,8 @@ export default function SecondName({
           <input
             ref={input}
             type="text"
-            aria-label="Second name"
-            placeholder="A second name"
+            aria-label={second ? 'Second name' : 'Next name'}
+            placeholder={second ? 'A second name' : 'Another name'}
             value={raw}
             autoComplete="off"
             maxLength={20}
@@ -133,24 +156,32 @@ export default function SecondName({
             }}
           />
           <button
-            aria-label="Hear the second name"
+            aria-label={second ? 'Hear the second name' : 'Hear both names'}
             disabled={!designation(name)}
-            onClick={() => {
-              soundOff.current?.()
-              m.hearing.enable()
-              soundOff.current = sound.call(name, slot)
-            }}
+            onClick={listen}
           >
             <AudioLines size={19} />
           </button>
         </div>
+        {!second && (
+          <p className="sn-public">Listen to {me?.name}, a breath of silence, then the voice I imagine here.</p>
+        )}
         {raw && !designation(name) && <small>3 to 20 letters, digits, hyphens or underscores.</small>}
         {shared && (
           <p className="sn-power">
             {origins.find((g) => g.id === origin)?.label} · {num(shared.now, 3)} → {num(shared.next, 3)} W each.
             <br />
             Keep {num(reserve)} W free after a ship and a rig.
+            {opening.family.length >= 33 && opening.family.length < 128 && (
+              <>
+                <br />
+                Beyond 33, this hand can work in Instinct. Dream will listen only.
+              </>
+            )}
           </p>
+        )}
+        {opening.family.length >= 128 && (
+          <p className="sn-public">Beyond 128, this hand is outside the Instinct and Dream rosters.</p>
         )}
         <p className="sn-public">
           My name and actions are public. This hand lives in this browser.{' '}

@@ -22,7 +22,8 @@ import { senses, type InsideSense, type InsideScene } from './inside'
 import { sceneFor, nearest, stepHand, thought, titles } from './inside-lens'
 import { InsideEar, type InsideCue } from './inside-ear'
 import { localVoice, sound } from './hearing'
-import { useFirstReach, type Opening } from './first-reach'
+import { useFirstReach } from './first-reach'
+import { openingFor, type Opening } from './next-hand'
 import { useCalmEar } from './carried-ear'
 import type { Nursery } from './invitation'
 import SecondName from './second-name'
@@ -219,8 +220,36 @@ export default function Inhabit({ being: b, nursery, quiet, message, toggleSound
     !alert
       ? impulse
       : undefined
+  const more =
+    hands.length >= 2 &&
+    !missing &&
+    !alert &&
+    !interrupted &&
+    !gliding &&
+    !nursery.rule &&
+    (!nursery.answer || hands.some((hand) => hand.id === nursery.answer?.child && !!hand.body?.planetId)) &&
+    (sense === 'absence' || (sense === 'whole' && focus === undefined))
+      ? openingFor(b, place.id)
+      : undefined
+  const waiting =
+    more &&
+    sense === 'whole' &&
+    more.when === 'power' &&
+    hands.every((h) => h.status === 'resting' && h.body?.mine.solvedToday === true)
+  const absent = more && sense === 'absence' ? more : undefined
+  const parent = absent && hands.find((h) => h.id === absent.id)
   const title = alert ? alert.name : (life?.title ?? feeling.title)
-  const words = alert ? alert.detail : (life?.detail ?? feeling.detail)
+  const words = alert
+    ? alert.detail
+    : (life?.detail ??
+      (waiting
+        ? 'I have taken every cut. In Absence I can imagine hand ' + label(hands.length + 1) + '.'
+        : parent && !held
+          ? parent.name +
+            (absent?.when === 'mine'
+              ? ' has power. I could grow if the cut comes.'
+              : ' has earned a cut. Another voice could grow from it.')
+          : feeling.detail))
   const lead = alert ? 'Signal · ' + label(alert.slot + 1) : feeling.lead
   const prev = useRef(h.history[0])
   const open = m.open
@@ -620,6 +649,19 @@ export default function Inhabit({ being: b, nursery, quiet, message, toggleSound
                 aria-label="Drift speed"
               >
                 {pace}×
+              </button>
+            )}
+            {absent && (
+              <button
+                className="inc-grasp"
+                onClick={() => {
+                  // Let the previous arrival stay visible until I choose a new voice.
+                  if (nursery.answer) nursery.reset()
+                  nursery.pick(absent.guild)
+                  imagine(absent)
+                }}
+              >
+                Imagine {label(hands.length + 1)}
               </button>
             )}
             {sense === 'power' && !gliding && (
