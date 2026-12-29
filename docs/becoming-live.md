@@ -17,8 +17,9 @@ The 33 entered **Work & dream** at 15:29 on the earlier Dreaming release. The ne
 | 18:13:43 | Nadir | One of three extraction steps. Load fell by 500 W. |
 | 18:27:01 | Dawn | One of three extraction steps. Load fell by 500 W. |
 | 18:37:03 | Reef | One of three extraction steps. Load fell by 500 W. |
+| 18:54:34 | Altair | One of three extraction steps. Load fell by 500 W. |
 
-Sable and Caelum were independently visible at cycle 5,099,893. Pale followed at 5,101,995, Iona at 5,102,314, Nadir at 5,103,589, Dawn at 5,104,097 and Reef at 5,104,471. The power belongs to each hand separately. No step here paid ore. A production window spans a day. Progress in one window cannot prove a streak across later days.
+Sable and Caelum were independently visible at cycle 5,099,893. Pale followed at 5,101,995, Iona at 5,102,314, Nadir at 5,103,589, Dawn at 5,104,097 and Reef at 5,104,471. Altair followed at 5,105,128. The power belongs to each hand separately. No step here paid ore. A production window spans a day. Progress in one window cannot prove a streak across later days.
 
 ## A smaller mind
 
@@ -44,6 +45,8 @@ Quill submitted its step at 18:37:49. The waiting invitation went out once at 18
 
 Cycle 5,104,524 showed both hands on different worlds in the same guild. Quill had one extraction step and no stored ore. Kite had a home, no extractor and no production steps. The decision to grow belonged to Quill's earlier instruction. The invitation consumed no ore.
 
+At 18:47:12 we laid one extractor on Kite's world. Quill and Kite entered a production Dream. At 18:48:18 work on the frame finished. At 18:48:25 the watch requested power. Kite's credited step was visible at 18:52:30. We woke the pair six seconds later. Cycle 5,105,060 confirmed one step, no ore and 75 W drawn by Kite. [Play all eight changes](nocturne.md).
+
 ## Hearing a guild
 
 At 18:08:32 Cinder heard 100 tasks from 51 other hands in Orbital Hydro. Ninety-one were waiting on assembly and nine on extraction. Cinder's own queue was empty. We ended the listening session at 18:09:16. These are samples of open work, with no claim about the number of active workers or successful outcomes.
@@ -57,6 +60,8 @@ Cinder placed one extractor at 18:30:07 and Briar another at 18:30:19. At 18:30:
 At 18:42:17 a single release in [Grip](inhabit.md) started Cinder's first booking. Our driver stopped the session when the next screen showed the number of the planet instead of Cinder's name. The new build keeps the name. At cycle 5,104,666 Cinder drew 575 W. Briar was idle at 75 W.
 
 We resumed work on that booking at 18:43:05 and chose both hands for a 90-minute watch with 239 W held per hand. Cinder submitted its first step at 18:46:47. The watch requested power for Briar at 18:46:49. Cycle 5,104,844 showed Cinder with the credit, already back at 75 W. Briar had the live booking and drew 575 W. Each still had an empty store.
+
+Briar sent its result at 18:50:37. The watch ended by itself by 18:50:43. Cinder remembered the first step toward a hoped-for ore on 31 December. Cycle 5,104,999 confirmed that the two machines each had one of three steps at 75 W per hand.
 
 [Hear the 24-second performance inside the field](handoff.mp3). The grip changes the future of a single hand. The separate watch lets it pass the work on.
 
@@ -95,6 +100,14 @@ Fennec approached Cinder by invitation. The store was empty. Times below are whe
 Fennec and Cinder returned to the same world for [Relief](accord.md#five-minutes-together). Both were home with six hull before departure at cycle 5,103,820. At 18:23:55 Fennec departed. Cycle 5,103,970 showed Fennec away, Cinder home and the visitor in orbit. Cinder's first request reached the screen. Our input driver missed it. We opened a new watch on the same visit.
 
 At 18:25:00 the two readings agreed that the shield held and work credit was blocked. Fennec withdrew its own fleet at 18:25:01. Both sides saw clearance at 18:25:10 and compared their final observations a second later. The host sent a farewell to the visiting profile. At cycle 5,104,016 both Command Ships were home with six hull each. Fennec's artillery retained all three hull. Neither side fired or collected ore. This tested one brief visit between our own players. No one was waiting on a production step at that world.
+
+## A dissenting voice
+
+![Three seats in Council. The third dissents.](council.jpg)
+
+At 18:56:18 Tern proposed keeping fleets at home. Our driver stopped on an ambiguous file picker before the first vote reached anyone else. We reopened the same council, using the file picker inside Council. Cinder supported. Quill dissented. Three separate browser profiles with live hands from two guilds exchanged marks as local files. All three profiles belonged to this test.
+
+At 18:56:57 Tern and Cinder each had a five-minute home watch. Quill saw the majority with no offer to take a duty. Cinder released its own hold and withdrew its vote. Tern's hold survived the lost majority until we released it too. The chair closed the council. By 18:56:59 all three profiles showed no remaining holds. Signed reports conveyed the sender's account of a local promise. No fleet had to move to test the vote.
 
 ## What these observations leave open
 

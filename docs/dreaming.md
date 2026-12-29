@@ -78,3 +78,7 @@ The public chorus and your linked hands have separate histories. A watch stays w
 A crashed window can leave a watch without an ending. If this browser confirms there is no active or waiting writer for that watch and the checkpoint is unchanged, you can play the surviving part. This leaves the original checkpoint untouched. If ownership is uncertain, the unfinished watch stays closed to replay. An unreadable record is left in place. A local timestamp remembers whether you opened the latest morning.
 
 **Forget this night** and **Forget all nights** erase the chosen visible records on this device. Forgetting is unavailable while another window holds the watch lock. The record describes what was heard. It contains public player identifiers, names, totals and retained changes. It contains no signing material or executable instructions.
+
+## Hold the night
+
+**Press this night** turns a finished Dream into a [playable picture](nocturne.md). Start with **Kite’s first night** before taking a watch. Touch the same spiral in another window with **Open a Nocturne**. Replays cannot direct a hand.

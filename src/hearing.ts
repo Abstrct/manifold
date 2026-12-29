@@ -505,6 +505,15 @@ class SoundField {
   }
   play(kind: Effect, slot: number, example = false, volume = 1) {
     if (this.sleeping) return
+    this.effect(kind, slot, example, volume)
+  }
+  // Only a deliberate performance can bring the distinct daylight tools
+  // into Dreaming. Ordinary notifications stay muted during playback.
+  recollect(kind: Effect, slot: number) {
+    if (!this.sleeping || this.test || document.hidden) return
+    this.effect(kind, slot, false, 0.58)
+  }
+  private effect(kind: Effect, slot: number, example: boolean, volume: number) {
     if (!this.ctx || !this.settings.active || this.test === 'silent' || (!example && this.test)) return
     const ctx = this.ctx
     const ui = kind === 'touch' || kind === 'beat'

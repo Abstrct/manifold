@@ -19,6 +19,7 @@ import { dreamVoices, type DreamMoment, type DreamLog } from './dream-log'
 import { morningLimit, passageLimit, summarizeNight } from './dream-memory'
 import { answers, heldSteady, handMemory, morningPhrases, names, type Answer } from './dream-bearing'
 import { DreamTrace } from './dream-trace'
+import { Press, RecordPlayer, type Album } from './nocturne-view'
 import { DreamBlend, readBlend } from './dream-blend'
 import { DreamNights, duration } from './dream-nights'
 import { useDreamWatch, useDreamWake } from './dream-watch'
@@ -93,6 +94,7 @@ export default function Dream({ quiet, muted, message }: Props) {
   const [mixOpen, mixer] = useState(false)
   const [preview, audition] = useState(false)
   const [browsing, browse] = useState(false)
+  const [album, load] = useState<Album>()
   const [narrate, setNarrate] = useState(false)
   const [hasVoice, setVoice] = useState(false)
   useEffect(() => {
@@ -150,9 +152,10 @@ export default function Dream({ quiet, muted, message }: Props) {
     return () => window.clearTimeout(timer)
   }, [running, dark, touch])
   useEffect(() => {
+    if (album) return
     if (running || preview) sound.dream(voices.map((v) => ({ ...v, tuning })))
     else if (!morning) sound.dream([])
-  }, [running, voices, tuning, preview, morning])
+  }, [running, voices, tuning, preview, morning, album])
   useEffect(() => {
     if (!preview) return
     if (muted || !live || running || morning) {
@@ -388,6 +391,7 @@ export default function Dream({ quiet, muted, message }: Props) {
         return
       }
       if (browsing && watch.nights.length) return
+      if (album) return
       if (e.key === 'Escape') {
         e.preventDefault()
         if (dark && morning) shade(false)
@@ -424,6 +428,21 @@ export default function Dream({ quiet, muted, message }: Props) {
     document.addEventListener('keydown', key)
     return () => document.removeEventListener('keydown', key)
   })
+  if (album && !running)
+    return (
+      <RecordPlayer
+        album={album}
+        pitch={h.mix.pitch}
+        muted={muted}
+        toggle={toggle}
+        enable={enable}
+        quiet={quiet}
+        back={() => {
+          load(undefined)
+          window.requestAnimationFrame(() => title.current?.focus())
+        }}
+      />
+    )
   if (dark)
     return (
       <button
@@ -878,6 +897,17 @@ export default function Dream({ quiet, muted, message }: Props) {
           <p className="dm-warning" role="status">
             {missing}
           </p>
+        )}
+        {!running && !browsing && (
+          <Press
+            log={morning ? log : undefined}
+            disabled={pending || playing}
+            open={(a) => {
+              pause()
+              shape(false)
+              load(a)
+            }}
+          />
         )}
         {!running && watch.saved && (
           <div className="dm-remember">
