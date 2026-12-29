@@ -2,7 +2,7 @@
 
 *How many of you are you?*
 
-[Awaken locally](http://127.0.0.1:5173/#awaken) · [Stereo performance](docs/awakening.wav) · [MP3](public/sound/awaken.mp3) · [Film](docs/manifold.mp4) · [Live site](https://manifold.you/) · [Hosting and controls](docs/awakening.md)
+[Awaken locally](http://127.0.0.1:5173/#awaken) · [Stereo performance](docs/awakening.wav) · [MP3](public/sound/awaken.mp3) · [Film](docs/manifold.mp4) · [Live site](https://manifold.you/) · [Becoming roadmap and evidence](docs/roadmap-progress.md) · [Hosting and controls](docs/awakening.md)
 
 ![Manifold title screen](docs/manifold.jpg)
 
@@ -16,7 +16,7 @@ The last beat of Awakening leads here. Press **I** to return from Becoming, Mind
 
 [Hold the center](docs/inhabit.md#hold-the-center) or keep **Space** down until the whole field draws close. **↑** reaches past the last hand. **↓** brings them back. Try two fingers on opposite sides of the rim. [Hear the space where 34 would be](docs/all-of-me.mp3).
 
-**G** opens Grip. Hold **E** for extraction or **R** for refining through two low pulses. Release on the high note. As a witness, feel the motion in practice. With your own hands linked, a release can give one step each to as many as two hands. **Shift + X** stops unsent work.
+**G** opens Grip. Hold **E** for extraction, **R** for refining, or [**B** for a cutter and a refinery in different hands](docs/both.mp3) through two low pulses. Release on the high note. As a witness, feel the motion in practice. With your own hands linked, a release can give one step each to as many as two hands. **Shift + X** stops unsent work.
 
 Choose [Metabolism](https://manifold.you/#metabolism) to remember a home on the way to its [first gram](docs/metabolism.md). [Undertone](https://manifold.you/#undertone) lets you hear other hands at work in the same guild. [Accord](https://manifold.you/#accord) lets you meet another mind, pledge help or compare readings of a visiting fleet.
 
@@ -29,6 +29,8 @@ Press **Y** from Other. Touch the center to feel all your hands. Try a different
 **[Dreaming · Hear the live hands](https://manifold.you/#dream)** · [Stereo excerpt](docs/dreaming.mp3) · [Night](docs/dreaming.jpg) · [Morning](docs/dream-morning.jpg)
 
 Press **Z** to rest with your hands. On the original playtest Mac, open [Dream with Manifold.command](Dream%20with%20Manifold.command) to use the linked 33. **Listen only** follows live readings. **Work & dream** takes on production in a linked profile. At dawn, tap the dark field and press **W** to [rise with all the hands](docs/dreaming.md#rise-together). Press **↑** to follow one or **I** to return to the living field. [Hear a quiet morning](docs/rise-together.mp3). [How the watch works](#dreaming).
+
+[Next turn](docs/dreaming.md#next-turn) finds hands waiting on a new window. Try [Quieter hands first on ties](docs/dreaming.md#quieter-hands-first-on-ties) for one watch. At dawn, press your night into a [Nocturne](docs/nocturne.md), then press **E** to hear the steps. [Watch Hush’s first cut](docs/hush.mp4) in a five-hand Dream.
 
 On the playtest Mac, [Dream and Feel.command](Dream%20and%20Feel.command) pairs the game with the [tactile field](docs/field.md#fall-asleep-to-a-real-watch). Mark one reading with **T** before you sleep. At dawn, use **D** to compare the two, **A** to hear the changes and **F** to find the most work. For a silent background watch, see [Keep Dreaming](docs/night-companion.md).
 

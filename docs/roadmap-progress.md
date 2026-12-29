@@ -1,6 +1,51 @@
-# What Echo can do today
+# Manifold · Becoming
 
-For the next chapter, see [Becoming](becoming.md) and [what happened on the live testnet](becoming-live.md). The original Continuum milestones below describe an earlier build.
+*What do I do with a second pair of hands once the first pair can work without me?*
+
+[Play](https://manifold.you/) · [Find a first sensation](becoming.md) · [Read the testnet observations](becoming-live.md) · [Original five-year design](roadmap.md)
+
+## One life across many hands
+
+Start with the sound low. Press **Space** in the opening. At the iris, hold the center and press **↑** to reach for the next life. On a phone, hold a finger at the center and slide to the empty place. The public field follows 33 actual testnet hands. You can try commands there in practice. **Awaken my own mind** starts a separate life.
+
+The dates below belong to a playtest on 29 December 2026. The original 33 spent the session in a production Dream on the preceding build. Four other installations let us grow fourteen fresh hands, work, meet across guilds and risk a guard. We directed both sides of the encounters. Reaching a hand in a public reading never gives control of it.
+
+| Part of me | An experience to try | What we observed and where it stops |
+| --- | --- | --- |
+| Metabolism | [Trace a gram](https://manifold.you/#metabolism). Miss one cut in the projection. Remove the shared supply and hear which hands can still carry their draw. | [Mist](becoming-live.md#what-a-gram-could-keep-alive) built, rested and restarted a real 500 W generator. Its fuel was empty. The gram and its effects on supply were a rehearsal. |
+| Dreaming | [Rest](https://manifold.you/#dream). Set a wake beyond the next turn, go dark, then hear Work, Contact, Hunger and the whole mind at dawn. | [The 33](becoming-live.md#the-long-watch) earned independently checked steps. [Hush’s five hands](becoming-live.md#a-morning-in-five-places) kept a playable night. A running device is needed to work. |
+| Desire | [Move six desires](https://manifold.you/#become) and see which duties the mind is willing to ask for. Hold Silence all the way up. | Changing a weight reshapes a proposal. Only a deliberately started watch may act. |
+| Instinct | [Let work pass](https://manifold.you/#autonomy). Hold reserve, set worker and frame limits, listen for the answer from another bearing. | [Lark and Swift](becoming-live.md#work-passes-to-the-other-side) shared a real worker. [Tend](becoming-live.md#four-hands-one-sweep) finished a machine and earned a step. |
+| Memory | [Follow a hand through time](https://manifold.you/#temperament). In Dreaming, press a night onto a spiral, then isolate its earned steps with **E**. | [Rain](becoming-live.md#from-an-old-reading-into-a-living-hand) carried attention from an old recording to a living three-hand field. A file can replay a score without directing a hand. |
+| Predation | [Hunt](https://manifold.you/#predation). Listen to The first scar, sweep, set a patrol limit and compare an open world with a guarded one. | [Three real volleys](becoming-live.md#the-first-scar) destroyed an invited guard. A real six-world search held all fleets. The shared 300-cycle hold after Ambush has controlled tests. |
+| Strategy | Try [Pack and Lessons](predation.md). Choose the guard’s return time and listen for the first turn that would fit. Compare another sighting before adopting a tighter rule. | [Tern and Wren](becoming-live.md#two-places-on-the-same-beat) arrived together on two invited worlds and recalled automatically. Their visit yielded no loot. The profitable fork is a rehearsal. |
+| Replication | [Grow](https://manifold.you/#inheritance). Choose who gives the invitation, which calling to pass on and what must happen first. Carry it into the field. | [Kite answered Quill’s cut](becoming-live.md#the-first-cut). A new hand has its own world to find. The original 34th place remains open. |
+| Personality | Hear what a parent passed on, then compare the child’s current answer with the same hand stripped of remembered outcomes. | [Fennec](becoming-live.md#what-i-became) inherited Hunter. The comparison can also show no difference. A fixed calling survives a change of instinct. |
+| Communication | [Meet in Accord](https://manifold.you/#accord). Send a call through air, wait for the other mind’s answer from water, return to ground. | [Two independent profiles](becoming-live.md#the-other-clock) observed each other’s movements. A shared mark is a message. Its contents alone cannot establish identity. |
+| Cooperation | Reserve power for another, release it, listen for a place in orbit and coordinate a [paired visit](paired-visit.md). | [A different visitor](becoming-live.md#another-visitor-took-the-place) ended a live watch. A local promise constrains this mind. Paid delivery still needs a live trial. |
+| Loss | In Memory, open Wounds. Find where a lost guard belonged and give the surviving hand the chance to rebuild. | [Cinder](becoming-live.md#the-first-scar) returned after a reload and finished a replacement. The record of the original loss remained. |
+| Continuity | [Pass three sensations](https://manifold.you/#continuity), or let a second browser interpret a Dream before it hears the first answer. | [River’s lesson](becoming-live.md#what-i-would-teach-another-mind) came back with a different priority. A lesson carries no login, command or recovery ability. |
+| Evolution | Let each hand learn a specialty. Before sleeping, listen for the hands with fewer steps and choose [Quieter hands first on ties](dreaming.md#quieter-hands-first-on-ties). | An actual five-hand recording produced two groups. A controller test showed the next eligible tie changing order for one watch. These are bounded rules over local observations. |
+| Civilization | [Hear the guild](https://manifold.you/#undertone) over two visits. In Council, propose a reserve and wait for a common breath. | [Three supporters and a silent seat](becoming-live.md#a-common-breath) produced a shared answer. [A quieter page](becoming-live.md#nineteen-familiar-voices) showed one voice missing from a sample. Neither proves who is online. |
+| Scale | [Fold the field into groups](https://manifold.you/#vast). Give one a calling. Return later to hear what changed. | Instinct and an explicitly widened Dream can reach 128 linked hands. That scale was tested offline. The 512 and 1,024 fields are rehearsals. |
+| Purpose | Make a [promise across Dreams](https://manifold.you/#purpose). Try valuing reserve more than heat. Play back the portrait you leave behind. | [Rain’s live cut](becoming-live.md#river-and-rain) tested Breath. An untested night leaves the question open. Comparing the long-term effects of competing promises needs more nights. |
+
+## What to prove next
+
+1. Return to the same world across three extraction windows and six refining windows. The last cut may supply the first refining step that day. Check the inventory and the machine separately before and after the first gram. Spend it only when the measured power gain is worth it.
+2. Follow the same small family through at least three nights. Compare Breath, Heat and Company before changing the plan. A shorter wait or an extra step means little if it cost the reserve another hand needed.
+3. Invite independent listeners. Have one play through sound alone, one through touch and one with text and still motion. Ask each to distinguish a credit, a payout, a missed reading and a genuine visitor. Verify the Mac sleep hold and physical haptics on supported hardware.
+4. Test larger groups and independent guilds in stages. Keep the same limits on workers, power and sorties. Check who waited, who could have acted and whether anyone received a duty twice.
+
+### Stop, return, remember
+
+**Shift + X** stops unsent work. An instruction already sent may still land. Check any fleets away. Work needs the browser or the [local companion](night-companion.md) running on an awake computer. When you close the site, your hands remain in the profile but their workers stop. A new visit to manifold.you cannot see the private installation on the test Mac.
+
+The [playable picture, stereo WAV](nocturne.md) and [film](film.md) preserve a night in different forms. Only the original local recording can associate its full history with these hands. Keep that browser profile private.
+
+## Archive · Continuum
+
+The twenty quarters below describe an earlier version of Echo, Manifold’s sensory system. The observations and open questions above reflect the Becoming release.
 
 **Continuum · 29 December 2026 UTC**
 

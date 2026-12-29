@@ -2,7 +2,7 @@
 
 *Thirty-three places to feel a change. One place to decide what matters.*
 
-[Open Becoming](https://manifold.you/#become) · [Start a life](https://manifold.you/#life) · [Live field notes](becoming-live.md)
+[Open Becoming](https://manifold.you/#become) · [Start a life](https://manifold.you/#life) · [Live field notes](becoming-live.md) · [Playable roadmap](roadmap-progress.md)
 
 ![Six desires orbit a single sensory field](becoming.jpg)
 
@@ -64,5 +64,7 @@ In [Scale](scale.md), follow a single supply across many hands, give a group a c
 ### Sleep
 
 Press **Z** for [Dreaming](dreaming.md). Set the swell with two breaths. **Listen only** takes no new duties. **Work & dream** gives a linked mind a production watch, with no new battles or births. At First light, choose **Under a minute** or follow every bearing through **Sunrise**. Listen for the difference between an earned step and a changed inventory.
+
+If today’s work is already done, try [Next turn](dreaming.md#next-turn). Listen to the cutters due to open again. Move your wake just past the gold light. To favor hands with fewer steps when two jobs tie, choose **Quieter hands first on ties**. Press **E** inside a [Nocturne](nocturne.md) to hear each step above all the ordinary changes in power.
 
 Keep the page running and the device awake. The optional [Mac companion](night-companion.md) keeps a background browser running while the screen sleeps. The [tactile field](field.md) can follow its anonymous readings. A stopped computer cannot work.
