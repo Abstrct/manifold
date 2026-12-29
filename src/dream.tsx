@@ -23,6 +23,7 @@ import { bringToLight } from './rise'
 import { dreamRoots } from './dream-archive'
 import Rising from './rising'
 import { firstSleep, overhang } from './sleep-hours'
+import { DreamEdge, lengths, lengthName } from './dream-edge'
 import { DreamRoster, LaterHands } from './dream-rotation'
 import { quietOrder } from './dream-quiet'
 import { DreamGram, DreamGramLimit } from './dream-gram'
@@ -944,11 +945,13 @@ export default function Dream({ quiet, muted, message }: Props) {
                   value={minutes}
                   onChange={(e) => setMinutes(+e.target.value)}
                 >
-                  {[1, 15, 30, 60, 240, 360, 480, 600, 720].map((n) => (
-                    <option value={n} key={n}>
-                      {n < 60 ? n + ' min' : n === 60 ? '1 hour' : n / 60 + ' hours'}
-                    </option>
-                  ))}
+                  {(lengths.includes(minutes) ? lengths : [...lengths, minutes].sort((a, b) => a - b)).map(
+                    (n) => (
+                      <option value={n} key={n}>
+                        {lengthName(n)}
+                      </option>
+                    ),
+                  )}
                 </select>
               </label>
               <span>until {time(until)}</span>
@@ -965,6 +968,18 @@ export default function Dream({ quiet, muted, message }: Props) {
               )}
             </div>
             {owned && <DreamRoster hands={voices} rotation={rotation} log={null} />}
+            {owned && rotation && !ongoing && (
+              <DreamEdge
+                voices={voices}
+                bodies={m.state.bodies}
+                now={started}
+                rotation={rotation}
+                minutes={minutes}
+                pending={pending}
+                choose={setMinutes}
+                listen={muted ? undefined : enable}
+              />
+            )}
             {balance && (
               <div className="dm-later dm-quiet">
                 <label>

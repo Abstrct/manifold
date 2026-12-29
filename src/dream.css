@@ -934,3 +934,53 @@ body:has(.dm-nights[open]) {
     margin: 2px 0;
   }
 }
+
+.dm-edge {
+  margin-top: 0;
+}
+.dm-edge summary b {
+  color: #ffd399;
+}
+.dm-edge > div {
+  max-width: 500px;
+  margin: 0 auto 14px;
+  padding: 0 15px 12px;
+  background: radial-gradient(ellipse at top, #7250751e, transparent 76%);
+}
+.dm-edge-clocks {
+  display: flex;
+  justify-content: space-between;
+  font: 12px/1.5 var(--mono);
+  gap: 8px;
+  color: var(--soft);
+}
+.dm-edge-clocks span:last-child {
+  color: var(--glow);
+}
+.dm-edge p {
+  margin: 7px auto;
+}
+.dm-edge p[aria-live] {
+  color: #f5e6ff;
+  font-size: 16px;
+}
+.dm-horizon {
+  width: 100%;
+  display: block;
+}
+.dm-edge .dm-fit {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  color: #ffd399;
+  font-size: 14px;
+}
+.dm-fit svg {
+  flex-shrink: 0;
+}
+.dm-edge .dm-fit:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}

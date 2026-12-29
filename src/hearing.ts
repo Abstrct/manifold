@@ -424,6 +424,7 @@ class SoundField {
     state: DreamVoice['state'],
     emphasis?: 0 | 1 | 2 | 3,
     tide?: readonly number[],
+    tool?: 'mine' | 'refine',
   ) {
     if (!this.settings.active || this.test || !this.ctx) return
     const request = ++this.recallRequest
@@ -439,7 +440,7 @@ class SoundField {
       if (request !== this.recallRequest || performance.now() > deadline) return
     }
     this.night ??= new NightField(this.ctx, this.master!)
-    if (tide?.length) this.night.tide(tide, this.settings)
+    if (tide?.length) this.night.tide(tide, this.settings, tool)
     else if (slot >= 0) this.night.recall(slot, state, this.settings, emphasis)
   }
   private duck(sec: number) {

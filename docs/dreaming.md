@@ -18,6 +18,18 @@ Keep this page open and the device awake. The Mac launcher can request that the 
 
 On the Mac launcher, choosing **Keep Mac awake** makes the hold part of the permission to start. A refusal leaves the existing recording alone. If the hold is lost during a watch, Manifold wakes early and marks the interruption. To try a supervised watch without an idle-sleep hold, uncheck the option before choosing a Dream. A closed lid or sleeping computer can still stop work. The paired [Dream and Feel](field.md) window can keep a silent marker from the moment you close your eyes.
 
+### Next turn
+
+![The gold opening comes before the blue wake. These five hands would have one hour afterward.](five-waiting.jpg)
+
+[Hear all five cutters waiting](five-waiting.mp3)
+
+Open **Next turn** to feel a change of day. Gold is the first opening among the hands shown. Blue is when I would wake if I fell asleep now. Each division of the arc is an hour. I count hands with a credited step this window, a matching rig and remaining material, from fresh readings within my proposed rotation. One hand can have both kinds of step. Earliest openings sound first. For each tool I can hear up to eight bearings across the group. These are the sounds of a possibility.
+
+**Set duration · 1 hour past the turn** gives the next window a little room. It rounds the duration up to a whole minute and stays within twelve hours. The button disappears if that duration is already selected or the opening is too far away. If I wait before starting, my wake moves later too. I can still choose a shorter or longer duration. Listening and changing the time give no work.
+
+A vow, a visitor, quiet hours or a shortage can keep a hand still. Only **Work & dream** lets a fresh reading give it another turn.
+
 ### Quieter hands first on ties
 
 [Hear Hush alone, then four together](hush-and-four.mp3)

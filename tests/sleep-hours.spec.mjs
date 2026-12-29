@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { firstSleep, overhang } from '../src/sleep-hours.ts'
+import { firstSleep, overhang, windowEdge } from '../src/sleep-hours.ts'
 
 const now = 1_798_578_600_000,
   hour = 3600000,
@@ -49,4 +49,71 @@ test('A listening night cannot lend its time to a shorter work watch', () => {
     [true, now - 1],
   ])
     assert.doesNotMatch(overhang(on, end, now), /runs until/)
+})
+
+const roster = [
+  { slot: 12, playerId: '1-1', live: true },
+  { slot: 7, playerId: '1-2', live: true },
+  { slot: 4, playerId: '1-3', live: true },
+]
+const middle = Date.UTC(2026, 11, 29, 22, 25, 23)
+const ready = (n, changes = {}, at = middle) => ({
+  ...p,
+  id: '1-' + n,
+  deadline: Date.UTC(2026, 11, 30) / 1000,
+  observedAt: at,
+  windowSeconds: 86400,
+  structs: [rig, { ...rig, type: 15 }],
+  ...changes,
+})
+test('the next turn counts distinct credited hands with ore in the right place and only in this rotation', () => {
+  const bodies = { '1-1': ready(1, { ore: 1, refine: { solvedToday: true } }), '1-2': ready(2), '1-3': ready(3) }
+  const out = windowEdge(roster, [7, 12], bodies, middle, 60)
+  assert.equal(out.total, 2)
+  assert.deepEqual(out.mine, [12, 7])
+  assert.deepEqual(out.refine, [12])
+  assert.equal(out.opening, Date.UTC(2026, 11, 30))
+  assert.equal(out.toEdge, 5677000)
+  assert.equal(out.fit, 155)
+  assert.equal(out.after, -2077000)
+  const fit = windowEdge(roster, [7, 12], bodies, middle, out.fit)
+  assert.equal(fit.after, hour + 23000)
+  assert.equal(windowEdge(roster, [4], bodies, middle, 60), undefined)
+  assert.equal(windowEdge(roster, [1, 12], bodies, middle, 60), undefined)
+  assert.equal(windowEdge(roster, [7, 7], bodies, middle, 60), undefined)
+  const rest = windowEdge(
+    roster,
+    [7, 4],
+    { ...bodies, '1-2': ready(2, { planetOre: 0, ore: 1, refine: { solvedToday: true } }) },
+    middle,
+    60,
+  )
+  assert.deepEqual(rest.mine, [4])
+  assert.deepEqual(rest.refine, [7])
+})
+test('partial, future and stale readings or an implausible clock cannot offer a longer Dream', () => {
+  const read = (patch = {}, at = middle) => windowEdge(roster, [7, 12], { '1-1': ready(1, patch, at) }, at, 15)
+  for (const patch of [
+    { id: '1-2' },
+    { observedAt: middle + 1 },
+    { observedAt: middle - 105000 },
+    { inventoryVerified: false },
+    { mine: { solvedToday: false } },
+    { mine: { solvedToday: 1 } },
+    { planetOre: 0, ore: 3 },
+    { structs: [{ ...rig, built: false }] },
+    { structs: [{ ...rig, hp: 0 }] },
+    { structs: [{ ...rig, locationId: '2-9' }] },
+    { deadline: 1 },
+    { windowSeconds: 90000 },
+    { windowSeconds: Infinity },
+    { windowSeconds: Infinity, deadline: Infinity },
+  ])
+    assert.equal(read(patch), undefined, JSON.stringify(patch))
+  const midnight = Date.UTC(2026, 11, 30)
+  assert.equal(read({}, midnight), undefined)
+  assert.equal(read({}, midnight - 11 * hour).fit, 720)
+  assert.equal(read({}, midnight - 11 * hour - 1).fit, undefined)
+  assert.equal(read({}, midnight - 60000).fit, 61)
+  assert.equal(read({}, midnight - 900000).after, 0)
 })

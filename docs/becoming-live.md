@@ -341,6 +341,8 @@ This Mac refused the idle sleep assertion. Choosing **Keep Mac awake** in a sepa
 
 At 22:09:58 we returned to all five hands. [Quieter hands first on ties](dreaming.md#quieter-hands-first-on-ties) recognized Hush alone with one step and the four siblings with none in this Dream. Both groups sounded in their present positions. We left the next watch off. An isolated controller test separately put a quieter hand first on equal work and preserved the more urgent job.
 
+At 22:22:26 we looked at all five hands together. **Next turn** found that each had already earned a step in this window and had ore still buried. A one-hour Dream would miss the opening at midnight UTC by over 37 minutes. We [heard five cutters](five-waiting.mp3) and chose a [158-minute duration](five-waiting.jpg). The proposed wake was 01:00 UTC. We left the prior recording intact and issued no work. This checked the plan, not a change of day.
+
 ## A single answer
 
 [Hear Morrow make the call](one-call.mp3) · [Hear it reach Cinder](one-answer.mp3) · [Try One Answer](accord-reply.md)

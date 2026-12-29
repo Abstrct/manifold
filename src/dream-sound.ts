@@ -298,14 +298,14 @@ export class NightField {
 
   // A single sweep of the affected bearings. A falling pressure sound
   // crosses the field. The whole group shares a ceiling.
-  tide(slots: readonly number[], mix: Mix) {
+  tide(slots: readonly number[], mix: Mix, timbre: 'mine' | 'refine' | 'rest' = 'rest') {
     this.stopRecall()
     const all = [...new Set(slots)].sort((a, b) => bearing(a) - bearing(b) || a - b)
     const size = Math.min(all.length, 8)
     const start = this.ctx.currentTime + 0.02
     for (let i = 0; i < size; i++) {
       const slot = all[Math.round((i * (all.length - 1)) / Math.max(1, size - 1))]
-      const v = this.strand(slot, 'rest', mix, 1)
+      const v = this.strand(slot, timbre, mix, 1)
       v.gain.gain.value = 0.49 / Math.sqrt(size)
       v.source.playbackRate.value = mix.pitch * (1.15 - i * 0.045)
       v.source.start(start + (1.08 * i) / Math.max(1, size - 1))

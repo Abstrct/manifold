@@ -17,6 +17,7 @@ const flags=new URLSearchParams(location.search)
 if(!flags.has('keep'))localStorage.clear()
 const count=Number(flags.get('count')||129)
 const preview=flags.has('public')
+if(flags.has('edge')) Date.now=()=>Date.UTC(2026,11,29,22,25,23)
 const now=Date.now()
 const primary='echo.dream.v1.1-1'
 window.head=()=>JSON.parse(localStorage.getItem(primary))
@@ -49,6 +50,15 @@ const list=Array.from({length:count},(_,i)=>{
   }))
  }
 })
+if(flags.has('edge')){
+  for (const h of list){
+    h.deadline=Date.UTC(2026,11,30)/1000
+    h.inventoryVerified=true
+    h.mine.solvedToday=true
+  }
+  list[1].ore=1
+  list[1].refine.solvedToday=true
+}
 const identities=preview?[]:list.map(p=>({playerId:p.id,address:'inert-'+p.id,permissions:'16777215'}))
 if(!preview)reserveSlots(identities.slice(0,128).map(h=>h.playerId).reverse())
 if(flags.has('reversed'))identities.reverse()
@@ -427,6 +437,29 @@ test('a named wider Dream is voluntary for one night only. Recorded work, replay
   ])
   assert.equal((await head()).interrupted, true)
 
+  await open('count=34&edge')
+  const edge = p.locator('.dm-edge')
+  await edge.locator('summary').click()
+  await button('Hear 33 cutters').waitFor()
+  await click('Hear 1 refinery')
+  assert.ok(await p.evaluate(() => window.heard.some((v) => Array.isArray(v) && v[1] === 'refine')))
+  await toggle.check()
+  await button('Hear 34 cutters').waitFor()
+  await p.getByLabel('Dream duration').selectOption('60')
+  await edge.getByText(/before it opens/).waitFor()
+  await click('Set duration · 1 hour past the turn')
+  await edge.getByText(/I wake 1 hour after it opens/).waitFor()
+  assert.equal(await p.getByLabel('Dream duration').inputValue(), '155')
+  assert.deepEqual(await starts(), [])
+  assert.equal(await head(), null)
+  await fit()
+  await open('count=4&edge&muted')
+  await edge.locator('summary').click()
+  assert.equal(await button('Hear 4 cutters').count(), 0)
+  await edge.getByText('4 cutters').waitFor()
+  await fit()
+  await open('count=4&edge&public')
+  assert.equal(await edge.count(), 0)
   const quiet = p.getByRole('checkbox', { name: 'Quieter hands first on ties' })
   await open('count=4')
   assert.equal(await quiet.count(), 0)

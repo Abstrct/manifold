@@ -40,3 +40,86 @@ export function firstSleep(p: Player | undefined, wake: number, now = Date.now()
   const waiting = at >= wake ? 'My Dream ends before I can work that turn.' : 'I can check for another turn then.'
   return 'I have taken this turn. The next opens at ' + clock(at) + '. ' + waiting
 }
+
+type AtHome = { slot: number; playerId: string; live: boolean }
+type Edge = 'mine' | 'refine'
+
+// Only a reading of today's credit supplies a bearing. This says when a
+// window changes. The conductor alone decides if the new turn is usable.
+export function windowEdge(
+  hands: readonly AtHome[],
+  slots: readonly number[],
+  bodies: Readonly<Record<string, Player | undefined>>,
+  now: number,
+  minutes: number,
+) {
+  if (
+    !Number.isSafeInteger(now) ||
+    !Number.isInteger(minutes) ||
+    minutes < 1 ||
+    minutes > 720 ||
+    slots.length < 2 ||
+    slots.length > 128 ||
+    new Set(slots).size !== slots.length
+  )
+    return
+  const turn = new Set(slots)
+  const picked = hands.filter((h) => turn.has(h.slot))
+  if (
+    picked.length !== slots.length ||
+    new Set(picked.map((h) => h.slot)).size !== slots.length ||
+    new Set(picked.map((h) => h.playerId)).size !== slots.length
+  )
+    return
+  let opening = Infinity
+  const found: { at: number; slot: number; mine: boolean; refine: boolean }[] = []
+  for (const h of picked) {
+    const p = bodies[h.playerId]
+    if (
+      !h.live ||
+      !Number.isSafeInteger(h.slot) ||
+      h.slot < 0 ||
+      !p ||
+      p.id !== h.playerId ||
+      !p.planetId ||
+      !p.observedAt ||
+      !Number.isSafeInteger(p.observedAt) ||
+      p.observedAt > now ||
+      now - p.observedAt >= 105000 ||
+      !p.inventoryVerified ||
+      !p.deadline ||
+      !Number.isSafeInteger(p.deadline * 1000) ||
+      !p.windowSeconds ||
+      !Number.isSafeInteger(p.windowSeconds) ||
+      p.windowSeconds <= 0 ||
+      p.windowSeconds > 86400 ||
+      p.deadline !== (Math.floor(now / 1000 / p.windowSeconds) + 1) * p.windowSeconds
+    )
+      continue
+    const due = (key: Edge, kind: number, stock: number) =>
+      p[key].solvedToday === true &&
+      Number.isSafeInteger(stock) &&
+      stock > 0 &&
+      p.structs.some((s) => s.type === kind && s.locationId === p.planetId && s.built && s.hp > 0)
+    const mine = due('mine', 14, p.planetOre),
+      refine = due('refine', 15, p.ore)
+    if (!mine && !refine) continue
+    const at = p.deadline * 1000
+    opening = Math.min(opening, at)
+    found.push({ at, slot: h.slot, mine, refine })
+  }
+  if (!found.length) return
+  const awaiting = found.filter((f) => f.at === opening)
+  const bearings = (kind: Edge) => awaiting.filter((f) => f[kind]).map((f) => f.slot)
+  const toEdge = opening - now
+  const fit = Math.ceil(toEdge / 60000) + 60
+  return {
+    opening,
+    toEdge,
+    total: awaiting.length,
+    mine: bearings('mine'),
+    refine: bearings('refine'),
+    after: minutes * 60000 - toEdge,
+    fit: fit <= 720 ? fit : undefined,
+  }
+}
