@@ -19,6 +19,7 @@ import {
 import { available, matches, remember, save, type Memory, type Side } from './predation-visit-log'
 import {
   participants,
+  visitName,
   readFive,
   ready,
   returning,
@@ -71,7 +72,7 @@ export async function invite(r: Room, ids: string[], watch?: (prepared: Offer, m
       mark,
       roster: stamp,
       checked: Date.now(),
-      names: fresh.players.map((p) => p.planetName || p.name || p.id),
+      names: fresh.players.map((p) => visitName(p) || ''),
     }
     // Keep the two home fleets out of other controlled watches for as long
     // as their owner remains here. The invitation itself has a fixed expiry.
@@ -96,7 +97,7 @@ export async function checkInvitation(r: Room, text: string): Promise<Offer> {
     mark,
     roster: stamp,
     checked: Date.now(),
-    names: fresh.players.map((p) => p.planetName || p.name || p.id),
+    names: fresh.players.map((p) => visitName(p) || ''),
   }
 }
 

@@ -10,6 +10,10 @@ import { read } from './model'
 import type { Side, Memory } from './predation-visit-log'
 import { expect, owns, type Seat, type Visit } from './predation-visit-mark'
 
+export function visitName(p?: Player) {
+  return [p?.planetName, p?.name].find((s) => s?.trim() && !/^\d+-\d+$/.test(s.trim()))?.trim()
+}
+
 export function linked(b: Being) {
   return b.linked && b.m.own && !b.m.preview && read<string>('active', '') === 'linked' && !!b.m.identity
 }
@@ -49,7 +53,7 @@ const stamp = (p: Player): Seat => ({
 function capable(p: Player, place: number) {
   const reserve = place === 4
   const ship = pilots(p)[0]
-  const name = p.planetName || p.name || p.id
+  const name = visitName(p) || p.id
   expect(
     p.powerVerified &&
       p.inventoryVerified &&
@@ -134,7 +138,7 @@ export function ready(
     const local = m.state.bodies[s.id],
       owner = m.identities.find((w) => w.playerId === s.id)!
     expect(local && currentHome(m, local) && matched(s, local), 'I lost a home reading.')
-    const name = local.planetName || s.id
+    const name = visitName(local) || s.id
     expect(
       canPatrol(owner) &&
         !m.tasks[s.id] &&

@@ -15,7 +15,7 @@ import type { Being } from './being'
 import { tell, hearable, type Breath, type Pulse } from './predation-echo'
 import type { Memory } from './predation-visit-log'
 import { lifetime } from './predation-visit-mark'
-import { returning } from './predation-visit-sense'
+import { returning, visitName } from './predation-visit-sense'
 import { VisitWatch, safeToClose, type State } from './predation-visit-watch'
 import './predation-visit.css'
 
@@ -340,7 +340,7 @@ function Host({ b, send, waiting }: { b: Being; send: (ids: string[]) => void; w
                 const p = b.m.state.bodies[c.playerId]
                 return (
                   <option key={c.playerId} value={c.playerId}>
-                    {p?.planetName || p?.name || c.playerId} · {c.playerId}
+                    {visitName(p) || 'A hand'} · {c.playerId}
                   </option>
                 )
               })}
@@ -538,7 +538,8 @@ function Waves({ b, quiet }: { b: Being; quiet: boolean }) {
   const hosting = memory ? memory.side === 'host' : !proof && host
   const assigned = visit?.seats.map((s) => s.id) ?? []
   const names = assigned.map(
-    (id, i) => proof?.names[i] || prepared?.names[i] || view.names?.[i] || b.m.state.bodies[id]?.planetName || id,
+    (id, i) =>
+      proof?.names[i] || prepared?.names[i] || view.names?.[i] || visitName(b.m.state.bodies[id]) || indexName[i],
   )
   const tones = [0, 1].map((i) => line(view, i, now))
   const overlap = !!memory?.together
@@ -734,7 +735,7 @@ function Waves({ b, quiet }: { b: Being; quiet: boolean }) {
                           ? 'I held the approach.'
                           : 'I have no measured arrival.'}
                     </small>
-                    {t.arrival && !t.home && !hosting && t.arrival !== t.sent && (
+                    {!!t.arrival && !t.home && !hosting && t.arrival !== t.sent && (
                       <small className="pv-caution">I cannot match the departure cycle. Recall by hand.</small>
                     )}
                     {t.home ? <small>Home · {t.home.toLocaleString()}</small> : null}

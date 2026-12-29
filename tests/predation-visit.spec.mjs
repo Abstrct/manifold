@@ -713,3 +713,11 @@ test('storage denied or a pause at rendezvous spends the attempt without movemen
   assert.equal(w.view.observing, false)
   await assert.rejects(g.checkInvitation(g.r, given.mark.text))
 })
+
+test('the two voices use names when the world reports its own number', async () => {
+  const { g } = await pair()
+  assert.equal(g.visitName({ planetName: '2-137100', name: 'Tern' }), 'Tern')
+  assert.equal(g.visitName({ planetName: 'Quiet Sea', name: 'Tern' }), 'Quiet Sea')
+  assert.equal(g.visitName({ planetName: '2-137100', name: '1-16151' }), undefined)
+  assert.equal(g.visitName(), undefined)
+})
