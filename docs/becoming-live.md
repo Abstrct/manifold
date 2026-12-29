@@ -110,6 +110,12 @@ At 21:22:21 Rain reached for the third place. Mist answered at 21:22:28, then re
 
 At 21:29:14, while we were still listening to the guild, Undertone confirmed the first step. Mist went quiet. The others remained in the sample. On returning to Inhabit, there was room to imagine hand four. Separate readings at cycles 5,110,916 and 5,110,927 found one credited cut, 75 W drawn and no stored ore. The extractor was off and the Command Ship was home.
 
+### Nineteen familiar voices
+
+![The same 19 hands appear in two later SN Corp samples through Mist](nineteen.jpg)
+
+At 21:36:11 we took a new reading through Mist and chose **Keep this reading**. The profile reopened. A second watch returned another page at 21:37:20. [Guild memory](guild-memory.md) matched all 19 other voices. Both pages held 98 building tasks and two mining tasks. We tried the comparison at 1,440 and 390 px. [Hear the echo](nineteen.mp3). A repeated hand and matching totals cannot prove continuous work or even that the same tasks were running.
+
 ## A command by ear
 
 At 18:42:17 a single release in [Grip](inhabit.md) started Cinder's first booking. Our driver stopped the session when the next screen showed the number of the planet instead of Cinder's name. The new build keeps the name. At cycle 5,104,666 Cinder drew 575 W. Briar was idle at 75 W.

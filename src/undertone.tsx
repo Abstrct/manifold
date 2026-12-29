@@ -26,6 +26,8 @@ import { FirstGuildHome, useFirstGuild } from './first-guild'
 import { parallel, type Crossing } from './first-guild-model'
 import { useWatch } from './undertone-watch'
 import UndertoneField from './undertone-field'
+import GuildMemory from './undertone-kin'
+import { scope as memoryScope } from './undertone-kin-model'
 import Focus from './undertone-focus'
 import { resultLine, type Calibration } from './undertone-anticipate'
 import './undertone.css'
@@ -96,6 +98,7 @@ export default function Undertone({ being, quiet }: Room) {
     choice,
     guild,
     voice?.id || '',
+    memoryScope(m, voice) || '',
     ...voices.map((v) => v.id + ':' + v.guild),
     'local',
     ...family,
@@ -114,6 +117,7 @@ function Visit({ being, quiet, home, blocked, voice, guild, voices, choose, mute
   const [wide, expand] = useState(false)
   const [pinned, pinHand] = useState<'queue' | 'turn'>()
   const [detail, probe] = useState(false)
+  const [recalling, recall] = useState(false)
   const [summary, summarize] = useState<Calibration>()
   const visit = useWatch(muted),
     { rule, hand, power, read: sampled } = visit
@@ -138,9 +142,9 @@ function Visit({ being, quiet, home, blocked, voice, guild, voices, choose, mute
   const field = projected(pulse, layer, solo)
   const audible = !!rule && listen && h.active && !h.mix.still
   const until = rule ? rule.at + span : 0
-  const { current, failed } = useSweep(h, field, audible && !detail ? until : 0)
+  const { current, failed } = useSweep(h, field, audible && !detail && !recalling ? until : 0)
   const active = !!rule
-  useCalmEar(m, !detail && (!active || (audible && !solo && !pinned && layer === 'both')))
+  useCalmEar(m, !detail && !recalling && (!active || (audible && !solo && !pinned && layer === 'both')))
   const localOnly = !jobs && !hand && !pinned
   const localCount = (k: Kind) =>
     (paired && pair.aim !== k) || (localOnly && k === 'RAID') ? undefined : pulse.within?.[k]
@@ -419,7 +423,7 @@ function Visit({ being, quiet, home, blocked, voice, guild, voices, choose, mute
             {power ? 'Guild load · ' + watts(power.load) : sampled ? 'Power out of reach' : 'Reading power…'}
           </div>
         )}
-        <p className="un-caption">{caption}</p>
+        <p className="un-caption">{recalling ? 'Guild memory · then and now' : caption}</p>
       </div>
       <div className="un-kinds" role="group" aria-label="Isolate work">
         {kinds.map((kind) => (
@@ -474,6 +478,7 @@ function Visit({ being, quiet, home, blocked, voice, guild, voices, choose, mute
       </div>
       {!wide && (
         <>
+          <GuildMemory {...{ m, voice, rule, group, family, muted, audible }} onPlaying={recall} />
           {active && (
             <div className="un-evidence">
               <article>

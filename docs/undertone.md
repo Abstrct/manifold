@@ -1,5 +1,7 @@
 # Undertone
 
+[Remember a guild](guild-memory.md) · [Hear nineteen familiar voices](nineteen.mp3)
+
 Open **Undertone** from Inhabit, Accord or the room menu. Choose a linked hand to hear the work its guild can see. Without a link, select the public power of SN Corp or Orbital Hydro. **Listen for 5 min** starts sound. **Watch silently** leaves the rest of Manifold’s audio alone. Entering the room starts neither watch.
 
 ## While a cut is forming
