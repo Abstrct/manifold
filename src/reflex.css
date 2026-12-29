@@ -1,0 +1,327 @@
+.reflex-view {
+  --branch: var(--ice);
+  container-type: inline-size;
+  max-width: 940px;
+  margin: 0 auto;
+}
+.reflex-view.strained {
+  --branch: var(--bright);
+}
+.reflex-view .reflex-title {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin: 16px 0 6px;
+}
+.reflex-title h3 {
+  font-size: clamp(21px, 4cqw, 27px);
+  letter-spacing: -0.04em;
+}
+.reflex-view .text-link {
+  margin: 0;
+  font-size: 10px;
+}
+.reflex-view .notice {
+  font-size: 12px;
+  line-height: 1.56;
+  margin: 8px 0 13px;
+}
+.reflex-scene,
+.shadow-grid {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.14fr);
+  gap: clamp(18px, 4cqw, 42px);
+}
+.replay-map {
+  min-width: 0;
+  text-align: center;
+  color: var(--branch);
+  background: radial-gradient(
+    circle at 50% 47%,
+    color-mix(in srgb, var(--branch) 8%, transparent),
+    transparent 65%
+  );
+}
+.power-ring {
+  margin: 0 auto;
+  width: min(100%, 310px);
+  position: relative;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+}
+.power-ring svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.power-ring .future {
+  opacity: 0.2;
+}
+.power-ring .newcomer {
+  color: var(--ice);
+}
+.branch-share small,
+.shadow-case small,
+.reflex-meta,
+.branch-local,
+.reflex-counts,
+.raw-record {
+  font: 11px var(--mono);
+  letter-spacing: 0.02em;
+}
+.branch-share small,
+.reflex-meta,
+.shadow-case small {
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  display: block;
+  color: var(--quiet);
+  font-size: 10px;
+}
+.branch-share b {
+  display: block;
+  margin: 1px 0;
+  font: 500 clamp(18px, 4cqw, 25px) var(--head);
+  letter-spacing: -0.05em;
+}
+.branch-share b span {
+  font-size: 0.68em;
+}
+.power-seat {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 30px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid currentColor;
+  background: #0b1219;
+  font: 11px var(--mono);
+  text-align: center;
+}
+.strained .power-seat:not(.newcomer) {
+  border-style: dashed;
+}
+.power-seat[aria-pressed='true'],
+.power-seat.lit,
+.power-seat:not(:disabled):hover {
+  color: #0d171b;
+  background: var(--branch);
+  border-color: var(--branch);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--branch) 48%, transparent);
+}
+.power-seat.newcomer[aria-pressed='true'],
+.power-seat.newcomer:not(:disabled):hover {
+  background: var(--ice);
+  border-color: var(--ice);
+}
+.branch-local {
+  font-size: 11px;
+  color: var(--quiet);
+}
+.branch-local strong {
+  color: var(--white);
+  font-weight: 400;
+}
+.branch-local b {
+  font-weight: 400;
+  color: var(--ice);
+  margin-left: 10px;
+}
+.branch-local .short {
+  color: var(--bright);
+}
+.reflex-meta {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  color: var(--branch);
+}
+.replay-math {
+  font: 500 clamp(15px, 2.5cqw, 20px) var(--head);
+  margin: 8px 0;
+  letter-spacing: -0.02em;
+}
+.replay-math b {
+  font-weight: 500;
+  color: var(--branch);
+}
+.reflex-choice.row,
+.branch-routes {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.reflex-choice button,
+.branch-routes button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  color: var(--white);
+  font: 500 13px var(--head);
+}
+.reflex-choice button:not([aria-label]) {
+  flex: 1;
+}
+.reflex-choice svg {
+  width: 15px;
+  height: 15px;
+}
+.reflex-choice button[aria-pressed='true'],
+.branch-routes button[aria-pressed='true'] {
+  background: #ff884b12;
+  border-color: #ff884b77;
+  color: var(--bright);
+}
+.reflex-choice button:enabled:hover,
+.branch-routes button:enabled:hover {
+  color: var(--bright);
+  border-color: var(--bright);
+}
+.replay-sense {
+  font: 500 clamp(16px, 2.3cqw, 19px)/1.34 var(--head);
+  margin: 16px 0;
+  min-height: 4em;
+  color: #e4e9ef;
+  letter-spacing: -0.012em;
+}
+.raw-record {
+  color: var(--quiet);
+  margin-bottom: 14px;
+}
+.raw-record summary {
+  padding: 4px 0;
+  cursor: pointer;
+  color: var(--bright);
+}
+.raw-record div {
+  padding: 4px 0;
+}
+.raw-record span {
+  float: right;
+}
+.branch-routes button {
+  flex: 1;
+  font-size: 12px;
+  min-height: 34px;
+  padding: 7px 5px;
+  text-align: center;
+}
+.shadow-grid {
+  align-items: start;
+}
+.reflex-view .section-label {
+  margin: 24px 0 16px;
+}
+.shadow-grid h3 {
+  font-size: 18px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.shadow-case h3 {
+  margin-top: 6px;
+}
+.shadow-case small {
+  color: var(--ice);
+}
+.reflex-counts {
+  font-size: 10px;
+  color: #adb9c2;
+  line-height: 1.9;
+}
+.reflex-counts span {
+  display: inline-block;
+  width: 66px;
+  color: var(--white);
+}
+.shadow-selector {
+  display: flex;
+  align-items: center;
+  margin: 0 0 12px;
+  position: relative;
+}
+.shadow-selector select {
+  width: 100%;
+  padding: 7px 22px 7px 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  font: 11px var(--mono);
+  appearance: none;
+  background: transparent;
+  color: #bfceda;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.shadow-selector svg {
+  position: absolute;
+  right: 3px;
+  pointer-events: none;
+}
+.shadow-links.row {
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 12px;
+}
+.verdict-line {
+  display: flex;
+  gap: 8px;
+  color: var(--ice);
+  overflow-wrap: anywhere;
+  align-items: center;
+}
+.verdict-line svg {
+  flex-shrink: 0;
+}
+@container (max-width:680px) {
+  .reflex-scene,
+  .shadow-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .power-ring {
+    width: min(100%, 248px);
+  }
+  .reflex-view .reflex-choice button {
+    font-size: 12px;
+    gap: 4px;
+    padding: 7px;
+  }
+  .reflex-view .reflex-choice svg {
+    width: 13px;
+    height: 13px;
+  }
+  .reflex-view .replay-sense {
+    min-height: 0;
+  }
+  .reflex-view .branch-routes button {
+    font-size: 11px;
+  }
+}
+@container (max-width:320px) {
+  .power-seat {
+    width: 26px;
+    font-size: 10px;
+  }
+  .reflex-view .reflex-choice button {
+    padding: 6px 4px;
+    font-size: 11px;
+  }
+  .reflex-view .reflex-choice button:not([aria-label]) svg {
+    display: none;
+  }
+  .reflex-view .reflex-title {
+    row-gap: 6px;
+  }
+  .branch-share small {
+    font-size: 9px;
+  }
+  .branch-local {
+    font-size: 10px;
+  }
+}

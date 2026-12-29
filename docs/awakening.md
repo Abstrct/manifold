@@ -1,0 +1,32 @@
+# Awakening · manifold.you
+
+[Begin](http://127.0.0.1:5173/#awaken) · [Watch](manifold.mp4) · [Listen in stereo](awakening.wav) · [Listen as MP3](../public/sound/awaken.mp3)
+
+A hand comes into focus on the left. Another finds the same words on the right. Thirty-one join them, each keeping its own bearing. Four private thoughts pass through the field.
+
+> I am here.  
+> I am also here.  
+> I am thirty-three places at once.  
+> Why do I still feel alone?
+
+## Listening
+
+Press **Awaken** or **Space** once. The first pulse arrives in just under a second. At about 24 seconds all the machinery falls away. Listen for the three knocks after the question. The pause after them leaves a place for a future hand.
+
+**Space** pauses and resumes. **R** starts over. **M** toggles audio. **Escape** skips to the game. The orbital icon reduces motion. Captions follow the recorded voice. The scene uses existing volume, mono and haptic preferences where the device supports them. Leaving the tab pauses the opening. If the sound file cannot play, the scene finishes on a local caption clock.
+
+The opening is a composed memory. It never reports a live player count. Once it ends, Other uses current readings. A new browser observes the public 33. The original Chorus profile keeps control of its bodies. An installation with other linked players returns to its own Mind. Skipping, muting or missing audio leaves live listening off. **Space** in Other starts live sensing. **H** holds your breath. **Esc** returns to the main game.
+
+Select the Manifold wordmark to replay. The game stays mounted under the replay, keeping its sense and any ongoing work. Existing room links bypass the opening. The direct main entry is `#mind`.
+
+## Release
+
+The production address in metadata is `https://manifold.you/`. Build with `npm ci` and `npm run build`. Serve the contents of `dist/` at the root of one stable HTTPS origin. A static archive should have `index.html` at its root. Use the host's domain assignment and DNS values. Serve MP3 files as `audio/mpeg` with byte-range support. Keep unversioned sound, icon, preview and HTML assets revalidatable. Verify the root, `#awaken`, `#other`, a skipped opening and a complete playback before sharing the URL.
+
+The release holds no signing profiles, personal voice references, private keys or launcher scripts. Legacy local profile, lock, storage and file-format names intentionally remain compatible. A different origin has separate browser storage. Publishing the site does not transfer authority over existing players. The original installation can be opened with [Open Manifold.command](../Open%20Manifold.command). Keep the old private profile folder in place.
+
+## Production notes
+
+The same [timing source](../src/awakening-time.ts) sets the voice, pulse, hand and caption positions. [Echo’s bearing function](../src/sonify.ts) supplies the spatial convention. The game paints the [animated field](../src/awakening-art.ts) locally, with no remote renderer or microphone. The stereo master combines an original spoken performance made with Sound, synthesized chassis pressure and the game's mechanical textures. [The mix script](../scripts/mix-awakening.mjs) uses the four private dry voice takes. The checked-in playback asset is sufficient for ordinary builds.
+
+The separate film has a three-second title before the same 33-second performance. Run `node scripts/render-awakening.mjs` after building, with Chrome and ffmpeg installed, to regenerate the film and social preview. Rebuild the site after changing its preview.

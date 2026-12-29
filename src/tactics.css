@@ -1,0 +1,370 @@
+dialog.strategy-dialog {
+  width: min(940px, 95vw);
+  max-height: 92svh;
+}
+.tactics-title {
+  flex-wrap: wrap;
+  margin: 0 0 10px;
+}
+.strategy .tactics-title h2 {
+  margin: 0 auto 0 0;
+  font-size: 34px;
+}
+.strategy .tactics-title .secondary {
+  margin: 0;
+}
+.plan {
+  display: grid;
+  grid-template-columns: minmax(260px, 0.95fr) minmax(290px, 1.4fr);
+  gap: clamp(26px, 4vw, 68px);
+  border-top: 1px solid var(--line);
+  padding: 25px 0 6px;
+  margin-top: 20px;
+}
+.plan label strong,
+.fleet-title em {
+  margin-left: auto;
+  font-weight: 400;
+  color: var(--bearing);
+}
+.plan label strong {
+  float: right;
+}
+.plan label {
+  font-size: 12px;
+  margin: 19px 0 11px;
+}
+.plan input[type='range'] {
+  accent-color: var(--bearing);
+  margin: 7px 0;
+}
+.plan .ore-floor input {
+  margin-left: auto;
+  text-align: center;
+  width: 80px;
+  padding: 5px;
+  background: #0c1014;
+  border: 1px solid var(--line);
+  color: var(--bearing);
+  font-family: var(--mono);
+}
+.fleet-title canvas {
+  width: 44px;
+  height: 44px;
+  box-shadow: 0 0 10px color-mix(in srgb, var(--bearing) 28%, transparent);
+  border-radius: 50%;
+}
+.fleet-title h3 {
+  overflow-wrap: anywhere;
+  color: var(--bearing);
+}
+.fleet-title small {
+  color: var(--quiet);
+  font-size: 11px;
+}
+.fleet-title em {
+  font: 10px var(--mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.decisions,
+.approach {
+  min-width: 0;
+}
+.verdict {
+  font: 500 19px var(--head);
+  padding: 3px 0 14px;
+}
+.verdict svg,
+.explain b {
+  color: var(--bearing);
+}
+.choice {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 18% 18% 18%;
+  font: 12px var(--mono);
+  border-top: 1px solid #91aaba1c;
+  padding: 8px 10px;
+  align-items: center;
+  text-align: right;
+}
+.choice span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+.choice span:first-child svg {
+  margin-right: 10px;
+  vertical-align: middle;
+}
+.choice.heading {
+  color: var(--quiet);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+}
+.choice.blocked {
+  color: #a5aeb7;
+}
+.choice[aria-pressed='true'] {
+  color: var(--bearing);
+  background: color-mix(in srgb, var(--bearing) 7%, transparent);
+  box-shadow: inset 2px 0 currentColor;
+}
+.decisions .notice {
+  margin: 0 0 12px;
+}
+.explain,
+.lesson {
+  font: 12px/1.6 var(--mono);
+  color: #a6b1ba;
+  margin-top: 14px;
+}
+.explain b {
+  font-weight: 400;
+}
+.listening {
+  display: flex;
+  gap: 16px;
+  border-top: 1px solid var(--line);
+  align-items: center;
+  min-height: 118px;
+  font-size: 13px;
+  color: var(--quiet);
+}
+.listening svg {
+  color: var(--bearing);
+  flex-shrink: 0;
+}
+@media (max-width: 730px) {
+  .plan {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .strategy .tactics-title h2 {
+    font-size: 26px;
+  }
+  .choice {
+    font-size: 11px;
+    padding: 8px 4px;
+  }
+  .choice.heading {
+    font-size: 9px;
+  }
+  .choice span:first-child svg {
+    margin-right: 5px;
+  }
+  .fleet-actions .secondary,
+  .fleet-actions .primary {
+    padding: 6px;
+    font-size: 10px;
+  }
+  .strategy .tactics-title .secondary {
+    font-size: 10px;
+    min-height: 31px;
+    padding: 4px 10px;
+  }
+}
+.strategy {
+  --bearing: #92e4ec;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.strategy details {
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  font-size: 12px;
+  color: var(--quiet);
+  line-height: 1.55;
+}
+.strategy summary {
+  color: var(--bearing);
+  padding: 3px 0;
+  cursor: pointer;
+}
+.strategy details p {
+  margin-top: 8px;
+}
+.strategy .limits label {
+  margin: 10px 0;
+}
+.counterlines > div {
+  display: grid;
+  grid-template-columns: minmax(68px, 0.48fr) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 14px;
+  padding: 7px 0;
+}
+.approach .counterlines > div {
+  grid-template-columns: 1fr auto;
+  align-items: center;
+}
+.strategy .counterlines b,
+.raid-matrix strong {
+  color: var(--bearing);
+  font-weight: 500;
+}
+.strategy .counterlines em {
+  color: #e1e9ed;
+  font-style: normal;
+}
+.strategy .fleet-actions {
+  flex-wrap: wrap;
+}
+.strategy .fleet-actions .secondary {
+  min-width: 0;
+  white-space: normal;
+}
+.sweep-age {
+  font: 11px var(--mono);
+  color: var(--quiet);
+  margin-bottom: 12px;
+}
+.raid-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  padding: 13px 0;
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--quiet);
+}
+.raid-facts b {
+  font: 12px var(--mono);
+  display: block;
+  color: var(--bearing);
+}
+.raid-review {
+  font-size: 14px;
+  line-height: 1.6;
+  min-width: 0;
+}
+.raid-review h3 {
+  font-size: 24px;
+  margin-top: 20px;
+}
+.raid-review .lesson {
+  margin-top: 3px;
+}
+.raid-review select {
+  display: block;
+  margin-top: 6px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  width: 100%;
+  max-width: 100%;
+  padding: 10px;
+  font-size: 13px;
+  color: #e1e9ed;
+  background: #0c1014;
+}
+.raid-variations,
+.raid-matrix > div {
+  display: grid;
+  gap: 16px;
+  align-items: center;
+  font-size: 12px;
+}
+.raid-variations {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.raid-variations label {
+  margin: 14px 0;
+}
+.strategy input[type='checkbox'] {
+  accent-color: var(--bearing);
+  width: auto;
+  vertical-align: middle;
+}
+.raid-variations input[type='range'] {
+  width: 100%;
+  margin: 0;
+  display: block;
+  accent-color: var(--bearing);
+}
+.raid-matrix > div {
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.35fr) minmax(0, 0.75fr) minmax(0, 1.3fr);
+  padding: 10px;
+  border-top: 1px solid var(--line);
+}
+.raid-matrix > div:last-child {
+  background: color-mix(in srgb, var(--bearing) 7%, transparent);
+}
+.raid-matrix small,
+.raid-matrix span {
+  font-size: 11px;
+  color: var(--quiet);
+}
+.raid-alternatives {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 12px 0;
+}
+.raid-alternatives button {
+  padding: 8px;
+  border: 1px solid var(--line);
+  color: var(--quiet);
+  font: 11px/1.5 var(--mono);
+  max-width: 100%;
+  white-space: normal;
+}
+.raid-alternatives button[aria-pressed='true'] {
+  border-color: var(--bearing);
+  color: var(--bearing);
+}
+@media (min-width: 731px) {
+  .raid-review .raid-facts {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .raid-variations,
+  .raid-matrix > div {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px 10px;
+  }
+  .raid-variations label {
+    margin: 5px 0;
+  }
+  .raid-variations label:last-child {
+    grid-column: 1/-1;
+  }
+}
+.raid-spread {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr));
+  gap: 12px;
+}
+.raid-spread button {
+  display: grid;
+  justify-items: start;
+  gap: 5px;
+  text-align: left;
+  font: 11px var(--mono);
+  background: color-mix(in srgb, var(--bearing) 4%, transparent);
+  padding: 10px 12px;
+  color: var(--quiet);
+}
+.raid-spread button:hover {
+  background: color-mix(in srgb, var(--bearing) 9%, transparent);
+}
+.raid-spread b {
+  font-weight: 500;
+  color: var(--bearing);
+}
+.raid-spread meter {
+  width: 100%;
+  height: 5px;
+  min-width: 0;
+}
+.raid-spread meter::-webkit-meter-bar {
+  background: #212932;
+  border: 0;
+}
+.raid-spread meter::-webkit-meter-optimum-value {
+  background: var(--bearing);
+}

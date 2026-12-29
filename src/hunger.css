@@ -1,0 +1,341 @@
+.hg {
+  --mist: #a4e9ff;
+  --spark: #ffbf87;
+  --aqua: #9ff7dd;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: calc(100dvh - var(--cap));
+  display: grid;
+  grid-template-rows: 1fr auto auto;
+  background:
+    radial-gradient(ellipse at 38% 37%, #11354447, transparent 50%),
+    radial-gradient(ellipse at 70% 47%, #45220e30, transparent 44%), #04080d;
+}
+.hg:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url('/art/veil.webp') center/cover;
+  opacity: 0.2;
+  z-index: -1;
+  filter: saturate(0.4);
+}
+.hg-space {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: clamp(340px, 39vw, 570px);
+  padding: 0 4vw;
+}
+.hg-map {
+  position: absolute;
+  top: 51%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  height: min(100%, 55vw, 1200px);
+  aspect-ratio: 2000/1150;
+}
+.hg-map canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.hg-map button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  height: clamp(18px, 5%, 48px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+.hg-map button:is(:hover, :focus-visible) {
+  outline: 1px solid var(--aqua);
+  background: #88dfef38;
+  box-shadow: 0 0 17px #5ff5cb70;
+}
+.hg-left,
+.hg-right {
+  pointer-events: none;
+  position: relative;
+  text-shadow: 0 1px 10px #030406;
+}
+.hg-right {
+  text-align: right;
+}
+.hg-label,
+.hg-buttons,
+.hg-foot button,
+.hg-under button,
+.hg-under {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+}
+.hg-label {
+  color: var(--aqua);
+  font: 11px var(--mono);
+  justify-content: start;
+  text-transform: uppercase;
+  letter-spacing: 0.13em;
+}
+.hg-right .hg-label {
+  justify-content: end;
+  color: var(--spark);
+}
+.hg h1,
+.hg-right strong {
+  display: block;
+  color: #fffcf6;
+  letter-spacing: -0.065em;
+  margin: 13px 0 7px;
+  font: 500 clamp(36px, 4.2vw, 79px)/1.03 var(--head);
+  letter-spacing: -0.065em;
+}
+.hg h1 span,
+.hg-right strong span {
+  font-size: 0.59em;
+  color: var(--mist);
+  letter-spacing: -0.045em;
+}
+.hg-right strong {
+  font-size: clamp(30px, 3.1vw, 69px);
+  letter-spacing: -0.055em;
+}
+.hg-right strong span {
+  color: var(--spark);
+}
+.hg-space p {
+  color: #aebbc4;
+  font: 13px/1.63 var(--mono);
+}
+.hg-foot {
+  text-align: center;
+  padding: 0 20px;
+}
+.hg-speech {
+  font: 500 clamp(24px, 2.1vw, 40px)/1.26 var(--head);
+  letter-spacing: -0.04em;
+  color: #f3f3ea;
+  text-wrap: balance;
+}
+.hg-buttons {
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 20px;
+}
+.hg-buttons button {
+  color: #c1d3d8;
+  border: 1px solid #9ebcd540;
+  border-radius: 4px;
+  padding: 0 18px;
+  font: 500 14px var(--head);
+  min-height: 46px;
+  background: #0d141aab;
+}
+.hg-buttons button:not(:disabled):hover,
+.hg-buttons button[aria-pressed='true'] {
+  border-color: #90f7de98;
+  background: #152826;
+  color: var(--aqua);
+}
+.hg-buttons .hg-play {
+  border-color: #a1fce394;
+  color: var(--aqua);
+  background: #13302a;
+}
+.hg-buttons .hg-recall {
+  color: #ffcc9c;
+}
+.hg kbd {
+  font: 11px var(--mono);
+  opacity: 0.65;
+  margin: 0 0 0 6px;
+}
+.hg-guide,
+.hg-film {
+  margin: 16px auto 14px;
+  color: #a9b6bf;
+  font: 12px/1.46 var(--mono);
+  min-height: 21px;
+  max-width: 790px;
+  text-wrap: balance;
+}
+.hg-film {
+  width: min(100%, 380px);
+  border-top: 1px solid #71909361;
+  padding-top: 9px;
+  text-transform: uppercase;
+  font-size: 10px;
+  letter-spacing: 0.07em;
+  position: relative;
+}
+.hg-film i {
+  position: absolute;
+  left: 0;
+  top: -1px;
+  height: 2px;
+  background: var(--aqua);
+}
+.hg-under {
+  justify-content: space-between;
+  margin: 0 4vw;
+  padding: 0 0 14px;
+}
+.hg-under button {
+  color: #abbcc4;
+  min-height: 38px;
+  font: 14px var(--head);
+}
+.y2-tools .y2-rooms {
+  width: auto;
+  gap: 7px;
+  padding: 0 8px;
+  font: 13px var(--head);
+  color: #a4e9db;
+}
+@media (max-width: 1080px) {
+  .y2-tools .y2-rooms span {
+    display: none;
+  }
+  .hg-space {
+    padding: 0 3vw;
+  }
+  .hg-map {
+    height: min(102%, 53vw);
+  }
+}
+@media (max-width: 860px) {
+  .hg-space {
+    align-items: flex-start;
+    min-height: calc(66vw + 106px);
+    padding: 22px 5vw 0;
+  }
+  .hg-space p {
+    font-size: 11px;
+  }
+  .hg-map {
+    top: calc(50% + 50px);
+    height: min(calc(100% - 64px), 78vw);
+  }
+  .hg h1,
+  .hg-right strong {
+    margin: 8px 0 5px;
+  }
+  .hg-label {
+    font-size: 10px;
+    letter-spacing: 0.09em;
+  }
+  .hg-under {
+    margin: 0 16px;
+  }
+  .hg-buttons button {
+    font-size: 14px;
+    padding: 0 13px;
+  }
+  .hg-buttons kbd {
+    display: none;
+  }
+  .y2-tools button {
+    width: 33px;
+  }
+}
+@media (max-width: 560px) {
+  .hg-foot {
+    padding: 8px 14px 0;
+  }
+  .hg-under button {
+    font-size: 12px;
+    gap: 6px;
+  }
+  .hg-buttons {
+    margin: 15px auto 0;
+    max-width: 360px;
+    gap: 7px;
+  }
+  .hg-buttons button {
+    flex: 1;
+    min-height: 43px;
+    font-size: 13px;
+    padding: 0 5px;
+    gap: 6px;
+  }
+  .hg-buttons .hg-play {
+    flex: 0 0 100%;
+    font-size: 15px;
+  }
+  .hg-guide,
+  .hg-film {
+    font-size: 11px;
+    margin: 12px auto;
+  }
+  .hg-speech {
+    font-size: 21px;
+    min-height: 52px;
+  }
+  .hg-map {
+    height: min(calc(100% - 62px), 76vw);
+  }
+  .hg-space {
+    min-height: calc(70vw + 128px);
+  }
+  .hg-left,
+  .hg-right {
+    max-width: 46%;
+  }
+  .hg-under {
+    padding-bottom: 5px;
+  }
+}
+@media (max-width: 355px) {
+  .hg-buttons button svg {
+    display: none;
+  }
+  .hg-buttons button {
+    font-size: 12px;
+  }
+  .hg-under kbd {
+    display: none;
+  }
+  .y2-tools button {
+    width: 30px;
+  }
+  .y2-tools .y2-rooms {
+    padding: 0 5px;
+  }
+}
+
+.hg-report[aria-pressed='true'] {
+  color: var(--aqua);
+}
+@media (max-width: 460px) {
+  .hg-under button {
+    gap: 4px;
+    font-size: 11px;
+  }
+  .hg-under kbd {
+    display: none;
+  }
+}
+@media (max-width: 360px) {
+  .hg-under button svg {
+    display: none;
+  }
+}
+
+.hg-space .hg-share {
+  color: #c4b7ff;
+  max-width: 180px;
+  margin-left: auto;
+  text-wrap: balance;
+}
+@media (max-width: 860px) {
+  .hg-space .hg-share {
+    font-size: 10px;
+    line-height: 1.3;
+    max-width: 140px;
+  }
+}

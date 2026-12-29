@@ -1,0 +1,330 @@
+.ge4-room {
+  width: min(1060px, 92%);
+  margin: 0 auto;
+  padding: clamp(20px, 4vh, 54px) 0 50px;
+  --ge4-muted: #acbfc7;
+  --ge4-line: #abc5d42e;
+  color: #f2f4ec;
+  isolation: isolate;
+  position: relative;
+}
+.ge4-room .ge4-power {
+  color: var(--sea);
+}
+.ge4-room .ge4-fleet {
+  color: var(--gold);
+}
+.ge4-bar,
+.ge4-room button,
+.ge4-controls,
+.ge4-label,
+.ge4-tools,
+.ge4-sides,
+.ge4-senses,
+.ge4-pulse,
+.ge4-senses button span {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  justify-content: center;
+}
+.ge4-bar,
+.ge4-sides {
+  justify-content: space-between;
+}
+.ge4-bar,
+.ge4-tools,
+.ge4-controls,
+.ge4-senses {
+  flex-wrap: wrap;
+}
+.ge4-room h2,
+.popup .ge4-room h2,
+.ge4-room h3,
+.popup .ge4-room h3 {
+  margin: 9px 0 0;
+  font: 500 clamp(31px, 4.6vw, 56px)/1.07 var(--head);
+  letter-spacing: -0.055em;
+  overflow-wrap: anywhere;
+}
+.ge4-room h3,
+.popup .ge4-room h3 {
+  font: 500 clamp(23px, 2.6vw, 36px)/1.16 var(--head);
+  letter-spacing: -0.036em;
+  margin: 19px auto 7px;
+  text-wrap: balance;
+}
+.ge4-room p,
+.popup .ge4-room p {
+  color: #c2d0d3;
+  line-height: 1.58;
+  font-size: 15px;
+  max-width: 65ch;
+  margin: 6px auto;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.ge4-room p.ge4-caption,
+.popup .ge4-room p.ge4-caption {
+  font: 12px/1.5 var(--mono);
+  color: var(--ge4-muted);
+  margin: 18px auto;
+}
+.ge4-label,
+.ge4-sides span,
+.ge4-senses button span,
+.ge4-how summary {
+  font: 11px/1.45 var(--mono);
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--sea);
+}
+.ge4-label {
+  justify-content: start;
+}
+.ge4-bar {
+  gap: 17px;
+}
+.ge4-room button,
+.popup .ge4-room input {
+  min-height: 42px;
+  padding: 9px 16px;
+  border: 1px solid var(--ge4-line);
+  border-radius: 5px;
+  background: #0d171d;
+  max-width: 100%;
+  font: 500 14px/1.32 var(--head);
+  overflow-wrap: anywhere;
+}
+.ge4-room button:not(:disabled):hover,
+.ge4-room button:focus-visible {
+  border-color: #94e6d6aa;
+  background-color: #12202a;
+  color: #f9f8ef;
+}
+.ge4-room .ge4-hot,
+.ge4-room .ge4-pad {
+  color: var(--sea);
+  border-color: #98f7db8c;
+  background: #13332f;
+}
+.ge4-room .ge4-stop {
+  background: #2b1717;
+  border-color: #ff916b70;
+  color: #ffac96;
+}
+.ge4-tools button {
+  background-color: transparent;
+  font-size: 13px;
+  min-height: 38px;
+  padding: 8px 12px;
+}
+.ge4-stage {
+  position: relative;
+  text-align: center;
+  margin-top: 16px;
+  padding: 0 0 22px;
+  background:
+    radial-gradient(ellipse at 25% 27%, #0d352f69, transparent 45%),
+    radial-gradient(ellipse at 78% 27%, #48271352, transparent 42%);
+}
+.ge4-stage:before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: url('/art/veil.webp') center/cover;
+  opacity: 0.25;
+  mask-image: radial-gradient(ellipse at 50% 30%, black, transparent 73%);
+}
+.ge4-field {
+  display: block;
+  width: 100%;
+  max-height: clamp(185px, 28vh, 324px);
+  overflow: visible;
+  filter: drop-shadow(0 0 7px #b6fee338);
+  mask-image: linear-gradient(90deg, transparent, #fff 12%, #fff 88%, transparent);
+}
+.ge4-field > g {
+  transition: opacity 0.32s;
+}
+.ge4-field[data-sense='power'] .ge4-fleet,
+.ge4-field[data-sense='fleet'] .ge4-power {
+  opacity: 0.19;
+}
+.ge4-sides {
+  width: min(70%, 700px);
+  margin: -7px auto 28px;
+}
+.ge4-sides b {
+  display: block;
+  margin: 4px 0;
+  letter-spacing: -0.025em;
+  font: 500 clamp(18px, 2.4vw, 27px)/1.2 var(--head);
+}
+.ge4-sides div:last-child span {
+  color: var(--gold);
+}
+.ge4-room .ge4-sides p,
+.popup .ge4-room .ge4-sides p {
+  font: 13px/1.35 var(--mono);
+  margin: 3px auto;
+}
+.ge4-controls {
+  margin: 19px auto 10px;
+}
+.ge4-controls button {
+  min-height: 47px;
+}
+.ge4-room .ge4-code {
+  display: block;
+  color: var(--gold);
+  letter-spacing: 0.23em;
+  font: 500 clamp(28px, 4vw, 42px)/1.4 var(--mono);
+  margin: 19px auto;
+}
+.popup .ge4-room input {
+  width: 120px;
+  height: 47px;
+  letter-spacing: 0.1em;
+  color: #e7edea;
+  text-align: center;
+}
+.ge4-senses {
+  margin: 2px auto 18px;
+}
+.ge4-room .ge4-senses button {
+  display: grid;
+  gap: 9px;
+  min-width: 220px;
+  padding: 15px;
+  background: #0a151ca1;
+}
+.ge4-senses button span {
+  color: inherit;
+}
+.ge4-room button span.ge4-pulse {
+  gap: 6px;
+}
+.ge4-senses button strong {
+  font: 500 clamp(18px, 2.2vw, 27px)/1.16 var(--head);
+  letter-spacing: -0.03em;
+}
+.ge4-senses button span:last-child {
+  font-size: 10px;
+  letter-spacing: 0.07em;
+}
+.ge4-pulse i {
+  height: 19px;
+  width: 4px;
+  background: currentColor;
+  border-radius: 6px;
+  box-shadow: 0 0 6px color-mix(in srgb, currentColor 30%, transparent);
+}
+.ge4-pulse i.ge4-lit {
+  box-shadow: 0 0 11px currentColor;
+  background: #fff;
+  transform: scaleY(1.22);
+}
+.ge4-pulse:has(.ge4-lit) i:not(.ge4-lit) {
+  opacity: 0.22;
+}
+.ge4-pattern,
+.ge4-number {
+  min-width: 54px;
+}
+.ge4-room .ge4-pattern {
+  color: var(--sea);
+}
+.ge4-room .ge4-number {
+  font: 500 18px var(--mono);
+}
+.ge4-room .ge4-pad {
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  min-width: 120px;
+}
+.ge4-room .ge4-pad:active {
+  box-shadow: inset 0 0 36px #9df1dc40;
+}
+.ge4-how,
+.ge4-book {
+  padding: 20px 0;
+  border-top: 1px solid var(--ge4-line);
+}
+.ge4-how summary {
+  cursor: pointer;
+  text-align: center;
+  color: var(--ge4-muted);
+  letter-spacing: 0.05em;
+}
+.ge4-how[open] summary {
+  margin-bottom: 14px;
+}
+@media (max-width: 700px) {
+  .ge4-room {
+    padding-top: 18px;
+  }
+  .ge4-tools,
+  .ge4-controls {
+    gap: 6px;
+  }
+  .ge4-room .ge4-sides {
+    width: 94%;
+    margin-top: 3px;
+  }
+  .ge4-label,
+  .ge4-sides span,
+  .ge4-senses button span {
+    font-size: 10px;
+  }
+  .ge4-bar {
+    gap: 12px;
+  }
+  .ge4-tools button {
+    padding: 7px 11px;
+    font-size: 12px;
+  }
+  .ge4-room p,
+  .popup .ge4-room p {
+    font-size: 14px;
+  }
+  .ge4-room .ge4-senses button {
+    min-width: 0;
+    flex: 1;
+    padding: 12px 5px;
+  }
+  .ge4-senses button span:last-child {
+    font-size: 9px;
+    letter-spacing: 0;
+  }
+  .ge4-senses button span {
+    letter-spacing: 0.04em;
+  }
+  .ge4-controls button {
+    padding: 9px 10px;
+  }
+  .ge4-room .ge4-pattern,
+  .ge4-room .ge4-number {
+    min-width: 44px;
+  }
+  .ge4-room .ge4-pad {
+    min-width: 95px;
+  }
+  .ge4-room button span.ge4-pulse {
+    gap: 5px;
+  }
+  .ge4-room .ge4-sides p,
+  .popup .ge4-room .ge4-sides p {
+    font-size: 11px;
+  }
+  .ge4-room .ge4-send .ge4-controls {
+    gap: 6px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ge4-field > g {
+    transition: none;
+  }
+}

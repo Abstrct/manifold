@@ -1,0 +1,284 @@
+.chair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7vw;
+  align-items: center;
+  padding: 5vh max(6vw, calc((100vw - 1280px) / 2));
+  min-height: calc(100dvh - var(--cap));
+  background:
+    linear-gradient(90deg, #03050b66, #04090ee8),
+    url('/art/veil.webp') center/cover;
+  color: #c2c8ca;
+  font: 15px/1.46 var(--head);
+}
+.chair h1,
+.chair h2,
+.ch-left p {
+  letter-spacing: -0.045em;
+  font: 400 clamp(24px, 2.4vw, 45px)/1.14 var(--head);
+  color: #fff5e9;
+  margin: 12px 0 20px;
+  text-wrap: balance;
+}
+.chair h1 {
+  font-size: clamp(36px, 4.9vw, 84px);
+}
+.chair small,
+.ch-rules summary,
+.chair details p {
+  font: 12px/1.5 var(--mono);
+  color: #b8c0c4;
+}
+.ch-left > small,
+.ch-right > small {
+  color: #ffcf95;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+}
+.chair button,
+.chair summary {
+  min-height: 42px;
+  cursor: pointer;
+}
+.chair summary {
+  padding: 10px 0;
+  color: var(--sea);
+}
+.chair button:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+.chair button:is(:enabled:hover, [aria-pressed='true']) {
+  color: var(--sea);
+}
+.ch-left {
+  text-align: center;
+  position: sticky;
+  top: calc(6vh + var(--cap));
+  align-self: start;
+}
+.ch-left p {
+  font-size: clamp(19px, 1.58vw, 27px);
+  margin-bottom: 5px;
+}
+.ch-arch {
+  height: clamp(222px, 42vh, 460px);
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  margin-inline: -3vw;
+  background:
+    radial-gradient(ellipse 34% 53% at 50% 61%, #fcb46365, transparent),
+    radial-gradient(ellipse 32% 47% at 50% 55%, #9f474c72, transparent);
+  mask-image: linear-gradient(transparent, #000 18%, #000 88%, transparent);
+}
+.ch-arch i {
+  position: absolute;
+  left: 49.3%;
+  width: 1.4%;
+  background: linear-gradient(transparent, #ffe0a4cb);
+  box-shadow: inset 1px 0 #fec8948a;
+  bottom: 27%;
+  transform-origin: 50% 139%;
+  opacity: 0.62;
+}
+.ch-arch i:nth-child(odd) {
+  opacity: 0.2;
+  width: 0.8%;
+}
+.ch-arch div {
+  position: absolute;
+  inset: 36% 41% 16%;
+  border: 1px solid #ffcc93;
+  border-radius: 50% 50% 0 0/28% 28% 0 0;
+  background: linear-gradient(#281921, #09090f 72%);
+  box-shadow:
+    0 -7px 34px #ff9c458f,
+    inset 0 4px 8px #e78b4459;
+}
+.ch-arch div::after {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border: 1px solid #ffdb9c54;
+  border-radius: inherit;
+}
+.ch-arch b,
+.ch-arch b:after {
+  position: absolute;
+  bottom: 12%;
+  height: 16%;
+  border-radius: 50%;
+  left: 19%;
+  width: 62%;
+  border: 1px solid #efd59099;
+  background: #100f18;
+  box-shadow: 0 2px 11px #ffb27247;
+}
+.ch-arch b:after {
+  content: '';
+  bottom: 29%;
+  height: 48%;
+  background: radial-gradient(ellipse, #ffd4916b, transparent);
+}
+.ch-arch em {
+  position: absolute;
+  left: 50%;
+  top: 60%;
+  width: 13px;
+  height: 13px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  border: 1px solid #ffc986;
+}
+.ch-arch em:nth-last-child(3) {
+  left: 33%;
+  top: 69%;
+}
+.ch-arch em:last-child {
+  left: 67%;
+  top: 69%;
+}
+.ch-arch .ch-lit {
+  background: #ffdbb1;
+  box-shadow: 0 0 18px 4px #ffbb7c;
+}
+.ch-arch [data-reject='true'] {
+  background: var(--sea);
+  box-shadow: 0 0 19px 6px #5ce2d5;
+}
+.chair[data-still='false'] .ch-arch .ch-lit {
+  animation: ch-voice 5s ease-in-out infinite alternate;
+}
+@keyframes ch-voice {
+  to {
+    transform: translate(-50%, -120%) rotate(135deg);
+  }
+}
+.ch-listen,
+.ch-actions,
+.ch-actions button,
+.ch-switch,
+.ch-chosen {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  flex-wrap: wrap;
+}
+.ch-listen {
+  margin: auto;
+  font-size: 14px;
+  color: var(--sea);
+  justify-content: center;
+}
+.ch-right {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ch-list {
+  max-height: min(42dvh, 370px);
+  overflow: auto;
+  scrollbar-width: thin;
+  border-block: 1px solid #dac5a638;
+  margin: 10px 0 20px;
+}
+.ch-list button,
+.ch-act {
+  display: grid;
+  text-align: left;
+  grid-template-columns: 110px 1fr 22px;
+  gap: 8px;
+  padding: 13px 3px;
+  width: 100%;
+  border-bottom: 1px solid #c1cfd529;
+  align-items: center;
+}
+.ch-act {
+  display: block;
+  color: #b1bbbd;
+}
+.ch-act span,
+.ch-quote {
+  display: block;
+  color: #fff5e6;
+  font-size: 17px;
+  margin: 5px 0;
+}
+.ch-quote del {
+  display: block;
+  color: #bdc0c7;
+  font-size: 14px;
+}
+.ch-act[aria-pressed='true'] {
+  padding-left: 12px;
+  border-left: 2px solid var(--sea);
+  background: #82fff509;
+}
+.ch-chosen {
+  gap: 9px;
+}
+.ch-chosen button {
+  font: 12px var(--mono);
+  color: #fad8a5;
+}
+.ch-actions,
+.ch-back {
+  margin: 16px 0;
+}
+.ch-actions .ch-gold,
+.ch-actions .ch-gold:enabled:hover {
+  background: #ffd7ad;
+  color: #271a12;
+  border-radius: 30px;
+  padding: 0 19px;
+  min-height: 46px;
+}
+.ch-example,
+.ch-rules {
+  margin: 18px 0 0;
+  border-top: 1px solid #cdc4b137;
+  padding-top: 12px;
+}
+.ch-example p,
+.ch-rules p {
+  margin: 6px 0;
+}
+.ch-example strong {
+  color: var(--sea);
+}
+.ch-rules button {
+  font: 12px var(--mono);
+  color: #fbe1b5;
+  margin-right: 17px;
+}
+@media (max-width: 840px) {
+  .chair {
+    display: block;
+    padding: 27px 6vw;
+  }
+  .ch-left {
+    position: relative;
+    top: 0;
+    margin-bottom: 28px;
+  }
+  .ch-arch {
+    height: 170px;
+    max-width: 395px;
+    margin: auto;
+  }
+  .ch-left h1 {
+    margin-bottom: 0;
+  }
+  .ch-list button {
+    grid-template-columns: 72px 1fr 18px;
+  }
+  .ch-left p {
+    font-size: 18px;
+  }
+  .ch-listen {
+    font-size: 13px;
+    gap: 5px;
+  }
+  .ch-listen svg {
+    width: 13px;
+  }
+}

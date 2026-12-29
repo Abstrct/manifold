@@ -1,0 +1,407 @@
+.energy-page {
+  max-width: 1040px;
+  margin: 0 auto;
+  container-type: inline-size;
+  --e-line: 1px solid var(--line);
+}
+.energy-page p {
+  color: #a9b6bf;
+  font-size: 12.5px;
+  line-height: 1.62;
+  margin: 9px 0;
+  overflow-wrap: anywhere;
+}
+.energy-page small,
+.energy-brief,
+.energy-resident,
+.energy-days,
+.energy-rig .row span,
+.energy-link,
+.energy-sources b,
+.energy-sources .row span {
+  font: 11px/1.5 var(--mono);
+}
+.energy-page small {
+  color: var(--quiet);
+  font-size: 10px;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+.energy-page .section-label {
+  margin: 22px 0 16px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.energy-page .section-label > i {
+  min-width: 6px;
+}
+.energy-page .text-link {
+  margin: 0;
+  font-size: 10.5px;
+}
+.energy-head {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+.energy-head h3 {
+  font-size: clamp(22px, 4cqw, 30px);
+  letter-spacing: -0.04em;
+}
+.energy-head .section-label {
+  flex: 1;
+  min-width: 160px;
+}
+.energy-page .energy-alert {
+  color: #ffa17e;
+}
+.energy-page .energy-brief {
+  color: #d6e0e4;
+}
+.energy-places {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(175px, 100%), 1fr));
+  margin: 15px 0 0;
+  gap: 6px;
+}
+.energy-places button {
+  display: grid;
+  gap: 3px;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  text-align: left;
+  min-width: 0;
+  color: #bfccd3;
+  padding: 11px 15px;
+  background: #131c23;
+  border-bottom: 2px solid #51606b;
+}
+.energy-places button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--world) 6%, #121a21);
+  border-color: var(--world);
+  color: var(--world);
+}
+.energy-places button > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  grid-column: 1 / -1;
+}
+.energy-places b {
+  font: 500 19px var(--head);
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+.energy-places small {
+  text-align: right;
+}
+.energy-instruments {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) 30px;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 0 12px;
+  border-bottom: var(--e-line);
+}
+.energy-instruments b {
+  display: block;
+  font: 500 clamp(16px, 2.2cqw, 20px) var(--head);
+  letter-spacing: -0.02em;
+  margin-top: 3px;
+  overflow-wrap: anywhere;
+}
+.energy-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  gap: clamp(24px, 5cqw, 56px);
+  margin: 10px 0;
+}
+.duty-form {
+  min-width: 0;
+}
+.flow-deposits {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  justify-content: space-between;
+  color: var(--quiet);
+  font-size: 12px;
+}
+.flow-deposits b {
+  font: 500 19px var(--head);
+  color: #eff4f8;
+  overflow-wrap: anywhere;
+  display: block;
+}
+.flow-deposits svg {
+  color: var(--world);
+  width: 16px;
+  flex-shrink: 0;
+}
+.energy-rig {
+  border-top: var(--e-line);
+  padding: 16px 0 6px;
+  margin-top: 12px;
+}
+.energy-rig .row {
+  flex-wrap: wrap;
+}
+.energy-rig .row h3 {
+  font: 500 18px var(--head);
+  margin-right: auto;
+}
+.energy-rig .row small {
+  color: var(--world);
+}
+.duty-actions {
+  flex-wrap: wrap;
+}
+.energy-page .duty-actions .secondary {
+  min-height: 33px;
+  font-size: 10px;
+  padding: 7px 12px;
+  margin: 0;
+}
+.duty-steps {
+  display: flex;
+  gap: 5px;
+  margin: 12px 0 8px;
+}
+.duty-steps i {
+  height: 4px;
+  background: #384650;
+  flex: 1;
+}
+.duty-steps .credited {
+  background: var(--world);
+}
+.duty-steps .active {
+  background: repeating-linear-gradient(120deg, var(--world) 0 3px, transparent 3px 6px);
+}
+.energy-page .energy-options {
+  display: flex;
+  gap: 6px;
+  margin: 8px 0 12px;
+}
+.energy-options button {
+  flex: 1;
+  min-height: 37px;
+  border: var(--e-line);
+  font: 500 13px var(--head);
+  padding: 7px 10px;
+  text-align: center;
+  color: #b2bfc7;
+}
+.energy-options button[aria-pressed='true'] {
+  border-color: var(--world);
+  color: var(--world);
+  background: color-mix(in srgb, var(--world) 6%, transparent);
+}
+.duty-form label {
+  display: block;
+  min-width: 0;
+  color: #b6c1c9;
+  font-size: 12px;
+  margin: 9px 0;
+}
+.duty-form label b {
+  font: 12px var(--mono);
+  float: right;
+  color: var(--world);
+}
+.duty-form select,
+.duty-form input[type='number'] {
+  display: block;
+  background: #0a1116aa;
+  width: 100%;
+  padding: 8px 10px;
+  border: var(--e-line);
+  font: 13px var(--head);
+  color: white;
+  margin-top: 6px;
+  text-overflow: ellipsis;
+}
+.duty-form input[type='range'] {
+  accent-color: var(--world);
+  margin: 9px 0;
+}
+.duty-limits {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.duty-form .duty-limits label {
+  margin-top: 0;
+}
+.energy-page .duty-report {
+  color: var(--world);
+  padding-left: 10px;
+  border-left: 1px solid currentColor;
+}
+.energy-calendar {
+  padding: 6px 0;
+}
+.energy-calendar .energy-options {
+  max-width: 510px;
+}
+.energy-days {
+  display: grid;
+  grid-template-columns: 86px repeat(14, minmax(0, 1fr));
+  gap: 4px;
+  align-items: center;
+  line-height: 1.4;
+  color: #a8b7c4;
+}
+.energy-band {
+  display: contents;
+}
+.energy-days button {
+  min-height: 32px;
+  text-align: center;
+  border: 1px solid transparent;
+}
+.energy-band button {
+  background: #3449574a;
+  color: #e3ebf0;
+}
+.energy-band button.paid,
+.energy-band button.kept {
+  color: var(--ice);
+  background: #82d6c915;
+}
+.energy-band button.idle {
+  color: #86939c;
+}
+.energy-band button.miss {
+  color: #ff9462;
+  background: #ff884b16;
+}
+.energy-days button[aria-pressed='true'] {
+  border-bottom: 1px solid var(--world);
+  color: var(--world);
+}
+.energy-branch svg,
+.energy-link svg {
+  color: var(--world);
+}
+.energy-branch p {
+  margin: 3px 0;
+}
+.energy-sources {
+  padding: 14px 0 7px;
+  border-top: var(--e-line);
+  margin-top: 12px;
+}
+.energy-sources .row {
+  justify-content: space-between;
+  color: #cfdae1;
+}
+.energy-sources .row b {
+  font-weight: 400;
+  color: #f3f7fa;
+}
+.energy-link {
+  margin: 14px 0 8px;
+}
+.energy-link .row span {
+  margin-right: auto;
+  text-transform: capitalize;
+  overflow-wrap: anywhere;
+}
+.energy-link .meter {
+  display: block;
+  margin-top: 5px;
+}
+.energy-link .meter i {
+  background: var(--world);
+}
+.energy-page summary {
+  font-size: 12px;
+  color: var(--world);
+  cursor: pointer;
+  margin: 5px 0;
+}
+.energy-projection {
+  font: 13px var(--head);
+  color: #c4d0d8;
+  margin: 14px 0 8px;
+}
+.energy-projection b {
+  font: 500 23px var(--head);
+  color: var(--world);
+}
+.energy-projection span {
+  float: right;
+  font: 12px var(--mono);
+  line-height: 26px;
+}
+.energy-resident {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+  border-top: var(--e-line);
+  padding: 10px 0;
+}
+.energy-resident b {
+  font-weight: 400;
+}
+@container (max-width:700px) {
+  .energy-split {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .energy-instruments {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) 30px;
+  }
+  .energy-instruments > .icon-button {
+    grid-column: 3;
+    grid-row: 1/3;
+  }
+  .energy-places {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .energy-places button {
+    display: block;
+    padding: 10px;
+  }
+  .energy-places button > span {
+    font-size: 12px;
+  }
+  .energy-places b {
+    display: block;
+    font-size: 16px;
+  }
+  .energy-places small {
+    font-size: 9px;
+  }
+  .energy-options button {
+    font-size: 12px;
+    padding: 6px;
+  }
+  .energy-days {
+    grid-template-columns: repeat(14, minmax(0, 1fr));
+    gap: 2px;
+    font-size: 10px;
+  }
+  .energy-days span {
+    grid-column: 1/-1;
+    margin: 5px 0 3px;
+  }
+  .energy-days button {
+    min-height: 27px;
+    min-width: 0;
+    padding: 0;
+  }
+  .energy-page .energy-brief {
+    font-size: 10.5px;
+  }
+  .energy-link .row {
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  .energy-page .section-label {
+    margin: 15px 0 12px;
+  }
+}

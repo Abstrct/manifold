@@ -1,0 +1,279 @@
+.wv4-room {
+  margin: auto;
+  width: min(1080px, 93vw);
+  padding: clamp(18px, 3vw, 42px) 0 35px;
+  color: #edf6f7;
+  font: 14px/1.55 var(--head);
+  isolation: isolate;
+}
+.wv4-room * {
+  min-width: 0;
+}
+.wv4-room button,
+.wv4-row,
+.wv4-top,
+.wv4-score,
+.wv4-seats,
+.wv4-flight,
+.wv4-files,
+.wv4-room small {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.wv4-top,
+.wv4-flight {
+  justify-content: space-between;
+}
+.wv4-room small,
+.wv4-room .wv4-note {
+  font: 11px/1.44 var(--mono);
+  color: var(--sea);
+  text-transform: uppercase;
+  letter-spacing: 0.11em;
+}
+.wv4-room h2 {
+  font: 500 clamp(31px, 4vw, 54px)/1.14 var(--head);
+  letter-spacing: -0.056em;
+  margin: 9px 0 0;
+  text-wrap: balance;
+}
+.wv4-room h3 {
+  font: 500 23px/1.4 var(--head);
+  letter-spacing: -0.04em;
+}
+.wv4-room button,
+.wv4-room select {
+  background: #0b141ba8;
+  padding: 9px 13px;
+  max-width: 100%;
+  min-height: 40px;
+  border: 1px solid #a4dceb40;
+  border-radius: 5px;
+  font: 14px/1.4 var(--head);
+  flex-wrap: nowrap;
+  justify-content: center;
+  overflow-wrap: anywhere;
+}
+.wv4-room select {
+  background: #10212b;
+  cursor: pointer;
+}
+.wv4-room button:enabled:hover {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.wv4-room button[aria-pressed='true'],
+.wv4-score button {
+  border-color: #73e7c988;
+  color: var(--sea);
+  background: #12423973;
+}
+.wv4-map {
+  position: relative;
+  width: min(100%, 920px);
+  margin: 14px auto 0;
+  background: radial-gradient(ellipse, #11213666, transparent 70%);
+  isolation: isolate;
+}
+.wv4-map svg {
+  display: block;
+  width: 100%;
+}
+.wv4-map span {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font: 13px/1.6 var(--mono);
+  color: #b9d3da;
+  text-align: center;
+}
+.wv4-map button,
+.wv4-room .wv4-map button[aria-pressed='true'] {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: clamp(24px, 5vw, 42px);
+  height: clamp(24px, 5vw, 42px);
+  padding: 0;
+  min-height: 0;
+  background: transparent;
+  border-radius: 50%;
+  border: 1px solid transparent;
+}
+.wv4-outline {
+  animation: wv4-flow 3s linear infinite;
+}
+@keyframes wv4-flow {
+  to {
+    stroke-dashoffset: -34;
+  }
+}
+.quiet-motion .wv4-outline {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wv4-outline {
+    animation: none;
+  }
+}
+.wv4-caption {
+  text-align: center;
+  color: var(--sea);
+  font: 500 clamp(19px, 2.1vw, 32px)/1.35 var(--head);
+  letter-spacing: -0.035em;
+  margin: 4px 0 16px;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.wv4-score {
+  justify-content: center;
+  gap: clamp(14px, 4vw, 45px);
+  color: #b6cad4;
+  font: 13px var(--mono);
+}
+.wv4-score b {
+  font: 500 25px/1.45 var(--head);
+  color: #fff;
+  letter-spacing: -0.035em;
+  margin-right: 5px;
+}
+.wv4-seats {
+  gap: 20px;
+  margin: 24px auto 15px;
+}
+.wv4-seats > div {
+  flex: 1 1 0;
+  position: relative;
+  border-top: 1px solid #a9cadc46;
+  padding: 16px 0 0;
+}
+.wv4-room p,
+.wv4-room .wv4-note {
+  color: #aebfc7;
+}
+.wv4-seats p {
+  margin: 6px 0 0;
+}
+.wv4-seats button {
+  margin-top: 8px;
+  padding: 7px 10px;
+  min-height: 34px;
+  font-size: 13px;
+}
+.wv4-flight,
+.wv4-files {
+  padding: 16px 0;
+  border-top: 1px solid #a9cadc46;
+  margin: 10px 0;
+}
+.wv4-flight > p {
+  flex: 1 1 256px;
+  color: #f2d2ab;
+}
+.wv4-files {
+  gap: 24px;
+  align-items: start;
+}
+.wv4-files > div {
+  flex: 1 1 320px;
+}
+.wv4-files p,
+.wv4-files .wv4-row {
+  margin: 10px 0;
+}
+.wv4-files button {
+  margin: 5px 0;
+}
+.wv4-files code {
+  display: block;
+  font: 12px/1.58 var(--mono);
+  color: var(--gold);
+  overflow-wrap: anywhere;
+}
+.wv4-room .wv4-note {
+  text-align: center;
+  letter-spacing: 0.005em;
+  text-transform: none;
+  margin-top: 20px;
+}
+@media (max-width: 826px) {
+  .wv4-top {
+    justify-content: center;
+    gap: 15px;
+    text-align: center;
+  }
+  .wv4-top small {
+    justify-content: center;
+  }
+  .wv4-seats {
+    align-items: start;
+    gap: 13px;
+  }
+}
+@media (max-width: 620px) {
+  .wv4-room {
+    width: 91vw;
+  }
+  .wv4-room button:not(.wv4-map button) {
+    font-size: 13px;
+    padding: 7px 9px;
+    gap: 4px;
+  }
+  .wv4-map {
+    width: 108%;
+    margin: 16px 0 10px -4%;
+  }
+  .wv4-map span {
+    font-size: 11px;
+  }
+  .wv4-score {
+    gap: 8px 14px;
+    font-size: 11px;
+  }
+  .wv4-score b {
+    font-size: 20px;
+    margin-right: 2px;
+  }
+  .wv4-score button {
+    flex-basis: 100%;
+  }
+  .wv4-seats {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0;
+    margin-top: 16px;
+  }
+  .wv4-seats > div {
+    width: 100%;
+    padding: 12px 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 5px;
+  }
+  .wv4-seats small,
+  .wv4-seats p {
+    grid-column: 1;
+    margin: 0;
+  }
+  .wv4-seats p {
+    font-size: 13px;
+  }
+  .wv4-seats small {
+    font-size: 10px;
+  }
+  .wv4-seats button {
+    grid-column: 2;
+    grid-row: 1/4;
+    margin: 0;
+  }
+  .wv4-flight,
+  .wv4-files {
+    padding: 12px 0;
+  }
+  .wv4-room p {
+    font-size: 13px;
+  }
+}

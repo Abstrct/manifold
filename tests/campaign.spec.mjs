@@ -1,0 +1,242 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { build } from 'vite'
+
+// Run real scheduler code against deterministic observations. No account,
+// signer, service code, or socket is present in this test bundle.
+test('standing raid orders stay scoped to each opt-in fleet', async (t) => {
+  const files = {
+    'network.ts': 'export const readPlayer=(id)=>globalThis.scene.readPlayer(id)',
+    'model.tsx':
+      'export const read=(k,v)=>globalThis.scene.storage.get(k)??v; export const write=(k,v)=>globalThis.scene.storage.set(k,v)',
+    'strategy.ts': `
+      export const defaultRaidPolicy={risk:45,minOre:1,yieldBias:50}
+      export const raidHold=p=>p.hold
+      export const rankTargets=(p,list,c)=>list.map(t=>({...t,blocked:t.blocked || c.avoid.includes(t.planetId) || t.risk>c.policy.risk || c.lessons.some(l=>l.target.planetId===t.planetId)}))
+      export const findTargets=(p,c)=>globalThis.scene.find(p,c)
+      export const recheckTarget=(p,target,c)=>globalThis.scene.check(p,target,c)
+      export const inspectRaid=(p,t,h,c)=>globalThis.scene.inspect(p,t,h,c)
+    `,
+  }
+  const result = await build({
+    configFile: false,
+    logLevel: 'warn',
+    plugins: [
+      {
+        name: 'test-fleet',
+        enforce: 'pre',
+        load(id) {
+          return files[id.split('/').pop()]
+        },
+      },
+    ],
+    build: { lib: { entry: 'src/campaign.ts', formats: ['es'] }, write: false, copyPublicDir: false },
+  })
+  const bundle = [result].flat()[0].output.find((f) => f.isEntry)
+  assert.match(bundle.code, /scene\.find/)
+  assert.doesNotMatch(bundle.code, /structs\.network/)
+  const { CampaignController } = await import(
+    'data:text/javascript;base64,' + Buffer.from(bundle.code).toString('base64')
+  )
+
+  const held = new Set(),
+    timers = new Map()
+  const locks = {
+    async request(k, opts, f) {
+      assert(opts.ifAvailable)
+      if (held.has(k)) return f(null)
+      held.add(k)
+      try {
+        return await f({})
+      } finally {
+        held.delete(k)
+      }
+    },
+  }
+  const old = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  Object.defineProperty(globalThis, 'navigator', { value: { locks }, configurable: true })
+  t.after(() => {
+    Object.defineProperty(globalThis, 'navigator', old)
+    delete globalThis.scene
+  })
+  let now = 100_000
+  t.mock.method(Date, 'now', () => now)
+  t.mock.method(globalThis, 'setTimeout', (f, ms) => {
+    timers.set(f, now + ms)
+    return f
+  })
+  t.mock.method(globalThis, 'clearTimeout', (f) => timers.delete(f))
+  const flush = () => new Promise((r) => setImmediate(r))
+  async function advance(ms = 10000) {
+    now += ms
+    for (const [wake, when] of timers)
+      if (when <= now) {
+        timers.delete(wake)
+        wake()
+      }
+    await flush()
+  }
+
+  const one = '1-1',
+    two = '1-2'
+  const bodies = [1, 2].map((i) => ({
+    id: '1-' + i,
+    fleetId: '9-' + i,
+    planetId: '2-' + i,
+    fleetLocation: '2-' + i,
+    fleetStatus: 'onStation',
+    height: 100,
+  }))
+  const [a, b] = bodies
+  const targets = [8, 9].map((i) => ({
+    name: 'World ' + i,
+    planetId: '2-' + i,
+    ownerId: '1-' + i,
+    reason: 'Exposed',
+    risk: 30,
+    ore: 20,
+  }))
+  const orders = [],
+    memories = [],
+    notices = []
+  let scans = 0,
+    status = 'confirmed'
+  const mind = {
+    bodies,
+    identities: bodies.map((p) => ({ playerId: p.id, address: 'body.' + p.id })),
+    state: { height: 101, bodies: { [one]: a, [two]: b }, bodyStatus: { [one]: 'live', [two]: 'live' } },
+    memories,
+    save: (e) => memories.push(e),
+    refresh: () => {},
+    notify: (message) => notices.push(message),
+    tasks: {},
+    assembly: { frames: [] },
+  }
+  function move(p, destination = p.planetId) {
+    p.fleetLocation = destination
+    p.fleetStatus = destination === p.planetId ? 'onStation' : 'away'
+  }
+  const planned = { [one]: ['wait', 'finish', 'won'], [two]: ['recall', 'withdrew'] }
+  const scene = (globalThis.scene = {
+    storage: new Map(),
+    readPlayer: (id) => mind.state.bodies[id],
+    find: () => {
+      scans++
+      return targets
+    },
+    check: (_p, target) => target,
+    inspect: (p, target, since, c) => {
+      assert.equal(since, 101)
+      assert(!c.avoid.includes(target.planetId))
+      return { action: planned[p.id].shift() || 'unknown', ore: p === a ? 10 : 0, reason: 'A report' }
+    },
+  })
+  const execute = async (order, _name, id, signal) => {
+    assert(!signal.aborted)
+    orders.push({ id, ...order })
+    if (status === 'confirmed') move(mind.state.bodies[id], order.kind === 'move' ? order.planetId : undefined)
+    return { status }
+  }
+  const create = () => new CampaignController(mind, execute, () => {})
+  const c = create()
+  const { scout, start, stop, configure } = c.view()
+  configure(one, { minOre: 15 })
+  scout(one)
+  await flush()
+  assert.equal(c.view().fleets[one].targets.length, 2)
+  assert.equal(orders.length, 0)
+  start(one)
+  start(one)
+  start(two)
+  await flush()
+  assert.equal(scans, 2)
+  assert.equal(orders.length, 2)
+  assert.equal(new Set(orders.map((o) => o.planetId)).size, 2)
+  assert.equal(c.view().fleets[one].phase, 'raiding')
+  await advance()
+  assert.deepEqual(orders.at(-1), { id: two, kind: 'move', planetId: b.planetId })
+  await advance()
+  assert.deepEqual(orders.at(-1), {
+    id: one,
+    kind: 'completeRaid',
+    planetId: orders.find((o) => o.id === one).planetId,
+  })
+  await advance()
+  assert.deepEqual(
+    c.view().lessons.map((l) => [l.playerId, l.outcome, l.ore]),
+    [
+      [one, 'won', 10],
+      [two, 'withdrew', 0],
+    ],
+  )
+  assert.equal(memories.length, 2)
+  assert.equal(notices.length, 0, 'routine actions keep quiet')
+  stop(one)
+  stop(two)
+  await flush()
+  assert.equal(held.size, 0)
+  assert.equal(timers.size, 0)
+
+  // Reload recovers lessons and policy only. No orders on an away fleet.
+  const restored = create()
+  assert.equal(restored.view().lessons.length, 2)
+  assert.equal(restored.view().policy(one).minOre, 15)
+  assert.deepEqual(restored.view().fleets, {})
+  move(a, '2-88')
+  restored.view().start(one)
+  await advance(100_000)
+  assert.equal(orders.length, 4)
+  assert.equal(restored.view().fleets[one].enabled, false)
+  move(a)
+  scene.storage.clear()
+
+  // Stale preflight results, stop, logout and disposal cannot resume a send.
+  for (const exit of ['stop', 'logout', 'close', 'changePolicy']) {
+    const pilot = create()
+    let finish
+    scene.check = (_, target) => new Promise((r) => (finish = () => r(target)))
+    pilot.view().start(one)
+    await flush()
+    if (exit === 'logout') pilot.sync({ ...mind, identities: [] }, execute)
+    else if (exit === 'close') pilot.close()
+    else if (exit === 'changePolicy') pilot.view().configure(one, { risk: 0 })
+    else pilot.view().stop(one)
+    finish()
+    await flush()
+    assert.equal(orders.length, 4, exit)
+    pilot.close()
+    await flush()
+    assert.equal(held.size, 0)
+  }
+
+  scene.storage.clear()
+  scene.check = (_, target) => target
+  for (const failure of ['rejected', 'pending', 'busy', 'unknown']) {
+    const pilot = create()
+    status = failure === 'unknown' ? 'confirmed' : failure
+    const before = orders.length
+    pilot.view().start(one)
+    await flush()
+    for (let i = 0; i < 4; i++) await advance()
+    await advance(100_000)
+    assert.equal(orders.length, before + 1, failure)
+    assert.equal(notices.length, 1, 'unresolved failure should surface once')
+    notices.length = 0
+    assert.equal(pilot.view().fleets[one].enabled, false)
+    assert.equal(pilot.view().lessons.length, 0)
+    assert.equal(held.size, 0)
+  }
+  move(a)
+  const cautious = create()
+  cautious.view().configure(one, { risk: 0 })
+  const before = scans
+  cautious.view().start(one)
+  await flush()
+  await advance(60_000)
+  assert.equal(cautious.view().fleets[one].phase, 'holding')
+  assert.equal(scans, before + 1)
+  cautious.close()
+  await flush()
+  assert.equal(held.size, 0)
+  assert.equal(timers.size, 0)
+})

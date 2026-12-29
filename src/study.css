@@ -1,0 +1,131 @@
+.study {
+  display: grid;
+  grid-template-columns: minmax(0, 0.87fr) minmax(0, 1.13fr);
+  gap: clamp(24px, 4vw, 52px);
+  margin-top: 22px;
+}
+.study > section {
+  min-width: 0;
+}
+.study-caption {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--hot);
+  text-transform: uppercase;
+  font: 11px/1.5 var(--mono);
+  letter-spacing: 0.12em;
+}
+.study h3,
+.study-timer {
+  font-size: clamp(23px, 2.5vw, 32px);
+  letter-spacing: -0.035em;
+  margin: 12px 0;
+}
+.study-timer {
+  color: var(--ice);
+  font-family: var(--mono);
+}
+.study .notice {
+  font-size: 12px;
+  margin: 12px 0;
+}
+.study .primary {
+  margin-top: 18px;
+}
+.study .text-link {
+  margin: 0 14px 0 0;
+  gap: 8px;
+  letter-spacing: 0.065em;
+}
+.study-controls,
+.study-instructions {
+  margin-top: 22px;
+  padding-top: 15px;
+  border-top: 1px solid var(--line);
+}
+.study-results,
+.study-answers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 15px 0;
+}
+.study-results > div,
+.study label {
+  min-width: 0;
+  margin: 0;
+  color: #b4c0c7;
+  font-size: 12px;
+}
+.study-results b {
+  display: block;
+  font: 14px var(--mono);
+  color: var(--white);
+  margin-top: 6px;
+}
+.study select,
+.study input {
+  display: block;
+  margin: 7px 0;
+  font: 12px var(--mono);
+  border: 1px solid var(--line);
+  width: 100%;
+  min-height: 39px;
+  padding: 8px;
+  background: #0d141a;
+  border-radius: 2px;
+}
+.study select:focus,
+.study input:focus {
+  outline: 1px solid var(--hot);
+}
+.study-grid {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 12px;
+}
+.study-grid th,
+.study-grid td {
+  padding: 7px 0 7px 7px;
+  border-bottom: 1px solid #a2b4c320;
+  text-align: right;
+  font: 11px/1.4 var(--mono);
+}
+.study-grid th {
+  font-family: Manrope;
+  color: #b9c4cc;
+}
+.study-grid th:first-child {
+  text-align: left;
+  padding-left: 0;
+  font-size: 12px;
+}
+.study-grid td:last-child {
+  color: var(--ice);
+}
+.study details {
+  font: 11px/1.8 var(--mono);
+  color: var(--quiet);
+  margin-top: 12px;
+}
+.study summary {
+  cursor: pointer;
+  color: var(--hot);
+}
+.study-detail {
+  margin-top: 12px;
+}
+.study-detail b {
+  color: var(--white);
+}
+@media (max-width: 720px) {
+  .study {
+    grid-template-columns: 1fr;
+    gap: 25px;
+  }
+  .study > section + section {
+    border-top: 1px solid var(--line);
+    padding-top: 22px;
+  }
+}

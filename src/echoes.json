@@ -1,0 +1,122 @@
+[
+  {
+    "id": "1-16058",
+    "name": "Echo-Dawn-92901",
+    "guildId": "0-1",
+    "height": 5055483,
+    "planetId": "2-136712",
+    "planetName": "2-136712",
+    "sector": 999,
+    "planetOre": 5,
+    "shield": 25,
+    "visitor": "",
+    "fleetId": "9-16058",
+    "fleetStatus": "onStation",
+    "fleetLocation": "2-136712",
+    "ore": 0,
+    "alpha": 0,
+    "capacity": 7358.226,
+    "load": 575,
+    "charge": 685,
+    "structs": [
+      {
+        "id": "5-1235662",
+        "name": "Command Ship",
+        "type": 1,
+        "hp": 6,
+        "maxHp": 6,
+        "online": true,
+        "built": true,
+        "ambit": "land",
+        "slot": 0,
+        "locationId": "9-16058",
+        "draw": 50
+      },
+      {
+        "id": "5-1235663",
+        "name": "Ore Extractor",
+        "type": 14,
+        "hp": 6,
+        "maxHp": 6,
+        "online": true,
+        "built": true,
+        "ambit": "land",
+        "slot": 0,
+        "locationId": "2-136712",
+        "draw": 500
+      }
+    ],
+    "mine": {
+      "progress": 0,
+      "required": 3,
+      "online": true,
+      "solvedToday": false
+    },
+    "refine": {
+      "progress": 0,
+      "required": 6,
+      "online": false,
+      "solvedToday": false
+    }
+  },
+  {
+    "id": "1-16059",
+    "name": "Echo-Noon-68325",
+    "guildId": "0-5",
+    "height": 5055483,
+    "planetId": "2-136713",
+    "planetName": "2-136713",
+    "sector": 999,
+    "planetOre": 5,
+    "shield": 25,
+    "visitor": "",
+    "fleetId": "9-16059",
+    "fleetStatus": "onStation",
+    "fleetLocation": "2-136713",
+    "ore": 0,
+    "alpha": 0,
+    "capacity": 8493.826,
+    "load": 75,
+    "charge": 602,
+    "structs": [
+      {
+        "id": "5-1235678",
+        "name": "Command Ship",
+        "type": 1,
+        "hp": 6,
+        "maxHp": 6,
+        "online": true,
+        "built": true,
+        "ambit": "land",
+        "slot": 0,
+        "locationId": "9-16059",
+        "draw": 50
+      },
+      {
+        "id": "5-1235679",
+        "name": "Ore Extractor",
+        "type": 14,
+        "hp": 6,
+        "maxHp": 6,
+        "online": false,
+        "built": true,
+        "ambit": "land",
+        "slot": 0,
+        "locationId": "2-136713",
+        "draw": 0
+      }
+    ],
+    "mine": {
+      "progress": 0,
+      "required": 3,
+      "online": false,
+      "solvedToday": false
+    },
+    "refine": {
+      "progress": 0,
+      "required": 6,
+      "online": false,
+      "solvedToday": false
+    }
+  }
+]

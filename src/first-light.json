@@ -1,0 +1,204 @@
+{
+  "name": "Vela-33",
+  "guild": "0-5",
+  "id": "1-16128",
+  "first": 1798511614484,
+  "requested": 1798511608089,
+  "load": 25,
+  "capacity": 8453.285,
+  "cycle": 5068030,
+  "hands": [
+    {
+      "slot": 0,
+      "state": "credited",
+      "watts": 6736.606,
+      "steps": 0
+    },
+    {
+      "slot": 1,
+      "state": "waiting",
+      "watts": 7354.076,
+      "steps": 1
+    },
+    {
+      "slot": 2,
+      "state": "blocked",
+      "watts": 7161.606,
+      "steps": null
+    },
+    {
+      "slot": 3,
+      "state": "credited",
+      "watts": 8354.076,
+      "steps": 0
+    },
+    {
+      "slot": 4,
+      "state": "credited",
+      "watts": 7236.606,
+      "steps": 0
+    },
+    {
+      "slot": 5,
+      "state": "credited",
+      "watts": 8354.076,
+      "steps": 0
+    },
+    {
+      "slot": 6,
+      "state": "waiting",
+      "watts": 6736.606,
+      "steps": 1
+    },
+    {
+      "slot": 7,
+      "state": "waiting",
+      "watts": 7854.076,
+      "steps": 1
+    },
+    {
+      "slot": 8,
+      "state": "waiting",
+      "watts": 6736.606,
+      "steps": 1
+    },
+    {
+      "slot": 9,
+      "state": "waiting",
+      "watts": 7854.076,
+      "steps": 1
+    },
+    {
+      "slot": 10,
+      "state": "waiting",
+      "watts": 6736.606,
+      "steps": 1
+    },
+    {
+      "slot": 11,
+      "state": "waiting",
+      "watts": 7854.076,
+      "steps": 1
+    },
+    {
+      "slot": 12,
+      "state": "waiting",
+      "watts": 6736.606,
+      "steps": 1
+    },
+    {
+      "slot": 13,
+      "state": "waiting",
+      "watts": 7854.076,
+      "steps": 1
+    },
+    {
+      "slot": 14,
+      "state": "waiting",
+      "watts": 6736.606,
+      "steps": 1
+    },
+    {
+      "slot": 15,
+      "state": "waiting",
+      "watts": 7854.076,
+      "steps": 1
+    },
+    {
+      "slot": 16,
+      "state": "waiting",
+      "watts": 6736.606,
+      "steps": 1
+    },
+    {
+      "slot": 17,
+      "state": "waiting",
+      "watts": 7854.076,
+      "steps": 1
+    },
+    {
+      "slot": 18,
+      "state": "waiting",
+      "watts": 6736.606,
+      "steps": 1
+    },
+    {
+      "slot": 19,
+      "state": "waiting",
+      "watts": 7854.076,
+      "steps": 1
+    },
+    {
+      "slot": 20,
+      "state": "waiting",
+      "watts": 6736.606,
+      "steps": 1
+    },
+    {
+      "slot": 21,
+      "state": "waiting",
+      "watts": 7854.076,
+      "steps": 1
+    },
+    {
+      "slot": 22,
+      "state": "waiting",
+      "watts": 6736.606,
+      "steps": 1
+    },
+    {
+      "slot": 23,
+      "state": "waiting",
+      "watts": 7854.076,
+      "steps": 1
+    },
+    {
+      "slot": 24,
+      "state": "waiting",
+      "watts": 6736.606,
+      "steps": 1
+    },
+    {
+      "slot": 25,
+      "state": "waiting",
+      "watts": 7854.076,
+      "steps": 1
+    },
+    {
+      "slot": 26,
+      "state": "waiting",
+      "watts": 6736.606,
+      "steps": 1
+    },
+    {
+      "slot": 27,
+      "state": "waiting",
+      "watts": 7854.076,
+      "steps": 1
+    },
+    {
+      "slot": 28,
+      "state": "blocked",
+      "watts": 7236.606,
+      "steps": null
+    },
+    {
+      "slot": 29,
+      "state": "blocked",
+      "watts": 8354.076,
+      "steps": null
+    },
+    {
+      "slot": 30,
+      "state": "blocked",
+      "watts": 7236.606,
+      "steps": null
+    },
+    {
+      "slot": 31,
+      "state": "blocked",
+      "watts": 8354.076,
+      "steps": null
+    }
+  ]
+}

@@ -1,0 +1,65 @@
+.single-sortie {
+  max-width: 1040px;
+  margin: 22px auto 0;
+  border-top: 1px solid var(--line);
+  padding: 16px 0 0;
+}
+.single-sortie summary {
+  font: 500 19px var(--head);
+  color: var(--ice);
+  cursor: pointer;
+}
+.single-sortie summary span,
+.single-sortie label {
+  color: #b4c2cc;
+  font: 11px/1.5 var(--mono);
+}
+.single-sortie summary span {
+  margin-left: 10px;
+  white-space: nowrap;
+}
+.single-sortie p {
+  max-width: 83ch;
+  margin-top: 10px;
+  color: #b4c2cc;
+  line-height: 1.6;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.single-sortie .sortie-report {
+  color: var(--ice);
+}
+.sortie-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(122px, 0.45fr) auto;
+  align-items: end;
+  gap: 12px;
+  margin-top: 14px;
+}
+.sortie-line label {
+  min-width: 0;
+  margin: 0;
+}
+.sortie-line select,
+.sortie-line input {
+  width: 100%;
+  height: 39px;
+  min-width: 0;
+  margin-top: 5px;
+  background: #0b1318;
+  border: 1px solid var(--line);
+  padding: 7px 9px;
+  color: #e7f0f6;
+  font: 14px var(--head);
+}
+.sortie-line button {
+  margin: 0;
+}
+@media (max-width: 660px) {
+  .sortie-line {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .sortie-line label:first-child {
+    grid-column: 1/-1;
+  }
+}

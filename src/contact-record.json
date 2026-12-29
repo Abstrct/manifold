@@ -1,0 +1,407 @@
+{
+  "observations": [
+    {
+      "at": 1798519122125,
+      "kind": "ready",
+      "height": 5072764,
+      "layer": "land",
+      "where": "2-137098",
+      "guest": ""
+    },
+    {
+      "at": 1798519124942,
+      "kind": "call",
+      "height": 5072766,
+      "layer": "air",
+      "where": "2-137098",
+      "guest": ""
+    },
+    {
+      "at": 1798519127712,
+      "kind": "visitor",
+      "height": 5072768,
+      "layer": "air",
+      "where": "2-137096",
+      "guest": "9-16133"
+    },
+    {
+      "at": 1798519141709,
+      "kind": "return",
+      "height": 5072776,
+      "layer": "air",
+      "where": "2-137098",
+      "guest": ""
+    },
+    {
+      "at": 1798519145478,
+      "kind": "clear",
+      "height": 5072779,
+      "layer": "land",
+      "where": "2-137098",
+      "guest": ""
+    }
+  ],
+  "events": [
+    {
+      "time": 7.68,
+      "signal": "call"
+    },
+    {
+      "time": 10.45,
+      "signal": "visitor"
+    },
+    {
+      "time": 24.447,
+      "signal": "return"
+    },
+    {
+      "time": 28.216,
+      "signal": "clear"
+    }
+  ],
+  "hands": [
+    {
+      "slot": 0,
+      "watts": 7260.169,
+      "state": "credited",
+      "id": "memory-0",
+      "name": "Hand 1",
+      "detail": "",
+      "steps": 0
+    },
+    {
+      "slot": 1,
+      "watts": 7375.121,
+      "state": "waiting",
+      "id": "memory-1",
+      "name": "Hand 2",
+      "detail": "",
+      "steps": 1
+    },
+    {
+      "slot": 2,
+      "watts": 7185.169,
+      "state": "credited",
+      "id": "memory-2",
+      "name": "Hand 3",
+      "detail": "",
+      "steps": 0
+    },
+    {
+      "slot": 3,
+      "watts": 8375.121,
+      "state": "credited",
+      "id": "memory-3",
+      "name": "Hand 4",
+      "detail": "",
+      "steps": 0
+    },
+    {
+      "slot": 4,
+      "watts": 7260.169,
+      "state": "credited",
+      "id": "memory-4",
+      "name": "Hand 5",
+      "detail": "",
+      "steps": 0
+    },
+    {
+      "slot": 5,
+      "watts": 8375.121,
+      "state": "credited",
+      "id": "memory-5",
+      "name": "Hand 6",
+      "detail": "",
+      "steps": 0
+    },
+    {
+      "slot": 6,
+      "watts": 6760.169,
+      "state": "waiting",
+      "id": "memory-6",
+      "name": "Hand 7",
+      "detail": "",
+      "steps": 1
+    },
+    {
+      "slot": 7,
+      "watts": 7875.121,
+      "state": "waiting",
+      "id": "memory-7",
+      "name": "Hand 8",
+      "detail": "",
+      "steps": 1
+    },
+    {
+      "slot": 8,
+      "watts": 6760.169,
+      "state": "waiting",
+      "id": "memory-8",
+      "name": "Hand 9",
+      "detail": "",
+      "steps": 1
+    },
+    {
+      "slot": 9,
+      "watts": 7875.121,
+      "state": "waiting",
+      "id": "memory-9",
+      "name": "Hand 10",
+      "detail": "",
+      "steps": 1
+    },
+    {
+      "slot": 10,
+      "watts": 6760.169,
+      "state": "waiting",
+      "id": "memory-10",
+      "name": "Hand 11",
+      "detail": "",
+      "steps": 1
+    },
+    {
+      "slot": 11,
+      "watts": 7875.121,
+      "state": "waiting",
+      "id": "memory-11",
+      "name": "Hand 12",
+      "detail": "",
+      "steps": 1
+    },
+    {
+      "slot": 12,
+      "watts": 6760.169,
+      "state": "waiting",
+      "id": "memory-12",
+      "name": "Hand 13",
+      "detail": "",
+      "steps": 1
+    },
+    {
+      "slot": 13,
+      "watts": 7875.121,
+      "state": "waiting",
+      "id": "memory-13",
+      "name": "Hand 14",
+      "detail": "",
+      "steps": 1
+    },
+    {
+      "slot": 14,
+      "watts": 6760.169,
+      "state": "waiting",
+      "id": "memory-14",
+      "name": "Hand 15",
+      "detail": "",
+      "steps": 1
+    },
+    {
+      "slot": 15,
+      "watts": 7875.121,
+      "state": "waiting",
+      "id": "memory-15",
+      "name": "Hand 16",
+      "detail": "",
+      "steps": 1
+    },
+    {
+      "slot": 16,
+      "watts": 6760.169,
+      "state": "waiting",
+      "id": "memory-16",
+      "name": "Hand 17",
+      "detail": "",
+      "steps": 1
+    },
+    {
+      "slot": 17,
+      "watts": 7875.121,
+      "state": "waiting",
+      "id": "memory-17",
+      "name": "Hand 18",
+      "detail": "",
+      "steps": 1
+    },
+    {
+      "slot": 18,
+      "watts": 6760.169,
+      "state": "waiting",
+      "id": "memory-18",
+      "name": "Hand 19",
+      "detail": "",
+      "steps": 1
+    },
+    {
+      "slot": 19,
+      "watts": 7875.121,
+      "state": "waiting",
+      "id": "memory-19",
+      "name": "Hand 20",
+      "detail": "",
+      "steps": 1
+    },
+    {
+      "slot": 20,
+      "watts": 6760.169,
+      "state": "waiting",
+      "id": "memory-20",
+      "name": "Hand 21",
+      "detail": "",
+      "steps": 1
+    },
+    {
+      "slot": 21,
+      "watts": 7875.121,
+      "state": "waiting",
+      "id": "memory-21",
+      "name": "Hand 22",
+      "detail": "",
+      "steps": 1
+    },
+    {
+      "slot": 22,
+      "watts": 6760.169,
+      "state": "waiting",
+      "id": "memory-22",
+      "name": "Hand 23",
+      "detail": "",
+      "steps": 1
+    },
+    {
+      "slot": 23,
+      "watts": 7875.121,
+      "state": "waiting",
+      "id": "memory-23",
+      "name": "Hand 24",
+      "detail": "",
+      "steps": 1
+    },
+    {
+      "slot": 24,
+      "watts": 6760.169,
+      "state": "waiting",
+      "id": "memory-24",
+      "name": "Hand 25",
+      "detail": "",
+      "steps": 1
+    },
+    {
+      "slot": 25,
+      "watts": 7875.121,
+      "state": "waiting",
+      "id": "memory-25",
+      "name": "Hand 26",
+      "detail": "",
+      "steps": 1
+    },
+    {
+      "slot": 26,
+      "watts": 6760.169,
+      "state": "waiting",
+      "id": "memory-26",
+      "name": "Hand 27",
+      "detail": "",
+      "steps": 1
+    },
+    {
+      "slot": 27,
+      "watts": 7875.121,
+      "state": "waiting",
+      "id": "memory-27",
+      "name": "Hand 28",
+      "detail": "",
+      "steps": 1
+    },
+    {
+      "slot": 28,
+      "watts": 7260.169,
+      "state": "blocked",
+      "id": "memory-28",
+      "name": "Hand 29",
+      "detail": "",
+      "steps": null
+    },
+    {
+      "slot": 29,
+      "watts": 8375.121,
+      "state": "blocked",
+      "id": "memory-29",
+      "name": "Hand 30",
+      "detail": "",
+      "steps": null
+    },
+    {
+      "slot": 30,
+      "watts": 7260.169,
+      "state": "blocked",
+      "id": "memory-30",
+      "name": "Hand 31",
+      "detail": "",
+      "steps": null
+    },
+    {
+      "slot": 31,
+      "watts": 8375.121,
+      "state": "blocked",
+      "id": "memory-31",
+      "name": "Hand 32",
+      "detail": "",
+      "steps": null
+    },
+    {
+      "slot": 32,
+      "watts": 8375.121,
+      "state": "credited",
+      "id": "memory-32",
+      "name": "Vela",
+      "detail": "",
+      "steps": 0
+    }
+  ],
+  "accounts": {
+    "visitor": {
+      "format": "echo.raid.1",
+      "side": "visitor",
+      "exercise": false,
+      "planet": 137096,
+      "fleet": 16133,
+      "departure": 5072768,
+      "fragments": [
+        {
+          "cause": "arrival",
+          "effect": "entered",
+          "cycle": 5072768,
+          "keep": true
+        },
+        {
+          "cause": "resolution",
+          "effect": "withdrew",
+          "cycle": 5072776,
+          "keep": true
+        }
+      ]
+    },
+    "home": {
+      "format": "echo.raid.1",
+      "side": "home",
+      "exercise": false,
+      "planet": 137096,
+      "fleet": 16133,
+      "departure": 5072768,
+      "fragments": [
+        {
+          "cause": "arrival",
+          "effect": "entered",
+          "cycle": 5072768,
+          "keep": true
+        },
+        {
+          "cause": "resolution",
+          "effect": "withdrew",
+          "cycle": 5072776,
+          "keep": true
+        }
+      ]
+    }
+  }
+}

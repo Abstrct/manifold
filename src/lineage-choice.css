@@ -1,0 +1,33 @@
+.ln-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  width: min(100%, 450px);
+  margin: 10px auto 16px;
+  text-align: left;
+}
+.ln-choice label {
+  flex: 1 1 120px;
+  min-width: 0;
+  margin: 0;
+}
+.ln-choice label:last-of-type {
+  flex-grow: 2;
+  flex-basis: 162px;
+}
+.ln-choice select {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  min-height: 40px;
+  background: #10181e;
+  border: 1px solid #414c52;
+  color: #c6f9e9;
+  padding: 5px;
+}
+.ln-choice small {
+  color: #a9c5bc;
+  font:
+    12px/1.5 Manrope,
+    sans-serif;
+}

@@ -1,0 +1,175 @@
+# Manifold
+
+*How many of you are you?*
+
+[Awaken locally](http://127.0.0.1:5173/#awaken) · [Stereo performance](docs/awakening.wav) · [MP3](public/sound/awaken.mp3) · [Film](docs/manifold.mp4) · [Live site](https://manifold.you/) · [Hosting and controls](docs/awakening.md)
+
+![Manifold title screen](docs/manifold.jpg)
+
+Manifold is a static browser game about inhabiting a distributed machine in the universe of Structs. Echo is its sensory system. The opening is a 33-second memory of becoming many. Put on headphones, press **Space** and close your eyes. The game follows on the live Structs testnet. A fresh browser observes the public worlds, and a linked browser keeps its own bodies. The opening creates no player and sends no order.
+
+**Space** pauses or resumes the memory. **R** restarts it. **M** mutes. **Esc** skips. Choose the Manifold mark in the main HUD to replay from your current sense. Use [Mind](http://127.0.0.1:5173/#mind) for direct entry.
+
+**[The Crossing · Play by ear](https://manifold.you/#drift)** · [18-second preview](docs/crossing.mp3) · [Year-five field guide](docs/year-five.md)
+
+From Other, press **D**, then **Space** to enter a private dream. Hold for a rising signal. Release when it falls. Carry six sparks across the storm and decide what to do when a stranger needs your light. The dream needs no account. **All senses** also leads to Lineage, Last ore, Eclipse, the empty Chair and the first steps of your own live mind.
+
+**[Other · Meet Iris](http://127.0.0.1:5173/#other)** · [Live call](docs/iris-live.mp3) · [First contact in stereo](docs/first-contact.mp3) · [Short film](docs/first-contact.mp4) · [Year-four field guide](docs/year-four.md)
+
+Press **O** for Other and **R** to hear Vela’s first encounter with Iris. The imagined 34th hand lands on your beat. Iris continues when your own field goes silent. Try **T** for six blind echoes, **Space** for live sensing, **H** to hold your breath and **P** for the next hand. Accounts, Signs, Weather and Weave explore what two minds can share and what each can withdraw.
+
+**[Hunger · Vela’s first duty](http://127.0.0.1:5173/#hunger)** · [Hear the live watch](docs/hunger-live.mp3) · [Hear the memory](docs/vela-duty.mp3) · [Short film](docs/hunger.mp4) · [Year-three field guide](docs/year-three.md)
+
+Press **U** for Hunger. **Space** holds all 33 bearings together. **V** folds Vela’s first extraction into 23 seconds. Press **A** during the memory to stay connected as it ends. **P** lets you hear what a 34th hand could draw from Vela’s supply. Skin, Rival, Hunt and War share this room’s navigation. Press **B** to go back to First light.
+
+**[First light · the birth of Vela](http://127.0.0.1:5173/#birth)** · [Capture in stereo](docs/vela-birth.mp3) · [24-second film](docs/first-light.mp4) · [Year-two field guide](docs/first-light.md)
+
+Press **Space** to relive the answer. Press **A** during the memory to stay connected to the present. Press **G** to [reach with all 33 hands](http://127.0.0.1:5173/#reach). The original 32 keep their places. **P** imagines the next hand for ten seconds. [Hear the earlier absence](docs/reach-stereo.mp3) or [rehearse the year-one exercises](docs/reach.md).
+
+**[The 33rd Body](docs/the-33rd-body.html)** is the proposed next five years of Manifold. Try three growth dilemmas, explore 20 ranked projects and search all 100 concepts. [Read the text edition](docs/the-33rd-body.md) or edit `docs/horizon/ideas.mjs` and run `node docs/horizon/render.mjs` to rebuild both editions.
+
+[Original five-year roadmap](docs/roadmap.html) · [Editable manuscript](docs/roadmap.md) · [Playtest log](docs/playtest.md) · [Listening study](docs/listening-study.md) · [24-second stereo rehearsal](docs/listening-preview.mp3)
+
+**Continuum** brings the five years of work into one playable field. [Try a season locally](http://127.0.0.1:5173/#season) or [open live awareness](http://127.0.0.1:5173/#continuum). The [quarterly progress report](docs/roadmap-progress.md) distinguishes live operations, controlled rehearsals and outstanding evidence.
+
+## The live chorus
+
+[Hear all 33 live](http://127.0.0.1:5173/#live) · [Inside the working chorus](docs/inside-chorus.mp3) · [Individual bearings](docs/chorus-live.mp3) · [Signal guide](docs/live-senses.md)
+
+**On the Mac used for the playtest**, double-click [Open Manifold.command](Open%20Manifold.command). It opens the installed Chrome profile with the local build and needs no development server. It starts with Awakening. Skip or finish it to enter Other with the linked 33. To try a call with the separate test partner, open [Wake Iris.command](Wake%20Iris.command) and follow the [paired exercise](docs/year-four.md#make-a-live-call-on-the-playtest-mac). Press **J** and choose **Run chorus** for a fresh watch and keep both windows open. If the game is already running, use its existing Chrome window. Keep the profile at `~/Library/Application Support/Structs Echo/Chorus` private. Deleting it or clearing site data loses control of these bodies. The static release includes public player numbers and sensory memories of Vela’s birth, first duty and meeting with Iris.
+
+**From another browser**, open `#live` on a fresh profile to listen to the 33 real worlds without control. An already linked profile opens its own bodies. Press **L** for an urgent-first summary or choose **Awareness → Hear individually** to move through every bearing. Press **M** for silence. On the public view, a powered rig can be observed while another browser's work queue remains private.
+
+## Run
+
+Use Node 22.12 or newer and npm. Development binds to the loopback interface.
+
+```sh
+npm ci
+npm run dev
+```
+
+For a static deployment, run `npm run build` and serve the contents of `dist/` under a stable HTTPS origin. The build uses relative paths and works in a subdirectory. `npm run preview` serves the production files locally. Opening a file directly does not provide the browser facilities needed for play.
+
+**Keep the same origin and browser profile.** Each new mind lives in the origin's IndexedDB. Localhost, 127.0.0.1, different ports, and hosted deployments each have separate storage. Clearing site data or losing the profile loses access. This build is for disposable testnet identities only. Do not use a personal wallet or seed phrase. Host on a dedicated, trusted origin without third-party scripts. Any code running on that origin can use the player's authority.
+
+## Publishing
+
+[Manifold Pages](.github/workflows/pages.yml) checks pull requests and every push to `main`. It installs locked dependencies on Node 24, builds the site, and runs the offline tests in Chromium. A passing main build publishes only `dist/` to the `github-pages` environment. Pull requests cannot publish. A manual run from main can retry a release. Local archives, browser profiles, source recordings and the Mac launchers are outside the site.
+
+Keep [Pages settings](https://github.com/abstrct/manifold/settings/pages) on **GitHub Actions**, with the custom domain **manifold.you** and HTTPS enforced. Check [the latest run](https://github.com/abstrct/manifold/actions/workflows/pages.yml) and play the opening followed by `#drift` after a release. Preserve the same host to keep returning minds connected.
+
+## First life
+
+1. From Other, press **Esc** to reach the main HUD. Press **L** to hear your bodies or **H** to learn the sounds. A low pulse follows the game clock. In Chassis the machine itself becomes louder. Change the mix or reduce motion in Settings.
+2. Choose **Awaken**, pick a designation and compare the two guild supplies. Completing the designation and guild form creates a public player. A name left blank is generated. The blue-green status light indicates a current reading.
+3. Press **/** and explore a world. The first expedition gives you a fleet and Command Ship. Build an Ore Extractor, then look in **Processes**. Automatic assembly handles the wait. Activate the machine and start extraction.
+4. Press **R** to replicate. Your worlds appear together around one core. Hover or touch a world to feel its bearing and reach its machinery. An ongoing job stays with its original body in this tab. While it runs, **Scout worlds**, classify a world and keep the reading. Scan it again later to compare what changed.
+5. Build a Refinery for stored ore. Each rig uses 500 W while working. Production runs in daily windows, with three consecutive steps for ore and six for Alpha under the current rules. A successful step turns the rig off. Activate and start it again in the next eligible window.
+
+Each mind draws its own guild share. A body alone draws 25 W. Its ship raises that to 75 W. With both rigs booked, total demand reaches 1,075 W. The guild selector reads current power per connection from the guild's entry substation. It can change as players arrive. Spare capacity in one body is not charged as a fee for another. Power generation and burning refined Alpha are real game actions. Fuel is consumed permanently.
+
+Commands act directly. The interface never asks for wallet approval or displays transaction receipts. Leaving a base can expose ore. Abandoning an exhausted world removes planetary Structs. Work runs only while the page is open. Reloading stops local work. Resume an unfinished frame from its Struct or Processes. A command already sent to the game can still resolve after the page closes.
+
+| Control | Action |
+| --- | --- |
+| 1 – 5 | Mind, Chassis, Processes, Network, Memory |
+| / | Search orders and units, then use arrows and Enter |
+| D | The Crossing and the four year-five rooms |
+| B | First light and the four year-two rooms |
+| R | Replicate or awaken |
+| C | Open or close Continuum |
+| G | Reach with every hand |
+| J | Open or close Chorus |
+| Shift + X | Stop unsent work in this tab outside text entry |
+| H | Open or close the listening room |
+| L | Hear all bodies or stop a sweep |
+| Shift + L | Hear every bearing in order or stop a sweep |
+| M | Toggle the sound field |
+| F or core | Enter or leave focused awareness |
+| ? or Esc | Open the field guide or return |
+| Light around the core | Inspect that Struct |
+| Signal stream heading | Isolate local events or listen to all worlds |
+| T | Raid strategy and rehearsal |
+| World around the shared core | Sense a body and direct its machines |
+| Thought beneath the core | Keep the thought in memory |
+
+## Continuum
+
+The standard links open your saved bodies or a read-only encounter with two worlds. The dedicated `#live` view follows the larger public group. On the first visit, click **Hear all** to begin. Sound needs a gesture after each page load.
+
+- **Awareness** (`#continuum`) fades the rest of the mind back as you move from a shared power branch into one chassis. **Enter stillness** filters routine work. **Arrange the sound field** changes stereo spread, speed, pitch and balance. A quiet bearing and a disconnected one behave differently.
+- **[Chorus](docs/chorus.md)** (`#chorus`) coordinates existing frames, power headroom, extraction, refining and patrols. Its rolling queue protects a reserve on each world. Guarded sortie is a separate command for one fleet and one destination.
+- **[Energy](docs/energy.md)** (`#energy`) traces supply, rehearses a loss and projects mining, refining and replication. **Start duty** permits real work on selected rigs for up to fourteen production windows. Check the reserve, the priority and the end of the duty first. A duty can activate and work a machine. It cannot spend Alpha, move fleets or replicate.
+- **[Guild](docs/collective.md)** (`#collective`) connects voices, local commitments, supply and replacement costs. Scoped power and fleet reservations affect the other planners. Distress codes require manual exchange. Reports confer no authority. Depot and Sector Blitz comparisons are planning tools.
+- **Chronicle** (`#chronicle`) merges observed activity, recovered guild records, orders and gaps. Choose **Imprints** to keep, annotate, hear, export, restore and erase private moments. An imprint file can contain personal notes and public identifiers. It cannot restore control of a player. The original Memory and the event timeline are separate from saved imprints.
+- **[Strategy](docs/strategy.md)** lets you compare three policies on the same observations, explore replies, review earlier forecasts and direct individual fleets.
+
+**Stop all work** in Continuum withdraws standing duties, patrols, automatic assembly and cancellable work across this tab. Sent orders can still arrive. Leaving an exercise restores live cues. Starting an exercise does not stop existing duties.
+
+### A season with eyes closed
+
+[Listen to the 34-second stereo recording](docs/season-preview.mp3). At 10.8 seconds the left branch loses supply. At 12.3 seconds another follows on the right. At 14.1 seconds Caelum loses contact. It returns at 22.7 seconds. Each spatial cue comes from the same 32-body rehearsal and mixer used in the game.
+
+Open `#season`, wear headphones and press **Play rehearsal**. The half hour runs in 30 seconds at 60×. A branch loses power, a second one follows, then a single familiar voice goes missing. Try **Manual care**, **Cut last branch**, or 2, 6 and 32 bodies. **Auto-rest** only changes the controlled scenario. Its decisions are simulated requests through the current moment. **Overloads** and **Silent** describe the current moment.
+
+With a local English voice, turn **Inner voice** on before pressing play. The maximum speed drops to 10× so each spatial cue has room for a short spoken reading. **Test my response** gives nine incidents with shuffled answers. Listen for the number of the safe response. Press **1**, **2** or **3** to choose, **V** to repeat without resetting the clock and **N** to continue. Unobservable incidents can be skipped. The timer starts with the incident and includes narration time. Muted, voiced and sound-only trials are kept separate. Up to 300 trials stay in this browser. **Clear scores** clears all configurations.
+
+## One mind in several places
+
+Open **Sense two worlds** while observing, or visit `/#shared` with no linked session. Vesper and Caelum are public test worlds. The fallback recording is from cycle 5,055,483, before naming. Previewing them grants no control. An existing awakened session restores its own bodies instead. The fingerprint now opens body readings and recovery. Reconnecting never attempts a new signup.
+
+The shared core maps each sensed world to a bearing and false-color globe generated from its identifier. The surface is an artistic interpretation. Tap patterns, pitch and stereo direction mark a body. New arrivals keep the bearings of earlier bodies intact. Public IDs store the local bearing order. An unreachable body keeps its place. Focus with **F**, then explore with audio on. Chassis groups vessels, Processes shows all work and separate power headroom, Network combines guild links, and Memory searches across lives. In the command field, an **All** option appears for matching eligible orders such as mining. Each body can accept or reject its part independently.
+
+## Listening with your eyes closed
+
+Open `/#listen` to enter **Listening room** with two observed worlds or your own restored bodies. Press **L** once to start sound. Each page load needs a user gesture. Keep the game open and visible for current readings. Background tabs, sleeping devices and locked screens can suspend playback and updates.
+
+**Field** lets you touch each name to learn its bearing. Vesper on the left starts with one low tap. Caelum on the right starts with two higher taps. Subsequent bodies use a combination of pitch, tap count and stereo position. Tap counts repeat. In larger groups, use **Inner voice** to identify individual worlds when a local English speech voice is available. Echo excludes remote voices. The optional **Feel signals** switch appears where the browser offers vibration. Actual feedback depends on the device. Mono folds down all game audio.
+
+With **Sweep every 30 s** enabled, a quiet interval starts a new pass. A sweep sounds each body's most pressing condition. Text and optional speech add the remaining readings. Urgent changes can interrupt a sweep. Regular changes arrive by priority and four or more similar warnings in one update can share a cue. The last 60 individual observations remain in **Recent signals** for this session. A missing source falls silent after the loss cue. A background motor follows the number of online rigs and local work. Supply pressure takes bass out of that direction. The background is mixed in up to eight regions, while each foreground cue uses the body's own bearing.
+
+**Practice** teaches six distinctions. Play all six, then select **Test by ear**. Use ← or → followed by 1–6, and Space to repeat. A rising chirp confirms a match. Two knocks indicate a miss. **Muted test** uses the same six situations with captions and shapes. Live cues pause during these exercises and the guided sequence. Work and patrols can still proceed. No world changes come from the exercises. The last 200 completed drill results stay in this browser.
+
+| Key | Condition | Listen for |
+| --- | --- | --- |
+| 1 | Power reserve below 500 W, including overload | Flywheel losing speed |
+| 2 | Fewer than three cycles of charge | Two mechanical clicks |
+| 3 | Lost contact | Three fragments of static |
+| 4 | A visiting fleet | Rising rush moving inward |
+| 5 | Work or assembly | Six ratchet strokes |
+| 6 | Recovery | Soft tone settling into place |
+
+The [stereo preview](docs/listening-preview.mp3) runs a simulated scene through Echo’s audio engine. The left rig is online and the right is quiet. Work starts on the left at 4.5 s. A visitor reaches the right at 6.8 s. Charge drops on the left at 9 s. Power thins on the right at 11 s and contact breaks at 13.5 s. A job finishes on the left at 16.5 s. The right returns at 19 s. This recording illustrates the sounds and timing of a possible scene. It contains no player activity.
+
+**Reflex** rehearses the eleventh connection on an idealized shared supply. Compare ten raw cues with one grouped explanation, then try staggering rigs, adding supply or connecting elsewhere. A separate read-only rule observes whether resting an idle extractor could clear an overload. Accept, decline and amend record preferences locally. They issue no orders. Rehearsals and live observations remain separate.
+
+**Study** offers an optional baseline and paired retest, including JSON export and erasure of saved study runs. [The protocol](docs/listening-study.md) explains the exercises, remaining human tests and limits. The first six examples are design hypotheses pending playtests.
+
+## Raid strategy
+
+Press **T** or open **Raid strategy** in Processes. In **Rehearse**, try reducing the risk limit and biasing toward yield. The imagined positions run through the same scorer as a real sweep. Rehearsal changes no live thresholds and does not interrupt a patrol already in progress.
+
+**Scan** samples rival worlds from the selected fleet’s guild without deploying it. **Begin raids** authorizes repeated in-tab sorties by that fleet. It can leave stored ore exposed. Choose a risk ceiling, minimum stored ore and preference for safety versus yield. The scheduler reserves distinct targets, checks the position again, attempts a move, observes the raid window, and may complete or recall. It excludes guarded approaches, the acting fleet’s guild, linked bodies, worlds marked Ally and recent opponents. Risk is a heuristic. Confirmed outcomes inform comparable future rankings. The routine does not fight a defended fleet, guarantee a payout or spend Alpha.
+
+**Stop raids** and **Stop all** cancel future orders. An order already sent can still take effect. Recall an away fleet separately. Loss of certainty can stop a campaign. Reloading retains policies and verified lessons but never restarts the patrol.
+
+## Implementation
+
+- React, TypeScript and Vite. No application backend, native process, or external asset host is required.
+- The public LCD is `https://public.testnet.structs.network` on `structstestnet-111`. Public profiles, work, power, fleets and planets come from the game. GRASS at `wss://beta.playstructs.com:1443` supplies clock and planet events. When that socket is unavailable, HTTPS polling refreshes the player and cycle. The global event stream needs the socket.
+- SN Corp and Orbital Hydro provide signup and authenticated guild data via `https://beta.playstructs.com/api` and `https://crew.oh.energy/api`. Guild directory, roster, contest standings, raid reports, recon and player activity have in-world views. Other guilds are observable. Joining through this client currently starts with one of those two guilds.
+- If readings are unavailable, the UI labels the recorded view or a fading signal. The initial public recording is in `src/observer.json`, captured on 2026-12-28 at cycle 5,054,153. Orders require a synchronized view of the selected player.
+- The order layer signs in-browser, simulates, serializes by player and checks settlement. The game worker receives only public work inputs. A build is tied to its actor, exact frame and starting cycle. Each order captures its originating body and independently verified authority. One clock and stream serve all linked bodies. Entering observer mode stops local work and clears the connected signers.
+- The last 300 kept memories and order entries are shared by the local replicants. Classifications are private. The inner voice uses rules based on actual state, with no external language-model requests.
+- Guild chat requires the separate Matrix sign-in path and is outside this static client. Manifold does not import existing desktop identities, implement the entire market or provide every administrative guild operation.
+- Original art prompts and file paths are in [the art notes](docs/art-direction.md). Sound generated the independent 96-second Continuum and 29-second Chassis loops. They gradually drift against one another. Sound also supplied rotor, ratchet, gear and latch material for the Web Audio effects. Bundled dependency licenses are in [NOTICE.txt](public/NOTICE.txt).
+
+## Verification
+
+`npm test` builds and runs the offline Chromium checks. Install a local Chrome or Playwright Chromium, or set `CHROMIUM_PATH` to its executable. The tests intercept external traffic and use a separate signing domain. They do not create live players.
+
+The live playthrough and scope of the checks are recorded in [the playtest notes](docs/playtest.md).
+
+
+Rebuild the standalone illustrated roadmap after editing its source with `node docs/render.mjs`. It embeds the art and fonts, works offline and issues no orders. Its power study has a playable counterpart under **Listening room → Reflex**. The game build is separate.

@@ -1,0 +1,51 @@
+<div id="trial">
+  <div class="tag">Interactive study · Hypothetical power branch</div>
+  <h3>What does the eleventh body cost?</h3>
+  <div class="demonstration">
+    <svg id="branches" role="img" aria-label="Supply to each body" viewBox="-180 -180 360 360"></svg>
+    <div class="supply">
+      <label>Connected bodies <output for="copies" id="count"></output><input id="copies" type="range" min="2" max="24" value="10"></label>
+      <label>Supply before losses <output for="input" id="watts"></output><input type="range" id="input" min="1200" max="30000" value="12000" step="100"></label>
+      <label class="toggle"><input id="protect" type="checkbox">Automatically rest extractors first</label>
+      <div class="buttons"><button id="more">Add a body</button><button id="reset">Reset</button></div>
+      <p id="sense" aria-live="polite"></p>
+    </div>
+  </div>
+  <p class="aside">Each dot is a body. Each bar is a rig. All bodies start with a ship, an extractor and a refinery. The model assumes equal shares, a 10% distribution loss, no cap, no other sources and no other demand. This study issues no game orders.</p>
+</div>
+<script>
+{
+  const get=id=>document.getElementById(id)
+  const copies=get('copies'), input=get('input'), protect=get('protect')
+  const amount=n=>n.toLocaleString('en-US',{maximumFractionDigits:1})
+  const update=()=>{
+    const n=+copies.value, w=+input.value
+    const share=Math.floor(w*900/n)/1000
+    const rigs=protect.checked?Math.min(2,Math.max(0,Math.floor((share-75)/500))):2
+    const draw=75+500*rigs, overload=share<draw
+    const color=overload?'#ff856b':rigs===2?'#99e1df':'#ffc076'
+    get('count').textContent=n
+    get('watts').textContent=amount(w)+' W'
+    get('more').disabled=n>=+copies.max
+    const note=overload ? (rigs?'Every body is short by '+amount(draw-share)+' W. Try automatic care or raise supply.':'Even with both rigs asleep, I cannot maintain a ship here.') :
+      rigs===2?'Both rigs can run on every world. Each body has '+amount(share-draw)+' W to spare.' :
+      rigs?'I rest '+n+' extractors. All '+n+' refineries can keep working. I still need more power to run both rigs.':
+      'I rest all '+n*2+' rigs. Every ship stays powered, but production must wait.'
+    get('sense').textContent=note
+    const status=overload?'OVERLOAD':rigs===2?'FULL PRODUCTION':rigs?'REFINERIES ONLY':'SHIPS ONLY'
+    const diagram=get('branches')
+    diagram.setAttribute('aria-label',n+' bodies receive '+amount(share)+' watts each. '+status)
+    let drawing='<g fill="none" stroke="#435661"><circle r="146" stroke-dasharray="1 4"/><circle r="115"/><circle r="78" stroke-dasharray="1 3"/></g>'
+    for(let i=0;i<n;i++){
+      drawing+='<g transform="rotate('+360*i/n+')"><path d="M0 -80V-129" stroke="'+color+'" stroke-width="1.2" opacity=".55" '+(overload?'stroke-dasharray="2 5"':'')+'/><circle r="6" cy="-136" stroke="'+color+'" fill="'+(overload?'#0a1017':color)+'"/>'
+      for(let k=0;k<2;k++)drawing+='<rect width="16" height="3" x="-8" y="'+(-152-6*k)+'" fill="'+(k<rigs?color:'#37444c')+'"/>'
+      drawing+='</g>'
+    }
+    diagram.innerHTML=drawing+'<g text-anchor="middle"><text y="-19" fill="#a4bac4" font-family="Plex" font-size="9">EACH BODY</text><text y="9" fill="white" font-size="25" font-family="Space">'+amount(share)+' W</text><text y="31" fill="'+color+'" font-size="9" font-family="Plex">'+status+'</text></g>'
+  }
+  for(const element of [copies,input,protect]) element.addEventListener('input',update)
+  get('more').onclick=()=>{copies.stepUp();update()}
+  get('reset').onclick=()=>{copies.value=10;input.value=12000;protect.checked=false;update()}
+  update()
+}
+</script>

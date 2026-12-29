@@ -1,0 +1,250 @@
+.ch-director {
+  container-type: inline-size;
+  color: #dce5e9;
+  max-width: 1040px;
+  margin: auto;
+}
+.ch-director p {
+  line-height: 1.6;
+  font-size: 13px;
+  color: #b2c0ca;
+  overflow-wrap: anywhere;
+}
+.ch-director .ch-notice {
+  max-width: 89ch;
+  margin: 13px 0;
+}
+.ch-director .ch-note {
+  color: var(--ice);
+  font: 12px var(--mono);
+}
+.ch-switch,
+.ch-actions,
+.ch-actions button,
+.ch-limits label span,
+.ch-orchestra button > span {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.ch-switch {
+  font: 500 15px var(--head);
+  color: #11191c;
+  background: var(--ice);
+  padding: 13px 25px;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%);
+}
+.ch-switch.ch-withdraw {
+  background: #ffae83;
+}
+.ch-director .ch-switch:not(:disabled):hover {
+  color: #091316;
+  filter: brightness(1.08);
+}
+.ch-empty {
+  padding: 28px 0;
+  max-width: 57ch;
+}
+.ch-empty svg {
+  color: var(--ice);
+}
+.ch-limits,
+.ch-stat {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: start;
+  gap: 18px;
+}
+.ch-limits label,
+.ch-stat span,
+.ch-stat small,
+.ch-detail span,
+.ch-actions button,
+.ch-orchestra button > span {
+  font: 11px/1.5 var(--mono);
+  color: #aebdc6;
+}
+.ch-limits select,
+.ch-limits input {
+  width: 100%;
+  min-width: 0;
+  height: 37px;
+  color: #e7f0f6;
+  margin-top: 6px;
+  padding: 7px 9px;
+  background: #0b1318;
+  font: 14px var(--head);
+  border: 1px solid var(--line);
+}
+.ch-limits select:disabled,
+.ch-limits input:disabled {
+  color: #becbd4;
+  opacity: 1;
+}
+.ch-stat {
+  padding: 17px 0;
+  margin: 19px 0 22px;
+  border-block: 1px solid var(--line);
+}
+.ch-stat small {
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--ice);
+}
+.ch-stat strong {
+  display: block;
+  color: var(--white);
+  margin: 1px 0 2px;
+  font: 500 clamp(23px, 3.5cqw, 34px)/1.12 var(--head);
+  letter-spacing: -0.05em;
+}
+.ch-stat strong span {
+  color: #dce9ef;
+  font: 500 15px var(--head);
+  letter-spacing: -0.02em;
+}
+.ch-orchestra {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(112px, 100%), 1fr));
+  margin-top: 15px;
+  gap: 6px;
+}
+.ch-orchestra button {
+  min-width: 0;
+  padding: 9px;
+  text-align: left;
+  background: #18242d85;
+  border: 1px solid transparent;
+}
+.ch-orchestra button:hover,
+.ch-orchestra button[aria-pressed='true'] {
+  border-color: var(--timbre);
+}
+.ch-orchestra button.ch-active {
+  background: color-mix(in srgb, var(--timbre) 9%, #0d151a);
+}
+.ch-orchestra button > span {
+  font-size: 10px;
+  color: var(--timbre);
+  gap: 5px;
+}
+.ch-orchestra .ch-disconnected > span {
+  color: #acb5be;
+}
+.ch-orchestra button > span i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  outline: 1px solid currentColor;
+}
+.ch-orchestra button.ch-active > span i {
+  background: currentColor;
+  box-shadow: 0 0 9px currentColor;
+}
+.ch-orchestra button b {
+  font: 500 14px var(--head);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+  margin: 5px 0 9px;
+}
+.ch-marks {
+  display: flex;
+  gap: 5px;
+}
+.ch-marks span {
+  display: block;
+  height: 4px;
+  background: #0a1015;
+  flex: 1;
+}
+.ch-marks span.built {
+  background: #455059;
+}
+.ch-marks span.working {
+  background: repeating-linear-gradient(115deg, var(--timbre) 0 2px, #39404b 2px 5px);
+}
+.ch-marks i {
+  display: block;
+  height: 100%;
+  background: var(--timbre);
+}
+.ch-director .ch-legend {
+  font: 11px/1.6 var(--mono);
+  color: #abbcc5;
+  margin: 11px 0 18px;
+}
+.ch-detail {
+  padding: 18px 20px 15px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4cqw;
+  border-left: 2px solid var(--timbre);
+  background: color-mix(in srgb, var(--timbre) 4%, #0b1318);
+}
+.ch-detail .ct-row {
+  gap: 6px;
+}
+.ch-detail .ct-row + .ct-row {
+  margin-top: 7px;
+}
+.ch-detail .ct-row b {
+  font: 500 19px var(--head);
+  letter-spacing: -0.04em;
+  color: var(--timbre);
+  overflow-wrap: anywhere;
+}
+.ch-detail .ct-row span:last-child {
+  color: #edf3f6;
+}
+.ch-detail p {
+  margin: 6px 0;
+  font-size: 12px;
+}
+.ch-actions {
+  flex-wrap: wrap;
+  margin: 10px 0;
+}
+.ch-actions button {
+  padding: 7px 10px;
+  color: #dce3e7;
+  border: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.ch-actions button:hover {
+  color: var(--ice);
+  border-color: var(--ice);
+}
+@container (max-width:720px) {
+  .ch-limits,
+  .ch-stat {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .ch-orchestra {
+    grid-template-columns: repeat(auto-fill, minmax(min(94px, 100%), 1fr));
+    gap: 4px;
+  }
+  .ch-orchestra button {
+    padding: 7px;
+  }
+  .ch-orchestra button > span {
+    font-size: 9px;
+  }
+  .ch-detail {
+    padding: 14px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ch-director .ch-notice {
+    font-size: 12px;
+  }
+  .ch-stat > div > span {
+    font-size: 10px;
+  }
+}
+
+.ch-director .ch-switch:not(:disabled):hover {
+  color: #091316;
+  filter: brightness(1.08);
+}

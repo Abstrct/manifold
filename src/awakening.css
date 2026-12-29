@@ -1,0 +1,283 @@
+dialog.awakening[open] {
+  --edge: clamp(19px, 3.6vw, 80px);
+  position: fixed;
+  inset: 0;
+  background: #020509;
+  color: #faf6eb;
+  display: block;
+  isolation: isolate;
+  margin: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  overflow: hidden;
+  border: 0;
+  box-shadow: none;
+  animation: none;
+  user-select: none;
+}
+.awakening::backdrop {
+  background: #020509;
+  backdrop-filter: none;
+}
+.awakening canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -2;
+}
+.awakening button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 46px;
+  min-width: 44px;
+  gap: 9px;
+}
+.awakening .aw-tools button:is(:hover, [aria-pressed='true']) {
+  color: #8df5e4;
+}
+.aw-top,
+.aw-base {
+  position: absolute;
+  left: var(--edge);
+  right: var(--edge);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font: 12px var(--mono);
+  letter-spacing: 0.1em;
+  color: #b1c0c9;
+}
+.aw-top {
+  top: max(2.9dvh, env(safe-area-inset-top));
+}
+.aw-base {
+  bottom: max(2.9dvh, env(safe-area-inset-bottom));
+}
+.aw-tools,
+.aw-brand,
+.aw-hint {
+  display: flex;
+  align-items: center;
+}
+.aw-tools {
+  gap: 6px;
+}
+.aw-brand {
+  font: 500 13px var(--head);
+  letter-spacing: 0.26em;
+  color: #e3ebeb;
+  gap: 13px;
+}
+.aw-brand img {
+  width: 42px;
+  height: 42px;
+}
+.awakening[data-phase='playing'] .aw-top,
+.awakening[data-phase='playing'] .aw-base {
+  opacity: 0.43;
+  transition: opacity 0.6s;
+}
+.awakening[data-phase='playing'] :is(.aw-top, .aw-base):is(:hover, :focus-within) {
+  opacity: 1;
+}
+.aw-base .aw-tools {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.aw-base span {
+  color: #8c9ca5;
+}
+.aw-base .aw-skip {
+  font: 500 14px var(--head);
+}
+.aw-title,
+.aw-enter,
+.aw-spoken,
+.aw-seats {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+}
+.aw-title {
+  top: 44.1%;
+  color: #fff8e9;
+}
+.aw-title h1 {
+  display: block;
+  width: min(43dvh, 33.5vw);
+  margin: 0 auto;
+  line-height: 0;
+}
+.aw-name {
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 0 18px #f8f3e833);
+}
+.aw-title p {
+  margin-top: clamp(17px, 2.9dvh, 36px);
+  font: 400 clamp(15px, min(2.3dvh, 1.6vw), 29px)/1.2 var(--head);
+  letter-spacing: 0.024em;
+  color: #cadbd9;
+  white-space: nowrap;
+  text-shadow: 0 1px 7px black;
+}
+.aw-enter {
+  top: 83.6%;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 17px;
+}
+.awakening .aw-in {
+  position: relative;
+  isolation: isolate;
+  height: 56px;
+  padding: 0 37px;
+  gap: 17px;
+  border-radius: 32px;
+  border: 1px solid #e5cfadad;
+  color: #fff4de;
+  font: 500 14px var(--head);
+  letter-spacing: 0.225em;
+  text-transform: uppercase;
+  background: linear-gradient(110deg, #182326ed, #161614f5 55%, #281d16eb);
+  box-shadow:
+    0 0 0 5px #ffe7b609,
+    0 6px 38px #000b,
+    inset 0 0 22px #ffcd8809;
+}
+.awakening .aw-in:focus-visible {
+  outline: 1px solid #f4d59c75;
+  outline-offset: 5px;
+}
+.awakening .aw-in:hover {
+  color: #fff;
+  box-shadow:
+    0 0 40px #ffb3632e,
+    inset 0 0 30px #ffc28529;
+  border-color: #fed69c;
+}
+.aw-kernel,
+.aw-kernel i {
+  border-radius: 50%;
+  border: 1px solid #f9d59dbb;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+}
+.aw-kernel i {
+  width: 12px;
+  height: 12px;
+}
+.aw-kernel i:after {
+  content: '';
+  background: #fff0d1;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  box-shadow: 0 0 8px 2px #f5b669;
+}
+.aw-hint {
+  font: 12px var(--head);
+  color: #acbcc3;
+  letter-spacing: 0.035em;
+  gap: 7px;
+  white-space: nowrap;
+  text-shadow: 0 0 6px #020509;
+}
+.aw-spoken {
+  top: 83%;
+  width: 92%;
+  font: 400 clamp(20px, 3.9dvh, 52px)/1.18 var(--head);
+  text-wrap: balance;
+  text-shadow:
+    0 2px 9px #000,
+    0 5px 35px #000;
+  letter-spacing: -0.012em;
+}
+.aw-seats {
+  --heard: 0;
+  top: 9%;
+  width: min(180px, 37vw);
+  height: 7px;
+  background: linear-gradient(90deg, #82fbea 0%, #f1e8d6 50%, #ffb373 100%);
+  mask-image: radial-gradient(ellipse 25% 24%, black 70%, transparent);
+  mask-size: calc(100% / 33) 100%;
+  clip-path: inset(0 calc((33 - var(--heard)) * 100% / 33) 0 0);
+  opacity: 0.82;
+}
+@media (max-aspect-ratio: 1/1) {
+  .aw-title h1 {
+    width: min(44dvh, 55vw);
+  }
+  .aw-title p {
+    font-size: clamp(13px, 3.4vw, 21px);
+    margin-top: 1.8dvh;
+  }
+  .aw-enter {
+    top: 79%;
+  }
+  .aw-base {
+    letter-spacing: 0.05em;
+    font-size: 11px;
+  }
+  .aw-brand {
+    font-size: 11px;
+    gap: 8px;
+  }
+  .aw-brand img {
+    width: 32px;
+    height: 32px;
+  }
+  .aw-spoken {
+    top: 77%;
+    font-size: clamp(23px, 5.8vw, 33px);
+  }
+  .aw-seats {
+    top: 16%;
+  }
+  .aw-top {
+    top: max(12px, env(safe-area-inset-top));
+  }
+  .aw-base {
+    bottom: max(10px, env(safe-area-inset-bottom));
+  }
+}
+@media (max-height: 640px) and (orientation: landscape) {
+  .aw-title h1 {
+    width: min(47dvh, 36vw);
+  }
+  .aw-title p {
+    font-size: clamp(12px, 2.8dvh, 16px);
+    margin-top: 2.3dvh;
+  }
+  .aw-enter {
+    top: 84.7%;
+    gap: 10px;
+  }
+  .awakening .aw-in {
+    height: 43px;
+    font-size: 12px;
+    padding: 0 23px;
+  }
+  .aw-hint {
+    font-size: 11px;
+  }
+  .aw-top {
+    top: 4px;
+  }
+  .aw-base {
+    bottom: 2px;
+  }
+  .aw-spoken {
+    top: 78%;
+    font-size: 5.4dvh;
+  }
+}

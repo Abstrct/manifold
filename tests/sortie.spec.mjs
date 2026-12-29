@@ -1,0 +1,438 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import ts from 'typescript'
+import { compileFunction } from 'node:vm'
+import { readFileSync } from 'node:fs'
+
+// No implementation with a signer or transport is loaded into this harness.
+const source = readFileSync(new URL('../src/sortie.ts', import.meta.url), 'utf8')
+const js = ts.transpileModule(source, {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+}).outputText
+const load = compileFunction(js, ['exports', 'require', 'navigator'])
+
+function scenario() {
+  const home = {
+    id: '1-1',
+    powerVerified: true,
+    planetId: '2-1',
+    planetName: 'Mira',
+    fleetId: '9-1',
+    guildId: '0-5',
+    fleetStatus: 'onStation',
+    fleetLocation: '2-1',
+    capacity: 7200,
+    load: 575,
+    ore: 0,
+    charge: 5,
+    visitor: '',
+    mine: { online: false },
+    refine: { online: false },
+    height: 51,
+    structs: [
+      { id: '5-1', locationId: '9-1', type: 1, hp: 6, built: true, online: true },
+      { id: '5-2', locationId: '9-1', type: 8, ambit: 'land', hp: 3, built: true, online: true },
+    ],
+  }
+  const rival = {
+    ...home,
+    id: '1-2',
+    guildId: '0-2',
+    planetId: '2-2',
+    fleetId: '9-2',
+    fleetLocation: '2-2',
+    ore: 1,
+    structs: [{ id: '5-9', locationId: '9-2', type: 1, hp: 6, ambit: 'land', built: true, online: true }],
+  }
+  const world = {
+    id: '2-2',
+    name: 'Here',
+    owner: rival.id,
+    visitor: '',
+    structs: [],
+    shield: 25,
+    status: 'active',
+  }
+  const cancel = new AbortController()
+  const events = [],
+    sent = []
+  const req = {
+    actor: structuredClone(home),
+    planet: world.id,
+    linked: [
+      { playerId: home.id, guildId: home.guildId },
+      { playerId: '1-3', guildId: '0-1' },
+    ],
+    memories: [],
+    signal: cancel.signal,
+    notify: (...line) => events.push(line),
+  }
+  const held = new Set()
+  const now = { home, rival, world, held, reports: 0 }
+  const api = {
+    './collective': {
+      dutyFor() {
+        return now.duty
+      },
+      readPledges() {
+        return []
+      },
+      reserveFor() {
+        return now.pledge ?? 0
+      },
+    },
+    './network': {
+      readPlayer: async (id) => structuredClone(id === home.id ? home : rival),
+      scoutPlanet: async () => structuredClone(world),
+    },
+    './orders/protocol': {
+      delay: async (ms) => {
+        now.onWait?.(ms)
+      },
+      lcd: async (path) => {
+        now.onRead?.(path)
+        return path.startsWith('/structs/work/')
+          ? { objectId: home.fleetId, planetId: world.id, status: 'eligible', work: '120', ...now.work }
+          : {
+              Fleet: {
+                owner: home.id,
+                id: home.fleetId,
+                locationId: world.id,
+                locationListForward: '',
+                status: 'away',
+                ...now.queue,
+              },
+            }
+      },
+    },
+    './strategy': {
+      inspectRaid: async (p, target, depart) => {
+        assert.equal(target.planetId, '2-2')
+        assert.equal(depart, 52)
+        if (p.fleetStatus === 'away') return { action: now.action || 'finish' }
+        now.reports++
+        return { action: 'won', ore: 1, reason: 'One ore.', height: p.height, ...now.outcome }
+      },
+    },
+    './orders': {
+      followUnresolved: async () => now.unresolved,
+      submitOrderFor: async (id, order, { signal }) => {
+        assert.equal(id, home.id)
+        assert.equal(signal.aborted, false)
+        assert.deepEqual([...held], ['echo.fleet.9-1', 'echo.world.2-2', 'echo.duty.1-1'])
+        sent.push(order)
+        if (order.kind === 'move' || order.kind === 'completeRaid') {
+          const away = order.planetId === world.id && order.kind === 'move'
+          home.fleetLocation = away ? world.id : home.planetId
+          home.fleetStatus = away ? 'away' : 'onStation'
+          world.visitor = away ? home.fleetId : ''
+        } else if (order.kind === 'attack') {
+          assert.equal(order.structId, '5-2')
+          assert.equal(order.targetId, '5-9')
+          assert.equal(order.weapon, 'primary')
+          if ((rival.structs[0].hp -= 2) === 0) rival.structs = []
+        }
+        if (now.onSend) now.onSend(order)
+        rival.height++
+        return { status: now.result || 'confirmed', height: ++home.height, ...now.receipt }
+      },
+    },
+  }
+  const out = {}
+  load(
+    out,
+    (k) => {
+      assert.ok(Object.hasOwn(api, k))
+      return api[k]
+    },
+    {
+      locks: {
+        async request(key, opts, fn) {
+          assert.equal(opts.ifAvailable, true)
+          if (held.has(key) || now.unavailable === key) return fn(null)
+          held.add(key)
+          try {
+            return await fn({})
+          } finally {
+            held.delete(key)
+          }
+        },
+      },
+    },
+  )
+  return { req, now, events, sent, cancel, ...out }
+}
+test('only the specified guard, no structures, one visit and a verified terminal result', async () => {
+  const { req, events, sent, sortie } = scenario()
+  await sortie(req)
+  assert.deepEqual(
+    sent.map((o) => o.kind),
+    ['move', 'attack', 'attack', 'attack', 'completeRaid'],
+  )
+  assert.deepEqual(events.at(-1), ['Raid won', 'One ore.', 56])
+  assert.equal(events.filter(([label]) => label === 'Raid won').length, 1)
+})
+test('friendly, occupied, stale, oversubscribed and defended approaches hold before departure', async () => {
+  for (const change of [
+    (s) => (s.rival.guildId = '0-1'),
+    (s) => (s.world.visitor = '9-10'),
+    (s) => (s.rival.height = 30),
+    (s) => (s.home.load = 7900),
+    (s) => (s.world.structs = [{ type: 19 }]),
+    (s) => s.rival.structs.push({ type: 8, locationId: '9-2' }),
+    (s) => (s.home.mine.online = true),
+    (s) => (s.home.ore = 1),
+    (s) => (s.rival.structs[0].ambit = 'air'),
+  ]) {
+    const { req, now, sent, sortie } = scenario()
+    change(now)
+    await assert.rejects(sortie(req))
+    assert.equal(sent.length, 0)
+  }
+})
+test('a changed defender triggers recall, a stop or uncertain response never sends a follow-up', async () => {
+  for (const mode of ['guard', 'abort', 'uncertain']) {
+    const { req, now, sent, cancel, sortie } = scenario()
+    now.onSend = () => {
+      if (mode === 'guard') now.rival.structs[0].id = '5-33'
+      if (mode === 'abort') cancel.abort()
+      if (mode === 'uncertain') now.result = 'pending'
+    }
+    await assert.rejects(sortie(req))
+    assert.deepEqual(
+      sent.map((o) => o.planetId),
+      mode === 'guard' ? ['2-2', '2-1'] : ['2-2'],
+    )
+  }
+})
+
+test('any linked guild, ally mark, previous body or absent authorization closes the route', async () => {
+  for (const change of [
+    ({ req }) => req.linked.push({ playerId: '1-2', guildId: '0-3' }),
+    ({ req }) => req.linked.push({ playerId: '1-9', planetId: '2-2' }),
+    ({ req }) => req.memories.push({ id: 'mark', label: 'World · Ally', planetId: '2-2' }),
+    ({ req }) => req.memories.push({ id: 'mark', label: 'World · Ally', playerId: '1-2' }),
+    ({ req }) => req.memories.push({ id: 'born.1-2', playerId: '1-2' }),
+    ({ req }) => req.linked.splice(0, 1),
+    ({ req }) => (req.planet = '2-1'),
+    ({ now }) => (now.rival.guildId = '0-5'),
+    ({ now }) => (now.rival.guildId = ''),
+    ({ now }) => (now.world.owner = '1-99'),
+    ({ now }) => (now.world.shield = 26),
+    ({ now }) => (now.rival.ore = 0),
+    ({ now }) => now.rival.structs.push({ ...now.rival.structs[0], id: '5-80' }),
+    ({ now }) => (now.rival.visitor = '9-21'),
+    ({ now }) => (now.home.visitor = '9-12'),
+    ({ now }) => (now.home.refine.online = true),
+    ({ now }) => (now.home.powerVerified = false),
+    ({ now }) => (now.home.structs[0].built = false),
+    ({ now }) => (now.home.structs[1].hp = 2),
+    ({ now }) => (now.home.structs[1].id = '5-11'),
+    ({ now }) => (now.duty = { role: 'Watch the flank' }),
+    ({ now }) => (now.pledge = 6601),
+    ({ now }) => (now.unresolved = { status: 'pending' }),
+  ]) {
+    const s = scenario()
+    change(s)
+    await assert.rejects(s.sortie(s.req), s.SortieHold)
+    assert.equal(s.sent.length, 0, String(change))
+    assert.equal(s.now.held.size, 0)
+  }
+})
+
+test('fleet, world and duty locks exclude competing plans and release on failure', async () => {
+  for (const key of ['echo.fleet.9-1', 'echo.world.2-2', 'echo.duty.1-1']) {
+    const s = scenario()
+    s.now.unavailable = key
+    await assert.rejects(s.sortie(s.req), /priority/)
+    assert.deepEqual(s.sent, [])
+    assert.equal(s.now.held.size, 0)
+  }
+})
+
+test('a home visitor, new escort, new cannon, blocked queue or missing guard prevents fire and recalls once', async () => {
+  for (const change of [
+    (s) => (s.home.visitor = '9-33'),
+    (s) => s.rival.structs.push({ id: '5-10', locationId: '9-2', type: 8 }),
+    (s) => s.world.structs.push({ type: 19 }),
+    (s) => (s.queue = { locationListForward: '9-9' }),
+    (s) => (s.queue = { status: 'onStation' }),
+    (s) => (s.rival.structs = []),
+    (s) => (s.rival.guildId = '0-7'),
+    (s) => (s.home.structs[0].hp = 4),
+    (s) => (s.home.charge = NaN),
+    (s) => (s.rival.ore = 0),
+  ]) {
+    const { req, now, sent, sortie } = scenario()
+    now.onSend = (order) => {
+      if (order.planetId === '2-2') change(now)
+    }
+    await assert.rejects(sortie(req))
+    assert.deepEqual(
+      sent,
+      [
+        { kind: 'move', planetId: '2-2' },
+        { kind: 'move', planetId: '2-1' },
+      ],
+      String(change),
+    )
+    assert.equal(now.held.size, 0)
+  }
+})
+
+test('a friendly signal or pledge arriving during the last firing or finish check preempts that order', async () => {
+  for (const kind of ['fleet', 'work'])
+    for (const threat of ['mark', 'duty', 'reserve', 'guild', 'abort']) {
+      const { req, now, cancel, sortie, sent, events } = scenario()
+      now.onRead = (path) => {
+        if (!path.includes('/' + kind + '/')) return
+        if (threat === 'mark') req.memories.push({ id: 'mark', label: 'World · Ally', playerId: '1-2' })
+        if (threat === 'guild') req.linked.push({ playerId: '1-22', guildId: '0-2' })
+        if (threat === 'duty') now.duty = { role: 'One relief window' }
+        if (threat === 'reserve') now.pledge = 6625
+        if (threat === 'abort') cancel.abort()
+      }
+      await assert.rejects(sortie(req))
+      assert.equal(sent.filter((o) => o.kind === 'attack').length, kind === 'fleet' ? 0 : 3)
+      assert.ok(!sent.some((o) => o.kind === 'completeRaid'))
+      assert.equal(sent.filter((o) => o.planetId === '2-1').length, threat === 'abort' ? 0 : 1)
+      assert.ok(!events.some(([label]) => label === 'Raid won'))
+      assert.equal(now.held.size, 0)
+    }
+})
+
+test('an ambiguous volley never sends a second order, including a speculative recall', async () => {
+  for (const state of ['pending', 'missing height', 'throw']) {
+    const { req, now, sortie, sent } = scenario()
+    now.onSend = (order) => {
+      if (order.kind !== 'attack') return
+      if (state === 'pending') now.result = 'pending'
+      if (state === 'missing height') now.receipt = { height: undefined }
+      if (state === 'throw') throw Error('Interrupted while dispatching')
+    }
+    await assert.rejects(sortie(req))
+    assert.deepEqual(
+      sent.map((o) => o.kind),
+      ['move', 'attack'],
+    )
+    assert.equal(now.held.size, 0)
+  }
+})
+
+test('charge and shield waits preserve the three-volley ceiling, and a guard that heals cannot invite extra fire', async () => {
+  const s = scenario()
+  s.now.onSend = (order) => {
+    if (order.kind === 'move') s.now.home.charge = 4
+  }
+  let first = true
+  s.now.onWait = (ms) => {
+    if (ms === 2400 && !first) s.now.home.charge = 5
+    first = false
+  }
+  let gate = 0
+  s.now.onRead = (path) => {
+    if (path.includes('/work/') && ++gate === 1) s.now.work = { work: '2000001' }
+    else s.now.work = { work: '100' }
+  }
+  await s.sortie(s.req)
+  assert.equal(s.sent.filter((o) => o.kind === 'attack').length, 3)
+  assert.equal(s.events.filter(([label]) => label === 'Waiting').length, 2)
+  assert.equal(s.events.at(-1)[0], 'Raid won')
+
+  const b = scenario()
+  const original = { ...b.now.rival.structs[0] }
+  b.now.onSend = () => {
+    if (!b.now.rival.structs.length) b.now.rival.structs = [original]
+  }
+  await assert.rejects(b.sortie(b.req), /limit/)
+  assert.equal(b.sent.filter((o) => o.kind === 'attack').length, 3)
+  assert.equal(b.sent.at(-1).planetId, '2-1')
+})
+
+test('a changed or unclear work reading must not complete a raid', async () => {
+  for (const work of [
+    { status: 'closed' },
+    { objectId: '9-88' },
+    { planetId: '2-88' },
+    { work: undefined },
+    { work: '-1' },
+    { work: 'unclear' },
+  ]) {
+    const s = scenario()
+    s.now.work = work
+    await assert.rejects(s.sortie(s.req), /position/)
+    assert.ok(!s.sent.some((o) => o.kind === 'completeRaid'))
+    assert.equal(s.sent.at(-1).planetId, '2-1')
+  }
+})
+
+test('only a matching return with a measured yield can report a victory', async () => {
+  for (const outcome of [
+    { action: 'unknown' },
+    { height: 52 },
+    { height: 53 },
+    { height: undefined },
+    { ore: undefined },
+    { ore: -1 },
+    { ore: 0.7 },
+  ]) {
+    const s = scenario()
+    s.now.outcome = outcome
+    await assert.rejects(s.sortie(s.req), /Result unknown/)
+    assert.equal(s.now.reports, 7)
+    assert.equal(s.sent.length, 5)
+    assert.ok(!s.events.some(([label]) => label === 'Raid won'))
+  }
+  for (const action of ['lost', 'withdrew', 'won']) {
+    const s = scenario()
+    s.now.outcome = { action, ore: 0, reason: 'Verified ' + action }
+    await s.sortie(s.req)
+    assert.deepEqual(s.events.at(-1), [action === 'won' ? 'Raid won' : 'Sortie ended', 'Verified ' + action, 56])
+  }
+  const replaced = scenario()
+  replaced.now.onSend = (o) => {
+    if (o.kind === 'completeRaid') replaced.now.home.fleetId = '9-4'
+  }
+  await assert.rejects(replaced.sortie(replaced.req), /returning fleet/)
+  assert.equal(replaced.now.reports, 0)
+})
+
+test('an expired approach cannot fire and a detached owner cannot receive a recall', async (t) => {
+  let now = 100_000
+  t.mock.method(Date, 'now', () => now)
+  for (const mode of ['expired', 'detached', 'replaced']) {
+    const s = scenario()
+    s.now.onRead = () => {
+      if (mode === 'expired') now += 12_001
+      if (mode === 'detached') s.req.linked = []
+      if (mode === 'replaced') s.now.home.fleetId = '9-70'
+    }
+    if (mode === 'replaced')
+      s.now.onSend = () => {
+        s.now.home.fleetId = '9-70'
+      }
+    await assert.rejects(s.sortie(s.req))
+    assert.deepEqual(
+      s.sent.map((o) => o.planetId),
+      mode === 'expired' ? ['2-2', '2-1'] : ['2-2'],
+    )
+    assert.equal(s.now.held.size, 0)
+  }
+})
+
+test('an uncertain finish produces no automatic recall, retry or victory', async () => {
+  const s = scenario()
+  s.now.onSend = (o) => {
+    if (o.kind !== 'completeRaid') return
+    s.now.result = 'pending'
+    s.now.home.fleetStatus = 'away'
+    s.now.home.fleetLocation = s.req.planet
+  }
+  await assert.rejects(s.sortie(s.req), /unknown/)
+  assert.deepEqual(
+    s.sent.map((o) => o.kind),
+    ['move', 'attack', 'attack', 'attack', 'completeRaid'],
+  )
+  assert.equal(s.now.reports, 0)
+  assert.ok(!s.events.some(([label]) => label === 'Raid won'))
+})

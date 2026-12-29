@@ -1,0 +1,476 @@
+.waiting {
+  height: 100%;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 16px;
+}
+.waiting .text-link {
+  cursor: pointer;
+}
+.shared-dialog::backdrop {
+  backdrop-filter: blur(3px);
+  background: #02060a70;
+}
+.source-line {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font: 11px var(--mono);
+  margin: 0 22px 25px 0;
+  letter-spacing: 0.07em;
+}
+.source-line i,
+.reach i {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  background: currentColor;
+  transform: rotate(45deg);
+}
+.source-line i {
+  box-shadow: 0 0 12px currentColor;
+}
+.chorus h1 {
+  font: 500 clamp(30px, 3.65vw, 64px)/1.14 var(--head);
+  letter-spacing: 0.025em;
+  text-transform: uppercase;
+  margin: 9px 0 6px -2px;
+}
+.reach {
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #c1cbd1;
+}
+.reach i {
+  width: 3px;
+  height: 3px;
+  color: #647380;
+}
+.voices {
+  margin-top: clamp(22px, 5.5svh, 68px);
+}
+.voices-scroll {
+  margin-top: 12px;
+  max-height: min(32svh, 370px);
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #455360 transparent;
+  overscroll-behavior: contain;
+}
+.voice {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 14px 4px 14px 0;
+  text-align: left;
+}
+.voice .row {
+  gap: 10px;
+  align-items: center;
+}
+.voice b {
+  font: 500 16px var(--head);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.voice svg {
+  margin-left: auto;
+  color: var(--quiet);
+}
+.voice .row + .row {
+  justify-content: space-between;
+  margin: 7px 0 10px;
+  color: #b7c0c8;
+  font-size: 12px;
+}
+.voice small {
+  font: 12px var(--mono);
+  color: var(--voice);
+  white-space: nowrap;
+}
+.voice .wave,
+.voice.resonant b,
+.voice.resonant svg {
+  color: var(--voice);
+}
+.voice .meter:not(.warning) i {
+  background: var(--voice);
+}
+.voice .meter {
+  height: 4px;
+}
+.voice .work-light {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 10%;
+  bottom: 10%;
+  background: linear-gradient(
+      110deg,
+      transparent 29%,
+      color-mix(in srgb, var(--voice) 11%, transparent),
+      transparent 75%
+    ) -100%
+    0/250% 100%;
+  animation: wave-travel 2.3s infinite linear;
+  pointer-events: none;
+}
+@keyframes wave-travel {
+  to {
+    background-position: 100% 0;
+  }
+}
+.total-draw {
+  width: 100%;
+  color: #a7b0b7;
+  font-size: 13px;
+  padding-top: 16px;
+  margin-top: 7px;
+  border-top: 1px solid var(--line);
+}
+.total-draw b {
+  margin-left: auto;
+  color: #e5ebf0;
+  font: 13px var(--mono);
+}
+.shared-feed .tune {
+  width: 100%;
+  display: flex;
+  margin-bottom: 16px;
+}
+.shared-feed .tune > svg {
+  color: var(--quiet);
+}
+.shared-feed .signal-text small {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 11px;
+}
+.shared-feed .signal-text b {
+  font-weight: 400;
+}
+.shared-feed .signal {
+  padding: clamp(10px, 2.1svh, 27px) 0;
+}
+.sample-link {
+  color: var(--ice);
+}
+.sample-link svg {
+  color: var(--ice);
+}
+.constellation {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  transform: translate(-50%, -50%);
+  width: min(51vw, 76svh);
+  aspect-ratio: 800/660;
+  isolation: isolate;
+  transition: width 0.6s;
+  container-type: inline-size;
+}
+.axons {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+.glow-wire {
+  filter: blur(6px);
+}
+.discharge {
+  animation: fire 3s linear infinite;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 3px currentColor);
+}
+.discharge.return {
+  animation: fire 3.5s linear reverse infinite;
+}
+@keyframes fire {
+  to {
+    stroke-dashoffset: 100;
+  }
+}
+.relay-ring {
+  transform-origin: 0 0;
+  animation: turn 26s linear infinite;
+}
+.constellation .core.field-iris {
+  width: 61%;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.field-iris .optic {
+  pointer-events: auto;
+}
+.field-iris:before {
+  background: radial-gradient(circle, #07090c 28%, #07090cde 39%, transparent 67%);
+}
+.field-iris .lens {
+  background: radial-gradient(
+    white 2%,
+    var(--accent) 6%,
+    color-mix(in srgb, var(--accent) 23%, transparent) 25%,
+    transparent 65%
+  );
+}
+.world-point {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  box-shadow:
+    0 0 9px color-mix(in srgb, currentColor 40%, transparent),
+    0 0 36px color-mix(in srgb, currentColor 22%, transparent);
+  background: #070c10;
+  animation: appear 0.65s ease-out;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+  }
+}
+.world-point canvas {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+}
+.world-point.resonant,
+.world-point:hover {
+  z-index: 4;
+  box-shadow: 0 0 40px color-mix(in srgb, currentColor 48%, transparent);
+}
+.world-point.resonant canvas {
+  filter: brightness(1.3);
+}
+.node-flash {
+  position: absolute;
+  inset: -6%;
+  border: 1px solid;
+  border-radius: 50%;
+  animation: wave-out 1.4s ease-out both;
+  pointer-events: none;
+}
+.world-point.working .node-flash {
+  animation-iteration-count: infinite;
+}
+@keyframes wave-out {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.72);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.85);
+  }
+}
+.world-name {
+  position: absolute;
+  top: calc(119% + 8px);
+  text-shadow:
+    0 1px 4px #000,
+    0 0 8px #000,
+    0 0 12px #000;
+  font: 500 clamp(13px, 2.4cqw, 19px) var(--head);
+  letter-spacing: 0.025em;
+  text-align: center;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  max-width: min(23cqw, 192px);
+  overflow: hidden;
+}
+.world-name small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #c0ccd2;
+  font: clamp(10px, 1.65cqw, 12px)/1.8 var(--mono);
+  letter-spacing: 0;
+}
+.constellation .polar .world-name,
+.constellation.dense .world-name {
+  visibility: hidden;
+}
+.constellation .polar.resonant .world-name,
+.constellation.dense .resonant .world-name {
+  visibility: visible;
+  background: #080d12e8;
+  padding: 5px 8px;
+}
+.shared-mind.focused .constellation {
+  width: min(93vw, 93svh);
+  top: 39%;
+}
+.shared-mind.focused .will {
+  width: min(88vw, 745px);
+  bottom: -1svh;
+}
+.shared-mind .thought {
+  min-height: 52px;
+}
+.shared-mind .will {
+  width: min(41vw, 640px);
+}
+@media (min-width: 801px) and (max-height: 740px) {
+  .voices-scroll {
+    max-height: 29svh;
+  }
+  .voices {
+    margin-top: 20px;
+  }
+  .voice {
+    padding: 9px 2px 9px 0;
+  }
+  .voice .row + .row {
+    margin: 4px 0 7px;
+  }
+  .total-draw {
+    padding-top: 8px;
+  }
+  .constellation {
+    width: min(48vw, 69svh);
+    top: 37%;
+  }
+  .shared-feed .signal {
+    padding: 10px 0;
+  }
+  .shared-mind .will {
+    gap: 10px;
+  }
+}
+@media (min-width: 801px) and (max-width: 1100px) {
+  .constellation {
+    width: min(49vw, 68svh);
+  }
+  .voice b {
+    font-size: 13px;
+  }
+  .voice .wave {
+    width: 18px;
+  }
+  .voice small,
+  .voice em {
+    font-size: 11px;
+  }
+  .reach {
+    font-size: 11px;
+    gap: 6px;
+  }
+  .shared-feed .signal-text small {
+    font-size: 10px;
+  }
+  .shared-feed .tune > svg {
+    display: none;
+  }
+}
+@media (max-width: 800px) {
+  .shared-mind .chorus {
+    display: contents;
+  }
+  .chorus .eyebrow {
+    align-self: flex-start;
+    font-size: 9px;
+  }
+  .chorus h1 {
+    position: absolute;
+    left: 6vw;
+    top: 40px;
+    font-size: clamp(22px, 6.6vw, 29px);
+    margin: 0;
+  }
+  .reach {
+    align-self: flex-end;
+    position: absolute;
+    top: 51px;
+    right: 6vw;
+    gap: 7px;
+    font-size: 11px;
+  }
+  .voices {
+    width: min(100%, 520px);
+    order: 4;
+    margin: 12px 0;
+  }
+  .voices-scroll {
+    max-height: none;
+    display: grid;
+    gap: 0 20px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .voice {
+    padding: 12px 0;
+  }
+  .voice b {
+    font-size: 13px;
+  }
+  .voice .wave {
+    width: 21px;
+  }
+  .voice .row {
+    gap: 6px;
+  }
+  .voice .row + .row {
+    font-size: 11px;
+    flex-wrap: wrap;
+  }
+  .voice small {
+    font-size: 10px;
+  }
+  .constellation,
+  .shared-mind.focused .constellation {
+    position: relative;
+    top: auto;
+    left: auto;
+    transform: none;
+    width: min(100%, 60svh, 560px);
+    margin: 20px auto 0;
+    align-self: center;
+    flex-shrink: 0;
+  }
+  .shared-mind.focused .constellation {
+    margin: 0;
+  }
+  .shared-mind .will,
+  .shared-mind.focused .will {
+    bottom: auto;
+    width: min(100%, 520px);
+  }
+  .shared-mind .impulse {
+    margin-top: 5px;
+  }
+  .shared-mind .shared-feed {
+    order: 6;
+  }
+  .mind-page.shared-mind .sector {
+    display: flex;
+    position: relative;
+    order: 7;
+    align-self: center;
+    top: auto;
+    right: auto;
+    width: min(100%, 520px);
+  }
+  .world-name {
+    font-size: 12px;
+    max-width: 24cqw;
+  }
+  .world-name small {
+    font-size: 9px;
+  }
+  .shared-mind .thought {
+    min-height: 48px;
+  }
+}

@@ -1,0 +1,16 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+.private/
+*.dat
+.DS_Store
+
+structs-echo-static.zip
+
+manifold-static.zip
+
+.idea/
+.env
+.env.*
+*.local

@@ -1,0 +1,402 @@
+{
+  "height": 5054153,
+  "time": "2026-12-28T20:26:31.136522361Z",
+  "chainId": "structstestnet-111",
+  "player": {
+    "id": "1-1309",
+    "name": "raider-1",
+    "guildId": "0-5",
+    "height": 5054153,
+    "planetId": "2-130409",
+    "planetName": "He-cyk",
+    "sector": 127,
+    "planetOre": 5,
+    "shield": 75,
+    "visitor": "",
+    "fleetId": "9-1309",
+    "fleetStatus": "onStation",
+    "fleetLocation": "2-130409",
+    "ore": 0,
+    "alpha": 2,
+    "capacity": 8500.221,
+    "load": 1955,
+    "charge": 78,
+    "structs": [
+      {
+        "id": "5-1235397",
+        "name": "Command Ship",
+        "type": 1,
+        "hp": 6,
+        "maxHp": 6,
+        "online": true,
+        "built": true,
+        "ambit": "land",
+        "slot": 0,
+        "locationId": "9-1309",
+        "draw": 50
+      },
+      {
+        "id": "5-763978",
+        "name": "Frigate",
+        "type": 4,
+        "hp": 3,
+        "maxHp": 3,
+        "online": true,
+        "built": true,
+        "ambit": "space",
+        "slot": 0,
+        "locationId": "9-1309",
+        "draw": 75
+      },
+      {
+        "id": "5-778848",
+        "name": "Battleship",
+        "type": 2,
+        "hp": 3,
+        "maxHp": 3,
+        "online": true,
+        "built": true,
+        "ambit": "space",
+        "slot": 1,
+        "locationId": "9-1309",
+        "draw": 135
+      },
+      {
+        "id": "5-1121133",
+        "name": "Battleship",
+        "type": 2,
+        "hp": 3,
+        "maxHp": 3,
+        "online": true,
+        "built": true,
+        "ambit": "space",
+        "slot": 2,
+        "locationId": "9-1309",
+        "draw": 135
+      },
+      {
+        "id": "5-1135302",
+        "name": "Starfighter",
+        "type": 3,
+        "hp": 3,
+        "maxHp": 3,
+        "online": true,
+        "built": true,
+        "ambit": "space",
+        "slot": 3,
+        "locationId": "9-1309",
+        "draw": 100
+      },
+      {
+        "id": "5-771349",
+        "name": "High Altitude Interceptor",
+        "type": 7,
+        "hp": 3,
+        "maxHp": 3,
+        "online": true,
+        "built": true,
+        "ambit": "air",
+        "slot": 0,
+        "locationId": "9-1309",
+        "draw": 125
+      },
+      {
+        "id": "5-1181412",
+        "name": "Stealth Bomber",
+        "type": 6,
+        "hp": 3,
+        "maxHp": 3,
+        "online": true,
+        "built": true,
+        "ambit": "air",
+        "slot": 1,
+        "locationId": "9-1309",
+        "draw": 125
+      },
+      {
+        "id": "5-1191268",
+        "name": "Pursuit Fighter",
+        "type": 5,
+        "hp": 3,
+        "maxHp": 3,
+        "online": true,
+        "built": true,
+        "ambit": "air",
+        "slot": 2,
+        "locationId": "9-1309",
+        "draw": 60
+      },
+      {
+        "id": "5-1208723",
+        "name": "Pursuit Fighter",
+        "type": 5,
+        "hp": 3,
+        "maxHp": 3,
+        "online": true,
+        "built": true,
+        "ambit": "air",
+        "slot": 3,
+        "locationId": "9-1309",
+        "draw": 60
+      },
+      {
+        "id": "5-1235504",
+        "name": "Mobile Artillery",
+        "type": 8,
+        "hp": 3,
+        "maxHp": 3,
+        "online": true,
+        "built": true,
+        "ambit": "land",
+        "slot": 1,
+        "locationId": "9-1309",
+        "draw": 75
+      },
+      {
+        "id": "5-1235510",
+        "name": "Mobile Artillery",
+        "type": 8,
+        "hp": 3,
+        "maxHp": 3,
+        "online": true,
+        "built": true,
+        "ambit": "land",
+        "slot": 2,
+        "locationId": "9-1309",
+        "draw": 75
+      },
+      {
+        "id": "5-1235518",
+        "name": "Tank",
+        "type": 9,
+        "hp": 3,
+        "maxHp": 3,
+        "online": true,
+        "built": true,
+        "ambit": "land",
+        "slot": 3,
+        "locationId": "9-1309",
+        "draw": 75
+      },
+      {
+        "id": "5-51391",
+        "name": "Cruiser",
+        "type": 11,
+        "hp": 3,
+        "maxHp": 3,
+        "online": true,
+        "built": true,
+        "ambit": "water",
+        "slot": 0,
+        "locationId": "9-1309",
+        "draw": 110
+      },
+      {
+        "id": "5-51399",
+        "name": "Cruiser",
+        "type": 11,
+        "hp": 3,
+        "maxHp": 3,
+        "online": true,
+        "built": true,
+        "ambit": "water",
+        "slot": 1,
+        "locationId": "9-1309",
+        "draw": 110
+      },
+      {
+        "id": "5-51415",
+        "name": "Cruiser",
+        "type": 11,
+        "hp": 3,
+        "maxHp": 3,
+        "online": true,
+        "built": true,
+        "ambit": "water",
+        "slot": 2,
+        "locationId": "9-1309",
+        "draw": 110
+      },
+      {
+        "id": "5-51385",
+        "name": "Cruiser",
+        "type": 11,
+        "hp": 2,
+        "maxHp": 3,
+        "online": true,
+        "built": true,
+        "ambit": "water",
+        "slot": 3,
+        "locationId": "9-1309",
+        "draw": 110
+      },
+      {
+        "id": "5-1214488",
+        "name": "Orbital Shield Generator",
+        "type": 16,
+        "hp": 6,
+        "maxHp": 6,
+        "online": true,
+        "built": true,
+        "ambit": "space",
+        "slot": 0,
+        "locationId": "2-130409",
+        "draw": 200
+      },
+      {
+        "id": "5-1218345",
+        "name": "Orbital Shield Generator",
+        "type": 16,
+        "hp": 6,
+        "maxHp": 6,
+        "online": true,
+        "built": true,
+        "ambit": "space",
+        "slot": 1,
+        "locationId": "2-130409",
+        "draw": 200
+      },
+      {
+        "id": "5-1186082",
+        "name": "Ore Refinery",
+        "type": 15,
+        "hp": 6,
+        "maxHp": 6,
+        "online": false,
+        "built": true,
+        "ambit": "land",
+        "slot": 0,
+        "locationId": "2-130409",
+        "draw": 0
+      }
+    ],
+    "mine": {
+      "progress": 0,
+      "required": 3,
+      "online": false,
+      "solvedToday": false
+    },
+    "refine": {
+      "progress": 0,
+      "required": 6,
+      "online": false,
+      "solvedToday": false
+    }
+  },
+  "guilds": [
+    {
+      "id": "0-5",
+      "name": "SN Corp",
+      "members": 10627,
+      "alpha": 8754
+    },
+    {
+      "id": "0-1",
+      "name": "Orbital Hydro",
+      "members": 5089,
+      "alpha": 3509
+    },
+    {
+      "id": "0-8",
+      "name": "Rekt Gang",
+      "members": 126,
+      "alpha": 0
+    },
+    {
+      "id": "0-2",
+      "name": "Imperial One",
+      "members": 100,
+      "alpha": 8014
+    },
+    {
+      "id": "0-4",
+      "name": "Kilgore Crabla",
+      "members": 24,
+      "alpha": 2
+    },
+    {
+      "id": "0-9",
+      "name": "Mad Scientists",
+      "members": 16,
+      "alpha": 0
+    },
+    {
+      "id": "0-14",
+      "name": "Techno Champs",
+      "members": 9,
+      "alpha": 0
+    },
+    {
+      "id": "0-11",
+      "name": "Bad Kids",
+      "members": 7,
+      "alpha": 0
+    },
+    {
+      "id": "0-19",
+      "name": "Anon Army",
+      "members": 6,
+      "alpha": 0
+    },
+    {
+      "id": "0-13",
+      "name": "Celestine Sloths",
+      "members": 6,
+      "alpha": 0
+    },
+    {
+      "id": "0-10",
+      "name": "Redacted Club",
+      "members": 6,
+      "alpha": 0
+    },
+    {
+      "id": "0-20",
+      "name": "Burocracia Galáctica",
+      "members": 5,
+      "alpha": 0
+    },
+    {
+      "id": "0-18",
+      "name": "Sneaky Produnktions",
+      "members": 4,
+      "alpha": 0
+    },
+    {
+      "id": "0-7",
+      "name": "VitalityDAO",
+      "members": 3,
+      "alpha": 0
+    },
+    {
+      "id": "0-17",
+      "name": "Galaxy and Sons",
+      "members": 2,
+      "alpha": 0
+    },
+    {
+      "id": "0-16",
+      "name": "Huabing Jituan",
+      "members": 2,
+      "alpha": 0
+    },
+    {
+      "id": "0-15",
+      "name": "Seikan Kensetsu",
+      "members": 2,
+      "alpha": 0
+    },
+    {
+      "id": "0-12",
+      "name": "우주상사",
+      "members": 2,
+      "alpha": 0
+    },
+    {
+      "id": "0-3",
+      "name": "LuckyStar",
+      "members": 1,
+      "alpha": 2734
+    }
+  ]
+}

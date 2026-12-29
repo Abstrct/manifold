@@ -1,0 +1,22 @@
+{
+  "format": "echo.raid.1",
+  "side": "visitor",
+  "exercise": false,
+  "planet": 137096,
+  "fleet": 16133,
+  "departure": 5072768,
+  "fragments": [
+    {
+      "cause": "arrival",
+      "effect": "entered",
+      "cycle": 5072768,
+      "keep": true
+    },
+    {
+      "cause": "resolution",
+      "effect": "withdrew",
+      "cycle": 5072776,
+      "keep": true
+    }
+  ]
+}

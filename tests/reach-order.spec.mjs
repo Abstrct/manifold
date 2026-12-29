@@ -1,0 +1,458 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { compileFunction } from 'node:vm'
+import ts from 'typescript'
+
+// Use the actual conductor, permission masks and production controller. This
+// harness has no signer, transport or timers that can reach a real world.
+const day = 86400
+let now
+const storage = new Map()
+const environment = {
+  Date: class extends Date {
+    static now() {
+      return now
+    }
+  },
+  localStorage: { getItem: (key) => storage.get(key) ?? null },
+  navigator: { hardwareConcurrency: 8, locks: { request: async (_key, _opt, fn) => fn({}) } },
+  setTimeout() {},
+  clearTimeout() {},
+  fetch() {
+    assert.fail('Unexpected request')
+  },
+}
+const modules = {
+  react: {},
+  './network': {},
+  './orders': {},
+  './raid-log': {},
+  './model': {},
+  'cosmjs-types/binary': {},
+}
+for (const name of [
+  'orders/protocol',
+  'orders/messages',
+  'perception',
+  'collective',
+  'energy-path',
+  'last-ore',
+  'conductor-build',
+  'energy',
+  'strategy',
+  'instinct',
+  'campaign',
+  'shifts',
+  'conductor',
+  'reach-order',
+]) {
+  const source = readFileSync(new URL('../src/' + name + '.ts', import.meta.url), 'utf8')
+  const { outputText } = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  })
+  const out = {}
+  compileFunction(outputText, ['exports', 'require', ...Object.keys(environment)])(
+    out,
+    (id) => {
+      assert.ok(id in modules, id)
+      return modules[id]
+    },
+    ...Object.values(environment),
+  )
+  modules['./' + name] = out
+  if (name === 'orders/protocol') modules['./protocol'] = out
+}
+const { CHAIN } = modules['./orders/protocol']
+const { captureReach, cancelReach, commitReach } = modules['./reach-order']
+const flush = () => new Promise((resolve) => setImmediate(resolve))
+
+function body(n) {
+  const work = { online: false, solvedToday: false, progress: 0, required: 3, attempt: '0' }
+  return {
+    id: '1-' + n,
+    planetId: '2-' + n,
+    fleetId: '9-' + n,
+    fleetStatus: 'onStation',
+    fleetLocation: '2-' + n,
+    powerVerified: true,
+    capacity: 600,
+    load: 75,
+    charge: 2,
+    ore: 0,
+    planetOre: 4,
+    visitor: '',
+    observedAt: now,
+    height: 101,
+    deadline: 101 * day,
+    windowSeconds: day,
+    mine: { ...work },
+    refine: { ...work, required: 6 },
+    structs: [14, 15].map((type, j) => ({
+      id: '5-' + (j * 100 + n),
+      type,
+      built: true,
+      hp: 2,
+      online: false,
+      locationId: '2-' + n,
+    })),
+  }
+}
+function activate(p, key = 'mine') {
+  const unit = p.structs[key === 'mine' ? 0 : 1]
+  unit.online = true
+  p.load += 500
+  Object.assign(p[key], { online: true, attempt: '1', structId: unit.id })
+}
+function fixture(count = 1) {
+  now = (100 * day + 100) * 1000
+  storage.clear()
+  const sent = []
+  const bodies = Array.from({ length: count }, (_, j) => body(j + 1))
+  const [p] = bodies
+  const identities = bodies.map((b) => ({ playerId: b.id, address: 'A' + b.id, permissions: '16777215' }))
+  const m = {
+    identities,
+    identity: identities[0],
+    own: true,
+    preview: false,
+    bodies,
+    state: {
+      time: new Date(now).toISOString(),
+      height: p.height,
+      chainId: CHAIN,
+      player: p,
+      bodies: Object.fromEntries(bodies.map((b) => [b.id, b])),
+      bodyStatus: Object.fromEntries(bodies.map((b) => [b.id, 'live'])),
+    },
+    tasks: {},
+    assembly: { frames: [] },
+    chronicle: { records: [] },
+    memories: [],
+    campaign: { records: [], fleets: {}, policy: () => modules['./strategy'].defaultRaidPolicy },
+    save() {},
+    notify() {},
+    refresh() {},
+    get duties() {
+      return duties.view()
+    },
+    get conductor() {
+      return chorus.view(m)
+    },
+  }
+  modules['./network'].readPlayer = async (id) => ({ ...structuredClone(m.state.bodies[id]), observedAt: now })
+  modules['./orders/protocol'].lcd = async (path) => {
+    const structId = path.split('/').at(-1)
+    const b = bodies.find((v) => v.structs.some((u) => u.id === structId))
+    const kind = b.structs[0].id === structId ? 1 : 2
+    const work = kind === 1 ? b.mine : b.refine
+    return {
+      window: {
+        chainId: CHAIN,
+        day: '100',
+        height: '101',
+        deadline: String(b.deadline),
+        version: 1,
+        rules: { windowSeconds: day },
+      },
+      production: {
+        ...work,
+        kind,
+        playerId: b.id,
+        planetId: b.planetId,
+        structId,
+        hasOre: true,
+        underRaid: false,
+        activationBlocker: '',
+        submissionBlocker: work.submissionBlocker ?? '',
+        firstLegalHeight: '101',
+        job: work.online
+          ? { version: 1, challenge: 'test', day: '100', draw: '500000', step: work.progress + 1 }
+          : null,
+      },
+    }
+  }
+  const duties = new modules['./energy'].EnergyDuties(
+    m,
+    async (order, _label, id) => {
+      sent.push([id, order.kind, order.structId])
+      const b = m.state.bodies[id]
+      if (order.kind === 'activate') activate(b, order.structId === b.structs[0].id ? 'mine' : 'refine')
+      else b[order.kind].solvedToday = true
+      return { status: 'confirmed', height: 101 }
+    },
+    [],
+    () => {},
+  )
+  const chorus = new modules['./conductor'].ConductorController(m, () => {})
+  return { m, p, bodies, sent, duties }
+}
+
+test('a press binds only free hands, prefers a booking and never substitutes another body after capture', async () => {
+  const { m, bodies, sent } = fixture(34)
+  activate(bodies[8])
+  activate(bodies[33])
+  const scope = captureReach(m, 'Extract', true)
+  assert.deepEqual(scope.ids, ['1-9', '1-1'])
+  assert.deepEqual(sent, [])
+  assert.equal(m.duties.active, 0)
+  activate(bodies[32])
+  bodies[0].visitor = '9-22'
+  assert.deepEqual(commitReach(m, scope, 'Extract', true).started, ['1-9'])
+  assert.deepEqual(commitReach(m, scope, 'Extract', true).started, [])
+  await flush()
+  assert.deepEqual(sent, [['1-9', 'mine', '5-9']])
+  assert.equal(m.duties.plans['1-9'].credits, 1)
+})
+
+test('the verified 33rd hand is eligible for its own booking', () => {
+  const { m, bodies } = fixture(33)
+  activate(bodies[32])
+  assert.deepEqual(captureReach(m, 'Extract', true).ids, ['1-33', '1-1'])
+})
+
+test('one stroke can activate and verify refining for a single window in two hands', async () => {
+  const { m, p, sent, duties } = fixture(32)
+  for (const b of m.bodies) b.ore = 3
+  assert.deepEqual(captureReach(m, 'Extract', true).ids, [])
+  const press = captureReach(m, 'Refine', true)
+  assert.deepEqual(commitReach(m, press, 'Refine', true).started, ['1-1', '1-2'])
+  assert.equal(m.duties.plans[p.id].until, p.deadline * 1000)
+  assert.equal(m.duties.plans[p.id].reserve, 25)
+  assert.equal(m.duties.plans[p.id].windows, 1)
+  await flush()
+  assert.deepEqual(sent, [
+    ['1-1', 'activate', '5-101'],
+    ['1-2', 'activate', '5-102'],
+  ])
+  now += 7000
+  duties.tick()
+  await flush()
+  assert.deepEqual(sent.slice(2), [
+    ['1-1', 'refine', '5-101'],
+    ['1-2', 'refine', '5-102'],
+  ])
+  assert.equal(m.duties.active, 0)
+  assert.equal(m.duties.plans[p.id].credits, 1)
+})
+
+test('inactive, copied, canceled, stale, mismatched or consumed gestures are inert', () => {
+  const { m } = fixture()
+  for (const verb of ['Protect', 'Replicate', 'Raid']) assert.deepEqual(captureReach(m, verb, true).ids, [])
+  assert.deepEqual(captureReach(m, 'mine', false).ids, [])
+  const press = () => captureReach(m, 'mine', true)
+  const release = press()
+  assert.deepEqual(commitReach(m, { ...release }, 'mine', true).started, [])
+  cancelReach(release)
+  assert.deepEqual(commitReach(m, release, 'mine', true).started, [])
+  const changed = press()
+  assert.deepEqual(commitReach(m, changed, 'refine', true).started, [])
+  assert.deepEqual(commitReach(m, changed, 'mine', true).started, [])
+  assert.deepEqual(commitReach(m, press(), 'mine', false).started, [])
+  const old = press()
+  now += 20000
+  m.state.time = new Date(now).toISOString()
+  assert.deepEqual(commitReach(m, old, 'mine', true).started, [])
+  assert.equal(m.duties.active, 0)
+})
+
+test('changing a reading, pledge, authority or obligation closes the captured hand', () => {
+  for (const change of [
+    ({ m }) => (m.preview = true),
+    ({ m }) => (m.own = false),
+    ({ m }) => (m.identity = null),
+    ({ m }) => (m.identity.address = 'new'),
+    ({ m }) => (m.identity.permissions = '1'),
+    ({ m }) => m.identities.push({ ...m.identity }),
+    ({ m }) => (m.state.chainId = 'other'),
+    ({ m, p }) => (m.state.bodyStatus[p.id] = 'stale'),
+    ({ m }) => m.state.height++,
+    ({ m }) => (m.state.time = new Date(now - 21000).toISOString()),
+    ({ p }) => (p.observedAt -= 105000),
+    ({ p }) => (p.visitor = '9-3'),
+    ({ p }) => (p.planetId = '2-3'),
+    ({ p }) => (p.fleetId = '9-3'),
+    ({ p }) => (p.fleetStatus = 'away'),
+    ({ p }) => (p.structs[0].id = '5-22'),
+    ({ p }) => (p.structs[0].hp = 0),
+    ({ p }) => (p.charge = 1),
+    ({ p }) => (p.planetOre = 0),
+    ({ p }) => (p.powerVerified = false),
+    ({ p }) => p.capacity++,
+    ({ p }) => p.load++,
+    ({ p }) => (p.deadline += day),
+    ({ p }) => (p.mine.solvedToday = true),
+    ({ p }) => (p.mine.activationBlocker = 'occupied'),
+    ({ p }) => activate(p),
+    ({ m, p }) => (m.tasks[p.id] = { name: 'Moving' }),
+    ({ m, p }) => m.assembly.frames.push({ owner: p, name: 'Building' }),
+    ({ m, p }) => (m.campaign.fleets[p.id] = { enabled: true }),
+    ({ m, p }) => m.chronicle.records.push({ playerId: p.id, label: 'Outcome unknown' }),
+    ({ m }) => storage.set('structs.echo.pending.' + m.identity.address, 'unknown'),
+    ({ p }) =>
+      storage.set(
+        'echo.collective.pledges',
+        JSON.stringify([
+          {
+            id: 'p',
+            playerId: p.id,
+            guildId: '0-3',
+            role: 'Stabilize power',
+            watts: 1,
+            target: 'home',
+            createdAt: now,
+            expiresAt: now + 10000,
+            rehearsal: false,
+          },
+        ]),
+      ),
+  ]) {
+    const f = fixture()
+    const press = captureReach(f.m, 'mine', true)
+    assert.equal(press.ids.length, 1)
+    change(f)
+    assert.deepEqual(commitReach(f.m, press, 'mine', true).started, [], String(change))
+  }
+})
+
+test('chorus and manual production consume slots without being displaced', () => {
+  const { m, p } = fixture(4)
+  m.tasks[p.id] = { name: 'Refining ore' }
+  const press = captureReach(m, 'mine', true)
+  assert.deepEqual(press.ids, ['1-2'])
+  const busy = { ...m, conductor: { ...m.conductor, active: true } }
+  assert.deepEqual(captureReach(busy, 'mine', true).ids, [])
+  assert.deepEqual(commitReach(busy, press, 'mine', true).started, [])
+  assert.equal(m.tasks[p.id].name, 'Refining ore')
+})
+
+test('stopping or losing authority during evidence gathering prevents a send', async () => {
+  for (const change of [
+    ({ m }) => m.duties.stopAll(),
+    ({ m }) => (m.identity.permissions = '0'),
+    ({ m }) => storage.set('structs.echo.pending.' + m.identity.address, 'unknown'),
+  ]) {
+    const f = fixture()
+    const scope = captureReach(f.m, 'Extract', true)
+    assert.deepEqual(commitReach(f.m, scope, 'Extract', true).started, [f.p.id])
+    change(f)
+    await flush()
+    assert.deepEqual(f.sent, [], String(change))
+    assert.equal(f.m.duties.active, 0)
+  }
+})
+
+test('an independent read cannot change the fleet even when the local snapshot is unchanged', async () => {
+  const { m, sent, p } = fixture()
+  const press = captureReach(m, 'Extract', true)
+  modules['./network'].readPlayer = async () => ({ ...p, fleetId: '9-8' })
+  assert.deepEqual(commitReach(m, press, 'Extract', true).started, [p.id])
+  await flush()
+  assert.deepEqual(sent, [])
+  assert.equal(m.duties.active, 0)
+})
+
+test('a different attempt cannot inherit verified activation', async () => {
+  const { m, p, duties, sent } = fixture()
+  const press = captureReach(m, 'Extract', true)
+  commitReach(m, press, 'Extract', true)
+  await flush()
+  p.mine.attempt = '2'
+  now += 7000
+  duties.tick()
+  await flush()
+  assert.deepEqual(sent, [[p.id, 'activate', '5-1']])
+  assert.equal(m.duties.active, 0)
+})
+
+test('a verified activation can wait for its first legal cycle without another booking', async () => {
+  const { m, p, duties, sent } = fixture()
+  const press = captureReach(m, 'Extract', true)
+  commitReach(m, press, 'Extract', true)
+  await flush()
+  p.mine.submissionBlocker = 'waiting'
+  now += 7000
+  duties.tick()
+  await flush()
+  assert.deepEqual(sent, [[p.id, 'activate', '5-1']])
+  assert.equal(m.duties.active, 1)
+  p.mine.submissionBlocker = ''
+  now += 21000
+  m.state.time = new Date(now).toISOString()
+  duties.tick()
+  await flush()
+  assert.deepEqual(sent, [
+    [p.id, 'activate', '5-1'],
+    [p.id, 'mine', '5-1'],
+  ])
+  assert.equal(m.duties.plans[p.id].credits, 1)
+})
+
+test('a lost bearing keeps its place without admitting a hidden extra hand', () => {
+  const { m, bodies } = fixture(33)
+  modules['./perception'].reserveSlots(['1-99', ...bodies.map((b) => b.id)])
+  activate(bodies[32])
+  assert.deepEqual(captureReach(m, 'Extract', true).ids, ['1-1', '1-2'])
+})
+
+test('a vow between press and release holds the final ore but storage can still be refined', async () => {
+  const { m, p, sent } = fixture()
+  p.planetOre = 1
+  const press = captureReach(m, 'Extract', true)
+  assert.deepEqual(press.ids, [p.id])
+  storage.set(modules['./last-ore'].vowKey(p), '1')
+  assert.deepEqual(commitReach(m, press, 'Extract', true).started, [])
+  assert.deepEqual(captureReach(m, 'Extract', true).ids, [])
+  p.ore = 1
+  activate(p, 'refine')
+  commitReach(m, captureReach(m, 'Refine', true), 'Refine', true)
+  await flush()
+  assert.deepEqual(sent, [[p.id, 'refine', '5-101']])
+})
+
+test('a last-moment veto narrows a combined duty to its original refinery only', async () => {
+  const { m, p, duties, sent } = fixture()
+  p.planetOre = p.ore = 1
+  p.capacity = 1400
+  activate(p, 'mine')
+  activate(p, 'refine')
+  const intercepted = Promise.withResolvers()
+  duties.sync(
+    m,
+    async (order) => {
+      if (order.kind === 'mine') return intercepted.promise
+      sent.push(order)
+      p.refine.solvedToday = true
+      return { status: 'confirmed', height: 101 }
+    },
+    [],
+  )
+  m.duties.start(p.id, { mode: 'both', first: 'mine', reserve: 25, windows: 1 })
+  await flush()
+  assert.equal(m.duties.plans[p.id].phase, 'running')
+  const vow = modules['./last-ore']
+  storage.set(vow.vowKey(p), '1')
+  intercepted.resolve({ status: 'rejected', message: vow.vowHeld })
+  await flush()
+  assert.equal(m.duties.plans[p.id].mode, 'refine')
+  now += 7000
+  duties.tick()
+  await flush()
+  assert.deepEqual(sent, [{ kind: 'refine', structId: '5-101' }])
+  assert.equal(m.duties.plans[p.id].credits, 1)
+})
+
+test('an earlier permitted payout that leaves exactly one ore still gets its credit', async () => {
+  const { m, p, duties } = fixture()
+  p.planetOre = 2
+  activate(p, 'mine')
+  storage.set(modules['./last-ore'].vowKey(p), '1')
+  duties.sync(m, async () => {
+    p.planetOre = 1
+    p.mine.solvedToday = true
+    return { status: 'confirmed', height: 101 }
+  }, [])
+  m.duties.start(p.id, { mode: 'mine', first: 'mine', reserve: 25, windows: 1 })
+  await flush()
+  assert.equal(m.duties.plans[p.id].credits, 1)
+})

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>The 33rd Body · Echo</title>
+<style>
+@font-face{font-family:Body;src:url(data:font/woff2;base64,@@FONT) format("woff2");font-weight:200 800;font-display:swap}
+@font-face{font-family:Technical;src:url(data:font/woff2;base64,@@MONO) format("woff2");font-display:swap}
+@@CSS
+</style>
+<body>
+<header><div class="shell bar">
+<a href="#top" class="brand" aria-label="Echo, beginning"><svg viewBox="0 0 44 40" width="42" height="38" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+<circle cx="15" cy="20" r="12"/><circle cx="19" cy="20" r="14"/><circle cx="23" cy="20" r="16"/><circle cx="27" cy="20" r="14"/></svg>ECHO</a>
+<nav aria-label="Roadmap"><a href="#feel">Experiment</a><a href="#twenty">Top 20</a><a href="#years">Five years</a><a href="#first">90 days</a><a href="#archive">All 100</a></nav>
+<audio id="recording" preload="none" src="data:audio/mpeg;base64,@@SOUND"></audio>
+<button id="listen" aria-pressed="false" aria-label="Play the 34 second recording of the chorus" title="A recording from the first watch · 34 seconds"><span class="equal" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span id="soundLabel">Hear the 32</span></button>
+</div></header>
+<main id="top">
+<div class="shell hero">
+<div class="front">
+<div class="label tag"><i></i> Structs &nbsp; / &nbsp; A second five-year roadmap</div>
+<h1>The 33<sup>rd</sup><br><em>body.</em></h1>
+<p id="tagline"></p>
+<div class="actions"><a class="cta" href="#twenty">The top 20 <span>↓</span></a><a class="under" href="#feel">Try growing a body <span>↗</span></a></div>
+</div>
+<div class="heroArt">
+<canvas id="organ" width="1440" height="1440" aria-label="An imagined perception of 32 existing limbs in amber and one possible limb in turquoise"></canvas>
+<div class="plate label"><span>32 present</span><span>01 possible</span><button id="motion" aria-pressed="false">Still</button></div>
+</div>
+</div>
+<div class="shell origin">
+<div class="label">00 &nbsp; / &nbsp; Origin<br><small>Field recording<br>29 Dec 2026 UTC</small></div>
+<div><h2 id="lead"></h2><p id="now"></p></div>
+</div>
+<section id="feel" class="shell">
+<div class="label tag">01 &nbsp; / &nbsp; An experiment</div>
+<h2>What am I <em>hungry for?</em></h2>
+<p class="intro">Try the same impulse in three different worlds. Each is a local rehearsal. Nothing here can give a game order.</p>
+<div class="trial">
+<div class="rail" id="cases" role="group" aria-label="Choose a situation"></div>
+<div class="trialContent">
+<div class="problem"><div class="label" id="caseNo"></div><h3 id="problem"></h3><div class="choices" role="group" aria-label="Try a course of action">
+<button id="grow" aria-pressed="true">Imagine a 33rd body</button><button id="instead" aria-pressed="false"></button>
+</div></div>
+<div class="outcome"><div id="dots" aria-hidden="true"></div><p id="key"></p><div aria-live="polite"><div id="count"></div><strong id="result"></strong><p id="explain"></p></div></div>
+</div><div id="assume"></div>
+</div>
+</section>
+<section class="shell" id="twenty">
+<div class="label tag">02 &nbsp; / &nbsp; The selection</div>
+<h2>Twenty ways to <em>feel.</em></h2>
+<p class="intro" id="method"></p>
+<div class="ranklist" id="ranklist"></div>
+</section>
+<div class="fiction">
+<div class="shell vignette">
+<div class="label tag">03 &nbsp; / &nbsp; A minute in year five &nbsp; / &nbsp; Fiction</div>
+<div id="story"></div>
+</div></div>
+<section class="shell" id="years">
+<div class="label tag">04 &nbsp; / &nbsp; Delivery sequence</div>
+<h2>Five years <em>inside.</em></h2>
+<p class="intro">Four playable changes a year. Each quarter ends in a test that could change the next decision.</p>
+<div class="rail" id="tabs" role="group" aria-label="Choose a year"></div>
+<div id="path"></div>
+</section>
+<section class="shell" id="first">
+<div class="label tag">05 &nbsp; / &nbsp; Where to start</div>
+<h2>The first <em>90 days.</em></h2>
+<p class="intro">Build one movement well enough that a player can recognize it with their eyes closed. Use it to test whether the 33rd body belongs in the game.</p>
+<div id="days"></div>
+<details class="notes"><summary>What stays true across all five years <span>+</span></summary><div id="rules"></div></details>
+</section>
+<section class="shell" id="archive">
+<div class="label tag">06 &nbsp; / &nbsp; The complete archive</div>
+<h2>One hundred <em>possibilities.</em></h2>
+<p class="intro">Ten ideas for each part of a machine’s life. Open an idea to see how you would play it and why it made the plan or stayed behind.</p>
+<div class="filters">
+<input type="search" placeholder="Search ideas…" aria-label="Search ideas" id="query">
+<select id="topic" aria-label="Filter by theme"><option value="">All themes</option></select>
+<select id="cut" aria-label="Filter by selection"><option value="">All ideas</option><option value="yes">Top 20</option><option value="no">Reserve 80</option></select>
+<button class="under" id="reset">Reset</button>
+</div>
+<div class="subline label"><span aria-live="polite" id="shown"></span><button class="under" id="expand">Open all</button></div>
+<div id="bank"></div>
+</section>
+</main>
+<footer class="shell">
+<div><b>Echo &nbsp; / &nbsp; Structs</b><a href="#top">Back to the beginning ↑</a></div>
+<p>Based on the 32-body playtest, the first Echo roadmap and the Structs world reference. The audio is an existing recording of the game’s stereo output. All scenes in the roadmap are proposals.</p>
+<details><summary>Credits and type licenses</summary><pre>@@NOTICES</pre></details>
+</footer>
+<script>
+const D=@@DATA
+@@ART
+@@APP
+</script>
+</body>
+</html>

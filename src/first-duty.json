@@ -1,0 +1,619 @@
+{
+  "at": 1798514373670,
+  "prior": [
+    {
+      "name": "Vesper",
+      "watts": 6761.606,
+      "load": 575,
+      "mine": false,
+      "refine": false,
+      "extracted": true,
+      "refined": false,
+      "progress": 2,
+      "away": false
+    },
+    {
+      "name": "Caelum",
+      "watts": 7376.703,
+      "load": 1075,
+      "mine": true,
+      "refine": false,
+      "extracted": false,
+      "refined": false,
+      "progress": 0,
+      "away": false
+    },
+    {
+      "name": "Mira",
+      "watts": 7186.606,
+      "load": 150,
+      "mine": false,
+      "refine": false,
+      "extracted": false,
+      "refined": true,
+      "progress": 0,
+      "away": false
+    },
+    {
+      "name": "Ember",
+      "watts": 8376.703,
+      "load": 75,
+      "mine": false,
+      "refine": false,
+      "extracted": true,
+      "refined": false,
+      "progress": 1,
+      "away": false
+    },
+    {
+      "name": "Leto",
+      "watts": 7261.606,
+      "load": 75,
+      "mine": false,
+      "refine": false,
+      "extracted": true,
+      "refined": false,
+      "progress": 1,
+      "away": false
+    },
+    {
+      "name": "Lyra",
+      "watts": 8376.703,
+      "load": 75,
+      "mine": false,
+      "refine": false,
+      "extracted": true,
+      "refined": false,
+      "progress": 1,
+      "away": false
+    },
+    {
+      "name": "Sable",
+      "watts": 6761.606,
+      "load": 575,
+      "mine": true,
+      "refine": false,
+      "extracted": false,
+      "refined": false,
+      "progress": 0,
+      "away": false
+    },
+    {
+      "name": "Iona",
+      "watts": 7876.703,
+      "load": 575,
+      "mine": true,
+      "refine": false,
+      "extracted": false,
+      "refined": false,
+      "progress": 0,
+      "away": false
+    },
+    {
+      "name": "Pale",
+      "watts": 6761.606,
+      "load": 575,
+      "mine": true,
+      "refine": false,
+      "extracted": false,
+      "refined": false,
+      "progress": 0,
+      "away": false
+    },
+    {
+      "name": "Nadir",
+      "watts": 7876.703,
+      "load": 575,
+      "mine": true,
+      "refine": false,
+      "extracted": false,
+      "refined": false,
+      "progress": 0,
+      "away": false
+    },
+    {
+      "name": "Dawn",
+      "watts": 6761.606,
+      "load": 575,
+      "mine": true,
+      "refine": false,
+      "extracted": false,
+      "refined": false,
+      "progress": 0,
+      "away": false
+    },
+    {
+      "name": "Reef",
+      "watts": 7876.703,
+      "load": 575,
+      "mine": true,
+      "refine": false,
+      "extracted": false,
+      "refined": false,
+      "progress": 0,
+      "away": false
+    },
+    {
+      "name": "Altair",
+      "watts": 6761.606,
+      "load": 575,
+      "mine": true,
+      "refine": false,
+      "extracted": false,
+      "refined": false,
+      "progress": 0,
+      "away": false
+    },
+    {
+      "name": "Cinder",
+      "watts": 7876.703,
+      "load": 575,
+      "mine": true,
+      "refine": false,
+      "extracted": false,
+      "refined": false,
+      "progress": 0,
+      "away": false
+    },
+    {
+      "name": "Lumen",
+      "watts": 6761.606,
+      "load": 575,
+      "mine": true,
+      "refine": false,
+      "extracted": false,
+      "refined": false,
+      "progress": 0,
+      "away": false
+    },
+    {
+      "name": "Umbra",
+      "watts": 7876.703,
+      "load": 575,
+      "mine": true,
+      "refine": false,
+      "extracted": false,
+      "refined": false,
+      "progress": 0,
+      "away": false
+    },
+    {
+      "name": "Tide",
+      "watts": 6761.606,
+      "load": 575,
+      "mine": true,
+      "refine": false,
+      "extracted": false,
+      "refined": false,
+      "progress": 0,
+      "away": false
+    },
+    {
+      "name": "Sol",
+      "watts": 7876.703,
+      "load": 575,
+      "mine": true,
+      "refine": false,
+      "extracted": false,
+      "refined": false,
+      "progress": 0,
+      "away": false
+    },
+    {
+      "name": "Terra",
+      "watts": 6761.606,
+      "load": 575,
+      "mine": true,
+      "refine": false,
+      "extracted": false,
+      "refined": false,
+      "progress": 0,
+      "away": false
+    },
+    {
+      "name": "Eos",
+      "watts": 7876.703,
+      "load": 575,
+      "mine": true,
+      "refine": false,
+      "extracted": false,
+      "refined": false,
+      "progress": 0,
+      "away": false
+    },
+    {
+      "name": "Orchid",
+      "watts": 6761.606,
+      "load": 575,
+      "mine": true,
+      "refine": false,
+      "extracted": false,
+      "refined": false,
+      "progress": 0,
+      "away": false
+    },
+    {
+      "name": "Cobalt",
+      "watts": 7876.703,
+      "load": 575,
+      "mine": true,
+      "refine": false,
+      "extracted": false,
+      "refined": false,
+      "progress": 0,
+      "away": false
+    },
+    {
+      "name": "Aeon",
+      "watts": 6761.606,
+      "load": 575,
+      "mine": true,
+      "refine": false,
+      "extracted": false,
+      "refined": false,
+      "progress": 0,
+      "away": false
+    },
+    {
+      "name": "Salt",
+      "watts": 7876.703,
+      "load": 575,
+      "mine": true,
+      "refine": false,
+      "extracted": false,
+      "refined": false,
+      "progress": 0,
+      "away": false
+    },
+    {
+      "name": "Iris",
+      "watts": 6761.606,
+      "load": 575,
+      "mine": true,
+      "refine": false,
+      "extracted": false,
+      "refined": false,
+      "progress": 0,
+      "away": false
+    },
+    {
+      "name": "Flint",
+      "watts": 7876.703,
+      "load": 575,
+      "mine": true,
+      "refine": false,
+      "extracted": false,
+      "refined": false,
+      "progress": 0,
+      "away": false
+    },
+    {
+      "name": "Noctis",
+      "watts": 6761.606,
+      "load": 575,
+      "mine": true,
+      "refine": false,
+      "extracted": false,
+      "refined": false,
+      "progress": 0,
+      "away": false
+    },
+    {
+      "name": "Ariel",
+      "watts": 7876.703,
+      "load": 575,
+      "mine": true,
+      "refine": false,
+      "extracted": false,
+      "refined": false,
+      "progress": 0,
+      "away": false
+    },
+    {
+      "name": "Zephyr",
+      "watts": 7261.606,
+      "load": 75,
+      "mine": false,
+      "refine": false,
+      "extracted": false,
+      "refined": false,
+      "progress": 0,
+      "away": false
+    },
+    {
+      "name": "Oriel",
+      "watts": 8376.703,
+      "load": 75,
+      "mine": false,
+      "refine": false,
+      "extracted": false,
+      "refined": false,
+      "progress": 0,
+      "away": false
+    },
+    {
+      "name": "Keel",
+      "watts": 7261.606,
+      "load": 75,
+      "mine": false,
+      "refine": false,
+      "extracted": false,
+      "refined": false,
+      "progress": 0,
+      "away": false
+    },
+    {
+      "name": "Vale",
+      "watts": 8376.703,
+      "load": 75,
+      "mine": false,
+      "refine": false,
+      "extracted": false,
+      "refined": false,
+      "progress": 0,
+      "away": false
+    },
+    {
+      "name": "Vela",
+      "watts": 8376.703,
+      "load": 75,
+      "mine": false,
+      "refine": false,
+      "extracted": false,
+      "refined": false,
+      "progress": 0,
+      "away": false
+    }
+  ],
+  "changes": [
+    {
+      "at": 1798514435656,
+      "step": "booked",
+      "cycle": 5069807,
+      "states": [
+        {
+          "slot": 32,
+          "name": "Vela",
+          "watts": 7876.703,
+          "load": 575,
+          "mine": true,
+          "refine": false,
+          "extracted": false,
+          "refined": false,
+          "progress": 0,
+          "away": false
+        }
+      ]
+    },
+    {
+      "at": 1798514437860,
+      "step": "mining",
+      "cycle": 5069807,
+      "states": [
+        {
+          "slot": 32,
+          "name": "Vela",
+          "watts": 7876.703,
+          "load": 575,
+          "mine": true,
+          "refine": false,
+          "extracted": false,
+          "refined": false,
+          "progress": 0,
+          "away": false
+        }
+      ]
+    },
+    {
+      "at": 1798517117262,
+      "step": "after",
+      "cycle": 5071497,
+      "states": [
+        {
+          "slot": 1,
+          "name": "Caelum",
+          "watts": 7375.912,
+          "load": 1075,
+          "mine": true,
+          "refine": false,
+          "extracted": false,
+          "refined": false,
+          "progress": 0,
+          "away": false
+        },
+        {
+          "slot": 3,
+          "name": "Ember",
+          "watts": 8375.912,
+          "load": 75,
+          "mine": false,
+          "refine": false,
+          "extracted": true,
+          "refined": false,
+          "progress": 1,
+          "away": false
+        },
+        {
+          "slot": 5,
+          "name": "Lyra",
+          "watts": 8375.912,
+          "load": 75,
+          "mine": false,
+          "refine": false,
+          "extracted": true,
+          "refined": false,
+          "progress": 1,
+          "away": false
+        },
+        {
+          "slot": 7,
+          "name": "Iona",
+          "watts": 7875.912,
+          "load": 575,
+          "mine": true,
+          "refine": false,
+          "extracted": false,
+          "refined": false,
+          "progress": 0,
+          "away": false
+        },
+        {
+          "slot": 9,
+          "name": "Nadir",
+          "watts": 7875.912,
+          "load": 575,
+          "mine": true,
+          "refine": false,
+          "extracted": false,
+          "refined": false,
+          "progress": 0,
+          "away": false
+        },
+        {
+          "slot": 11,
+          "name": "Reef",
+          "watts": 7875.912,
+          "load": 575,
+          "mine": true,
+          "refine": false,
+          "extracted": false,
+          "refined": false,
+          "progress": 0,
+          "away": false
+        },
+        {
+          "slot": 13,
+          "name": "Cinder",
+          "watts": 7875.912,
+          "load": 575,
+          "mine": true,
+          "refine": false,
+          "extracted": false,
+          "refined": false,
+          "progress": 0,
+          "away": false
+        },
+        {
+          "slot": 15,
+          "name": "Umbra",
+          "watts": 7875.912,
+          "load": 575,
+          "mine": true,
+          "refine": false,
+          "extracted": false,
+          "refined": false,
+          "progress": 0,
+          "away": false
+        },
+        {
+          "slot": 17,
+          "name": "Sol",
+          "watts": 7875.912,
+          "load": 575,
+          "mine": true,
+          "refine": false,
+          "extracted": false,
+          "refined": false,
+          "progress": 0,
+          "away": false
+        },
+        {
+          "slot": 19,
+          "name": "Eos",
+          "watts": 7875.912,
+          "load": 575,
+          "mine": true,
+          "refine": false,
+          "extracted": false,
+          "refined": false,
+          "progress": 0,
+          "away": false
+        },
+        {
+          "slot": 21,
+          "name": "Cobalt",
+          "watts": 7875.912,
+          "load": 575,
+          "mine": true,
+          "refine": false,
+          "extracted": false,
+          "refined": false,
+          "progress": 0,
+          "away": false
+        },
+        {
+          "slot": 23,
+          "name": "Salt",
+          "watts": 7875.912,
+          "load": 575,
+          "mine": true,
+          "refine": false,
+          "extracted": false,
+          "refined": false,
+          "progress": 0,
+          "away": false
+        },
+        {
+          "slot": 25,
+          "name": "Flint",
+          "watts": 7875.912,
+          "load": 575,
+          "mine": true,
+          "refine": false,
+          "extracted": false,
+          "refined": false,
+          "progress": 0,
+          "away": false
+        },
+        {
+          "slot": 27,
+          "name": "Ariel",
+          "watts": 7875.912,
+          "load": 575,
+          "mine": true,
+          "refine": false,
+          "extracted": false,
+          "refined": false,
+          "progress": 0,
+          "away": false
+        },
+        {
+          "slot": 29,
+          "name": "Oriel",
+          "watts": 8375.912,
+          "load": 75,
+          "mine": false,
+          "refine": false,
+          "extracted": false,
+          "refined": false,
+          "progress": 0,
+          "away": false
+        },
+        {
+          "slot": 31,
+          "name": "Vale",
+          "watts": 8375.912,
+          "load": 75,
+          "mine": false,
+          "refine": false,
+          "extracted": false,
+          "refined": false,
+          "progress": 0,
+          "away": false
+        },
+        {
+          "slot": 32,
+          "name": "Vela",
+          "watts": 8375.912,
+          "load": 75,
+          "mine": false,
+          "refine": false,
+          "extracted": true,
+          "refined": false,
+          "progress": 1,
+          "away": false
+        }
+      ]
+    }
+  ]
+}

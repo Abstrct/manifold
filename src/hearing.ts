@@ -1,0 +1,481 @@
+import {
+  taps,
+  rotor,
+  motorField,
+  processField,
+  processLoop,
+  type Process,
+  type Motor,
+  bearing,
+  renderEffect,
+  sampleRate,
+  material,
+  type Effect,
+  type Texture,
+} from './sonify'
+import { ReachSound } from './reach-sound'
+import type { Hand, Outcome, ReachEvent, Verb } from './reach-types'
+export { point, marker } from './sonify'
+export interface Mix {
+  still: boolean
+  interval: number
+  warmth: number
+  width: number
+  pitch: number
+  active: boolean
+  haptics: boolean
+  level: number
+  balance: number
+  mono: boolean
+  ambience: number
+  voice: boolean
+  captions: boolean
+  periodic: boolean
+}
+export const defaults: Mix = {
+  still: false,
+  interval: 30,
+  warmth: 1,
+  width: 1,
+  pitch: 1,
+  active: false,
+  haptics: false,
+  level: 0.55,
+  balance: 0.32,
+  mono: false,
+  ambience: 0.56,
+  voice: false,
+  captions: true,
+  periodic: false,
+}
+
+// Local voices are optional, and only used for the player's own readings.
+// A browser without a local voice still has the whole nonverbal vocabulary.
+export function localVoice() {
+  return window.speechSynthesis?.getVoices().find((v) => v.localService && /^en(\b|_)/i.test(v.lang))
+}
+
+class SoundField {
+  ctx?: AudioContext
+  private master?: GainNode
+  private interior?: GainNode
+  get outer() {
+    return this.settings.active && !this.test ? this.master : undefined
+  }
+  holdBreath(hold: boolean) {
+    if (this.ctx && this.interior) this.interior.gain.setTargetAtTime(hold ? 0 : 1, this.ctx.currentTime, 0.045)
+  }
+  private bed?: GainNode
+  private contact?: ReachSound
+  private music?: GainNode
+  private machine?: GainNode
+  private loaded?: Promise<void>
+  private bank?: Texture
+  private shaft?: AudioBuffer
+  private drives = new Map<
+    number,
+    { source: AudioBufferSourceNode; gain: GainNode; pan: StereoPannerNode; filter: BiquadFilterNode }
+  >()
+  private motors: Motor[] = []
+  private textures = new Map<Process, AudioBuffer>()
+  private processes = new Map<string, { source: AudioBufferSourceNode; gain: GainNode; pan: StereoPannerNode }>()
+  private cache = new Map<string, AudioBuffer>()
+  private playing = new Map<AudioBufferSourceNode, { level: GainNode; audition: boolean }>()
+  private settings = defaults
+  private test: 'sound' | 'silent' | 'scene' | null = null
+  private speech?: SpeechSynthesisUtterance
+  private exampleSpeech = false
+  private watchdog = 0
+  private duckTimer = 0
+  private duckUntil = 0
+  private softUntil = 0
+
+  private init() {
+    if (this.ctx) return this.ctx
+    const ctx = (this.ctx = new AudioContext())
+    this.master = ctx.createGain()
+    this.master.gain.value = 0
+    this.master.channelCountMode = 'explicit'
+    const limit = ctx.createDynamicsCompressor()
+    limit.threshold.value = -9
+    limit.knee.value = 6
+    limit.ratio.value = 6
+    limit.release.value = 0.16
+    this.master.connect(limit).connect(ctx.destination)
+    this.bed = ctx.createGain()
+    this.bed.gain.value = 0
+    this.interior = ctx.createGain()
+    this.interior.connect(this.master)
+    this.bed.connect(this.interior)
+    this.music = ctx.createGain()
+    this.machine = ctx.createGain()
+    this.music.connect(this.bed)
+    this.machine.connect(this.bed)
+    return ctx
+  }
+  private async read(file: string) {
+    const res = await fetch(import.meta.env.BASE_URL + 'sound/' + file)
+    if (!res.ok) throw Error('Audio unavailable')
+    return this.ctx!.decodeAudioData(await res.arrayBuffer())
+  }
+  private async load() {
+    const ctx = this.ctx!
+    void this.read('mechanisms.wav')
+      .then((buffer) => {
+        this.bank = material(buffer.getChannelData(0), buffer.sampleRate)
+        this.cache.clear()
+        const loop = rotor(this.bank)
+        this.shaft = ctx.createBuffer(1, loop.length, sampleRate)
+        this.shaft.getChannelData(0).set(loop)
+        this.drive(this.motors)
+      })
+      .catch(() => {}) // signal envelopes still function if a sample is absent
+    const tracks = await Promise.all(
+      ['continuum', 'chassis'].map(async (name) => {
+        const source = ctx.createBufferSource()
+        source.buffer = await this.read(name + '.mp3')
+        source.loop = true
+        source.connect(name === 'continuum' ? this.music! : this.machine!)
+        return source
+      }),
+    )
+    for (const source of tracks) source.start()
+  }
+  private stage?: Motor[]
+  scene(input: Motor[]) {
+    if (this.test !== 'scene') return
+    this.stage = input
+    this.drive(this.motors)
+  }
+  private attention: number[] = []
+  attend(slots: number[]) {
+    this.attention = slots
+    this.drive(this.motors)
+  }
+  private work(ctx: AudioContext, motors: Motor[]) {
+    const groups = processField(motors, this.attention)
+    const now = ctx.currentTime
+    for (const [key, v] of this.processes) {
+      if (groups.has(key)) continue
+      v.gain.gain.setTargetAtTime(0, now, 0.085)
+      v.source.stop(now + 0.49)
+      this.processes.delete(key)
+    }
+    for (const [key, g] of groups) {
+      let chain = this.processes.get(key)
+      if (!chain) {
+        let buffer = this.textures.get(g.kind)
+        if (!buffer) {
+          const pcm = processLoop(g.kind)
+          buffer = ctx.createBuffer(1, pcm.length, sampleRate)
+          buffer.getChannelData(0).set(pcm)
+          this.textures.set(g.kind, buffer)
+        }
+        const source = ctx.createBufferSource(),
+          gain = ctx.createGain(),
+          pan = ctx.createStereoPanner()
+        source.loop = true
+        source.buffer = buffer
+        source.playbackRate.value = g.speed * this.settings.warmth
+        gain.gain.value = 0
+        pan.pan.value = g.pan * this.settings.width
+        source.connect(gain).connect(pan).connect(this.bed!)
+        source.onended = () => {
+          source.disconnect()
+          gain.disconnect()
+          pan.disconnect()
+        }
+        source.start(now, g.pan > 0 ? 1.381 : 0.12)
+        chain = { source, gain, pan }
+        this.processes.set(key, chain)
+      }
+      chain.source.playbackRate.setTargetAtTime(g.speed * this.settings.warmth, now, 0.39)
+      chain.pan.pan.setTargetAtTime(g.pan * this.settings.width, now, 0.16)
+      chain.gain.gain.setTargetAtTime(g.level, now, 0.27)
+    }
+  }
+  drive(motors: Motor[]) {
+    this.motors = motors
+    const ctx = this.ctx
+    if (!ctx) return
+    const actors = this.settings.active && (!this.test || this.test === 'scene') ? (this.stage ?? motors) : []
+    this.work(ctx, actors)
+    if (!this.shaft) return
+    const groups = motorField(actors)
+    const now = ctx.currentTime
+    for (const [i, d] of this.drives) {
+      if (groups.has(i)) continue
+      d.gain.gain.setTargetAtTime(0, now, 0.075)
+      d.source.stop(now + 0.55)
+      this.drives.delete(i)
+    }
+    for (const [region, g] of groups) {
+      let d = this.drives.get(region)
+      if (!d) {
+        const source = ctx.createBufferSource(),
+          gain = ctx.createGain(),
+          pan = ctx.createStereoPanner(),
+          filter = ctx.createBiquadFilter()
+        source.buffer = this.shaft
+        source.loop = true
+        source.playbackRate.value = g.speed
+        pan.pan.value = g.pan
+        gain.gain.value = 0
+        filter.type = 'highpass'
+        filter.Q.value = 0.38
+        source.connect(filter).connect(gain).connect(pan).connect(this.bed!)
+        source.onended = () => {
+          source.disconnect()
+          filter.disconnect()
+          gain.disconnect()
+          pan.disconnect()
+        }
+        source.start(now, region * 0.123)
+        d = { source, gain, pan, filter }
+        this.drives.set(region, d)
+      }
+      d.source.playbackRate.setTargetAtTime(g.speed * this.settings.warmth, now, 0.36)
+      d.pan.pan.setTargetAtTime(g.pan * this.settings.width, now, 0.18)
+      d.filter.frequency.setTargetAtTime(30 + 500 * g.pressure, now, 0.24)
+      const close = this.attention.some((slot) => Math.round((bearing(slot) + 1) * 3.5) === region)
+      d.gain.gain.setTargetAtTime(g.level * (!this.attention.length ? 1 : close ? 1.65 : 0.37), now, 0.33)
+    }
+  }
+  // Unlock the eventual live sound field on the same deliberate gesture
+  // as the opening. No gameplay cues are started on the title screen.
+  prepareListening() {
+    try {
+      const ctx = this.init()
+      if (ctx.state !== 'running') void ctx.resume().catch(() => {})
+    } catch {
+      /* The captioned experience works without Web Audio. */
+    }
+  }
+  async mix(settings: Mix) {
+    if (this.settings.haptics && !settings.haptics) navigator.vibrate?.(0)
+    this.settings = settings
+    if (!this.ctx && !settings.active) return
+    const ctx = this.init()
+    if (settings.active) {
+      if (ctx.state !== 'running') await ctx.resume()
+      this.loaded ??= this.load().catch((e) => {
+        this.loaded = undefined
+        throw e
+      })
+    } else {
+      this.holdBreath(false)
+      this.contact?.release(true)
+      this.stop()
+      this.drive([])
+    }
+    this.update()
+    return this.loaded
+  }
+  private update() {
+    const ctx = this.ctx
+    if (!ctx) return
+    const { active, level, mono, ambience, balance } = this.settings
+    const now = ctx.currentTime
+    this.master!.channelCount = mono ? 1 : 2
+    this.master!.gain.setTargetAtTime(active && this.test !== 'silent' ? level : 0, now, 0.009)
+    this.music!.gain.setTargetAtTime(Math.cos((balance * Math.PI) / 2), now, 0.22)
+    this.machine!.gain.setTargetAtTime(1.6 * Math.sin((balance * Math.PI) / 2), now, 0.22)
+    const isolate = this.test && this.test !== 'scene'
+    const duck = this.duckUntil > now || !!this.speech
+    this.contact?.update(this.settings, duck)
+    const held = this.contact?.holding
+    this.bed!.gain.setTargetAtTime(
+      isolate ? 0 : ambience * (duck ? 0.24 : held ? 0.44 : 1),
+      now,
+      duck || isolate ? 0.021 : held ? 0.095 : 0.38,
+    )
+    if (!this.settings.voice && this.speech) this.hush()
+  }
+  private duck(sec: number) {
+    const ctx = this.ctx!
+    this.duckUntil = Math.max(this.duckUntil, ctx.currentTime + sec)
+    this.update()
+    window.clearTimeout(this.duckTimer)
+    this.duckTimer = window.setTimeout(
+      () => {
+        this.duckUntil = 0
+        this.update()
+      },
+      1000 * (this.duckUntil - ctx.currentTime) + 20,
+    )
+  }
+  training(test: 'sound' | 'silent' | 'scene' | null) {
+    this.contact?.release(true)
+    this.stop()
+    this.test = test
+    this.stage = test === 'scene' ? [] : undefined
+    this.drive(this.motors)
+    this.update()
+  }
+  get isolated() {
+    return !!this.test
+  }
+  // Keep hold gestures on their own bus. The listener may interrupt a scan
+  // for a live alert without tearing down any of the player's contacts.
+  private feedback() {
+    if (!this.ctx || !this.settings.active || this.test) return
+    if (!this.contact) {
+      this.contact = new ReachSound(this.ctx, this.interior!, this.settings)
+      this.contact.update(this.settings, this.duckUntil > this.ctx.currentTime || !!this.speech)
+    }
+    return this.contact
+  }
+  reach(hands: readonly Hand[], verb: Verb, phantom: boolean, outcome: Outcome) {
+    const contact = this.feedback()
+    if (!contact) return
+    const opening = !contact.holding
+    contact.reach(hands, verb, phantom, outcome)
+    if (opening) this.update()
+  }
+  hunger(hands: readonly Hand[], phantom = false, outcome: Outcome = 'unknown') {
+    const contact = this.feedback()
+    if (!contact) return
+    const opening = !contact.holding
+    contact.reach(hands, 'Extract', phantom, outcome, true)
+    if (opening) this.update()
+  }
+  get hungerTime() {
+    return this.contact?.time ?? 0
+  }
+  answerLight(watts: number) {
+    this.feedback()?.answer(watts)
+    this.update()
+  }
+  releaseReach(quiet = false) {
+    if (!this.contact) return
+    const held = this.contact.holding
+    this.contact.release(quiet)
+    if (held) this.update()
+  }
+  reachEvent(event: ReachEvent, slot: number) {
+    if (
+      event === 'visitor' ||
+      event === 'lost' ||
+      event === 'recovery' ||
+      event === 'power' ||
+      event === 'charge'
+    )
+      this.play(event, slot)
+    else this.feedback()?.event(event, slot)
+  }
+  play(kind: Effect, slot: number, example = false, volume = 1) {
+    if (!this.ctx || !this.settings.active || this.test === 'silent' || (!example && this.test)) return
+    const ctx = this.ctx
+    const ui = kind === 'touch' || kind === 'beat'
+    if (ui && ctx.currentTime < this.softUntil && !(kind === 'beat' && this.contact?.holding)) return
+    if (!ui) {
+      this.duck(0.94)
+      this.softUntil = ctx.currentTime + 0.8
+    }
+    if (!ui && this.settings.haptics && !this.test && navigator.vibrate) {
+      const mark = Array.from({ length: taps(slot) }, () => [20, 46]).flat()
+      mark[mark.length - 1] += 218 - taps(slot) * 66
+      const texture: Partial<Record<Effect, number[]>> = {
+        charge: [52, 245, 52],
+        power: [230, 32, 80],
+        lost: [110, 164, 74, 198, 32],
+        visitor: [27, 102, 44, 73, 150],
+        work: [22, 105, 22, 105, 22, 105, 22, 105, 22, 105, 22],
+        damage: [74, 130, 74, 130, 74],
+        recovery: [110],
+        done: [44],
+        ready: [68],
+        mine: [41, 188, 41, 127, 41, 74, 41],
+        mined: [39, 154, 39, 96, 39, 136, 93],
+        refine: [280, 32, 113],
+        refined: [222, 87, 42],
+        paired: [35, 111, 35, 94, 211],
+        raid: [71, 165, 71],
+        raidWon: [71, 165, 71, 159, 42],
+        raidLost: [71, 165, 71, 159, 196],
+        generation: [80, 34, 217],
+        stalled: [67, 153, 33],
+      }
+      navigator.vibrate(mark.concat(texture[kind] || []))
+    }
+    const key = kind + '/' + slot
+    let buffer = this.cache.get(key)
+    if (!buffer) {
+      const samples = renderEffect(kind, slot, this.bank)
+      buffer = ctx.createBuffer(1, samples.length, sampleRate)
+      buffer.getChannelData(0).set(samples)
+      if (this.cache.size >= 96) this.cache.delete(this.cache.keys().next().value!)
+      this.cache.set(key, buffer)
+    }
+    const source = ctx.createBufferSource(),
+      panner = ctx.createStereoPanner(),
+      level = ctx.createGain()
+    source.buffer = buffer
+    if (!ui) source.playbackRate.value = this.settings.pitch
+    const pan = ui || kind === 'yes' || kind === 'no' ? 0 : bearing(slot) * this.settings.width
+    const t = ctx.currentTime + 0.012
+    panner.pan.value = pan
+    if (kind === 'visitor' || kind === 'arrival' || kind === 'fleet' || kind === 'raid') {
+      const away = kind === 'fleet' || kind === 'raid'
+      panner.pan.setValueAtTime(away ? pan * 0.52 : pan, t + 0.24)
+      panner.pan.linearRampToValueAtTime(away ? pan : pan * 0.52, t + 0.93)
+    }
+    level.gain.value = volume
+    source.connect(level).connect(panner).connect(this.master!)
+    this.playing.set(source, { level, audition: example })
+    source.onended = () => {
+      this.playing.delete(source)
+      source.disconnect()
+      level.disconnect()
+      panner.disconnect()
+    }
+    source.start(t)
+  }
+  stop(examplesOnly = false) {
+    if (!examplesOnly || this.exampleSpeech) this.hush()
+    if (this.settings.haptics) navigator.vibrate?.(0)
+    if (!this.ctx) return
+    const time = this.ctx.currentTime
+    for (const [s, { level, audition }] of this.playing)
+      if (!examplesOnly || audition) {
+        level.gain.setTargetAtTime(0, time, 0.005)
+        s.stop(time + 0.03)
+      }
+  }
+  say(text: string, done?: () => void) {
+    const voice = localVoice()
+    if (!voice || !this.settings.active || !this.settings.voice || this.test === 'silent') {
+      return false
+    }
+    this.hush()
+    const utterance = new SpeechSynthesisUtterance(text)
+    this.speech = utterance
+    this.exampleSpeech = !done || !!this.test
+    utterance.voice = voice
+    utterance.lang = voice.lang
+    utterance.volume = this.settings.level
+    utterance.rate = 1
+    this.update()
+    const finish = () => {
+      if (this.speech !== utterance) return
+      this.speech = undefined
+      window.clearTimeout(this.watchdog)
+      this.update()
+      done?.()
+    }
+    utterance.onend = utterance.onerror = finish
+    window.speechSynthesis.speak(utterance)
+    this.watchdog = window.setTimeout(finish, Math.max(5300, text.length * 110))
+    return true
+  }
+  hush() {
+    if (!this.speech) return
+    this.speech = undefined
+    window.clearTimeout(this.watchdog)
+    window.speechSynthesis.cancel()
+    this.update()
+  }
+}
+export const sound = new SoundField()
+export const audition = (kind: Effect, slot: number) => sound.play(kind, slot, true)
+export const cancelAuditions = () => sound.stop(true)

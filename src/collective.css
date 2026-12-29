@@ -1,0 +1,313 @@
+.collective {
+  font:
+    14px/1.5 Manrope,
+    sans-serif;
+  color: var(--white);
+  --ink: #b8c3cb;
+  container-type: inline-size;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.collective :is(.co-heading, .co-tabs, .co-actions, .co-pair, .co-bar, .co-balance, h5) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.collective :is(.co-heading, .co-bar, .co-balance) {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.collective .co-heading label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(360px, 100%);
+  flex: 1;
+  margin: 0;
+}
+.collective :is(select, input:not([type='range'])) {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: #0c1016;
+  color: var(--white);
+  padding: 9px 11px;
+  font: 13px/1.5 var(--head);
+}
+.collective input[type='range'] {
+  display: block;
+  width: 100%;
+  accent-color: var(--hot);
+  margin: 14px 0;
+}
+.collective :is(input, select):focus-visible {
+  outline: 1px solid var(--ice);
+}
+.collective h3,
+.collective h4,
+.collective h5 {
+  font-family: var(--head);
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  margin: 0;
+  line-height: 1.2;
+}
+.collective h3 {
+  font-size: 29px;
+  margin: 4px 0 0;
+}
+.collective h4 {
+  font-size: 20px;
+}
+.collective h5 {
+  margin: 18px 0 0;
+  font-size: 16px;
+}
+.collective h5:first-child {
+  margin-top: 0;
+}
+.collective h5 svg,
+.collective .co-actions svg {
+  width: 16px;
+  height: 16px;
+  color: var(--ice);
+}
+.collective :is(p, label) {
+  font-size: 13px;
+  color: var(--ink);
+  margin: 9px 0 15px;
+  line-height: 1.58;
+}
+.collective label {
+  display: grid;
+  gap: 6px;
+}
+.collective label,
+.collective small {
+  font: 11px/1.5 var(--mono);
+  letter-spacing: 0.025em;
+  color: var(--ink);
+}
+.collective small {
+  display: block;
+}
+.collective p:last-child {
+  margin-bottom: 0;
+}
+.collective .co-heading small,
+.collective .co-info,
+.collective .co-bar small {
+  color: var(--ice);
+}
+.collective [aria-pressed='true'] {
+  color: var(--bright);
+}
+.collective .co-tabs {
+  border-bottom: 1px solid var(--line);
+  gap: 20px;
+  margin: 14px 0 24px;
+}
+.collective .co-tabs button,
+.collective .co-actions button,
+.collective .co-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font: 500 13px/1.3 var(--head);
+  min-height: 36px;
+}
+.collective .co-tabs button {
+  border-bottom: 2px solid transparent;
+  padding: 11px 2px;
+}
+.collective .co-tabs [aria-pressed='true'] {
+  border-color: var(--hot);
+}
+.collective .co-button,
+.collective .co-actions button {
+  color: #c7d3d9;
+  border: 1px solid var(--line);
+  padding: 8px 11px;
+  border-radius: 5px;
+  background: #ffffff03;
+}
+.collective :is(.co-button, .co-actions button):is(:hover:not(:disabled), [aria-pressed='true']) {
+  color: var(--bright);
+  background: #ff99570e;
+  border-color: #ffa26370;
+}
+.collective .co-actions {
+  gap: 6px;
+  margin: 12px 0;
+  flex-wrap: wrap;
+}
+.collective .co-pair > * {
+  flex: 1;
+  min-width: 0;
+}
+.collective .co-pair b {
+  font: 500 18px var(--head);
+}
+.collective .co-pair {
+  align-items: stretch;
+}
+.collective .co-layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(20px, 4cqw, 40px);
+}
+.collective .co-layout section {
+  min-width: 0;
+}
+.collective .co-layout section + section {
+  padding-left: clamp(20px, 4cqw, 40px);
+  border-left: 1px solid var(--line);
+}
+.collective .co-list {
+  margin: 10px 0;
+  max-height: 226px;
+  overflow-y: auto;
+  scrollbar-color: #526275 transparent;
+  scrollbar-width: thin;
+}
+.collective .co-list button {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px;
+  width: 100%;
+  border-bottom: 1px solid var(--line);
+  font: 500 15px var(--head);
+}
+.collective .co-list span {
+  flex: 1;
+}
+.collective .co-list button[aria-pressed='true'] {
+  background: linear-gradient(90deg, #ff995718, transparent);
+  box-shadow: inset 2px 0 var(--hot);
+}
+.collective .co-mark {
+  height: 33px;
+  width: 33px;
+}
+.collective .co-call {
+  margin: 14px 0 0;
+  padding: 16px 18px;
+  border-radius: 6px;
+  border: 1px solid #a6dee823;
+  background: linear-gradient(105deg, #7fd7d10b, transparent);
+}
+.collective .co-call p {
+  margin: 8px 0;
+}
+.collective .co-call .co-button {
+  margin-top: 6px;
+}
+.collective .co-call h5 svg {
+  color: var(--bright);
+}
+.collective details {
+  font-size: 13px;
+  border-top: 1px solid var(--line);
+  margin: 12px 0;
+}
+.collective summary {
+  padding: 11px 0;
+  color: var(--ice);
+  cursor: pointer;
+}
+.collective details .co-button {
+  margin: 0 6px 6px 0;
+}
+.collective .co-balance {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.collective .co-balance strong {
+  font: 500 29px/1.15 var(--head);
+  letter-spacing: -0.04em;
+  color: var(--ice);
+}
+.collective .co-promises {
+  margin: 22px 0 0;
+  padding: 15px 0 0;
+  border-top: 1px solid var(--line);
+}
+.collective .co-promises .co-bar {
+  margin-top: 12px;
+}
+.collective .co-map {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  background: radial-gradient(ellipse, #42556a28, transparent 77%);
+}
+.collective .co-map button {
+  display: grid;
+  justify-items: center;
+  padding: 6px 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+}
+.collective .co-map svg {
+  width: 56px;
+  color: var(--ice);
+}
+.collective .co-map button[aria-pressed='true'] {
+  border-color: #ff995755;
+  background: #ff995707;
+}
+.collective .co-map button[aria-pressed='true'] svg {
+  color: var(--bright);
+}
+.collective .co-map span {
+  font: 11px var(--mono);
+  margin-top: 5px;
+  color: var(--bright);
+}
+@container (width<690px) {
+  .collective .co-layout {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+  .collective .co-layout section + section {
+    padding: 18px 0 0;
+    border-left: none;
+    border-top: 1px solid var(--line);
+  }
+  .collective .co-tabs {
+    gap: 8px;
+    justify-content: space-between;
+    margin: 9px 0 18px;
+  }
+  .collective .co-tabs button {
+    font-size: 12px;
+    padding-inline: 0;
+    gap: 3px;
+  }
+  .collective .co-tabs svg {
+    display: none;
+  }
+  .collective .co-heading label {
+    flex-basis: 100%;
+    max-width: none;
+  }
+  .collective .co-actions button {
+    font-size: 12px;
+    padding-inline: 7px;
+  }
+}
+@container (width<340px) {
+  .collective .co-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+  }
+  .collective .co-tabs button {
+    justify-content: center;
+  }
+}
+.collective .co-heading label {
+  white-space: nowrap;
+}

@@ -1,0 +1,360 @@
+.ac4-room {
+  width: min(92%, 1120px);
+  margin: auto;
+  padding: clamp(21px, 4vh, 48px) 0 60px;
+  color: #f2f4ed;
+  --ash: #a5b8bf;
+  --line: #bed5e134;
+  font: 15px/1.55 var(--head);
+  overflow-wrap: anywhere;
+}
+.ac4-room h2,
+.ac4-room h3 {
+  font-weight: 500;
+  letter-spacing: -0.05em;
+  line-height: 1.12;
+  margin: 8px 0;
+}
+.ac4-room h2 {
+  font-size: clamp(32px, 4vw, 54px);
+}
+.ac4-room h3 {
+  font-size: clamp(23px, 2.65vw, 34px);
+}
+.ac4-room small,
+.ac4-room span,
+.ac4-room pre {
+  font: 12px/1.5 var(--mono);
+}
+.ac4-room small {
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.ac4-room span,
+.ac4-room p {
+  color: var(--ash);
+}
+.ac4-room p {
+  font-size: 14px;
+  margin: 12px 0 18px;
+  max-width: 920px;
+}
+.ac4-row,
+.ac4-buttons,
+.ac4-console {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.ac4-row {
+  justify-content: space-between;
+}
+.ac4-room button,
+.ac4-room select,
+.ac4-room input:not([type='checkbox'], [type='range'], [type='file']) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border-radius: 5px;
+  border: 1px solid var(--line);
+  padding: 9px 14px;
+  color: #d2dfe3;
+  background: #0e161acc;
+  font: 500 14px/1.38 var(--head);
+  max-width: 100%;
+  min-width: 0;
+  min-height: 42px;
+}
+.ac4-room button svg {
+  flex-shrink: 0;
+}
+.ac4-room button:not(:disabled):hover,
+.ac4-room button[aria-pressed='true'],
+.ac4-room .ac4-play {
+  color: var(--sea);
+  border-color: #a5fbe08c;
+  background: #122723;
+}
+.ac4-room input[hidden] {
+  display: none;
+}
+.ac4-room input[type='checkbox'] {
+  accent-color: var(--sea);
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+.ac4-room input[type='range'] {
+  accent-color: var(--gold);
+  width: 100%;
+  margin: 5px 0 0;
+  grid-column: 1/-1;
+}
+.ac4-room button:disabled {
+  opacity: 0.52;
+}
+.ac4-room label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  min-width: 0;
+}
+.ac4-field {
+  margin: 24px 0;
+  background:
+    radial-gradient(ellipse 50% 60% at 8% 30%, #ff9f5c12, transparent),
+    radial-gradient(ellipse 50% 60% at 92% 30%, #8af2e714, transparent);
+  border-top: 1px solid var(--line);
+}
+.ac4-read {
+  display: grid;
+  grid-template-columns: 1fr 0.8fr 1fr;
+  padding: clamp(16px, 4vh, 40px) 0 4px;
+  gap: 8px;
+  text-align: left;
+  align-items: center;
+}
+.ac4-read > div:nth-child(2) {
+  text-align: right;
+}
+.ac4-read > div:nth-child(2) small {
+  color: var(--sea);
+}
+.ac4-seam {
+  grid-column: 2;
+  grid-row: 1;
+  text-align: center;
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+}
+.ac4-seam small {
+  color: var(--ash);
+}
+.ac4-seam strong {
+  font: 500 clamp(19px, 2vw, 26px) var(--head);
+  letter-spacing: -0.035em;
+}
+.ac4-seam[data-conflict='true'] strong {
+  color: #ffa397;
+}
+.ac4-traces {
+  width: 100%;
+  display: block;
+  overflow: hidden;
+}
+.ac4-events {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  border-block: 1px solid var(--line);
+}
+.ac4-events button {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  border: 0;
+  border-radius: 0;
+  border-bottom: 1px solid transparent;
+  background: none;
+  padding: 9px 1px;
+}
+.ac4-events button strong {
+  font: 11px var(--mono);
+  letter-spacing: 0.06em;
+  color: var(--gold);
+}
+.ac4-events button span {
+  font-size: 11px;
+}
+.ac4-console {
+  margin: 22px 0 12px;
+}
+.ac4-console label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 3px;
+  flex: 1;
+  min-width: 120px;
+  margin: 0 10px;
+}
+.ac4-console button {
+  flex: 0 1 auto;
+}
+.ac4-files {
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+}
+.ac4-files [role='status'] {
+  color: #ffbb97;
+  margin-bottom: 8px;
+}
+.ac4-absent {
+  padding: 9vh 0 7vh;
+  text-align: center;
+  color: var(--sea);
+}
+.ac4-absent p {
+  margin-inline: auto;
+}
+.ac4-edit {
+  margin-top: 18px;
+}
+.ac4-inputs {
+  display: grid;
+  grid-template-columns: 1fr 1.35fr 1fr 1fr 1fr;
+  gap: 12px;
+}
+.ac4-inputs label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+}
+.ac4-pick {
+  display: grid;
+  grid-template-columns: 1.2fr 2.3fr 1fr 1.1fr;
+  align-items: center;
+  gap: 10px;
+  border-top: 1px solid var(--line);
+  padding: 9px 0;
+}
+.ac4-pick select:disabled,
+.ac4-pick input:disabled {
+  opacity: 0.64;
+}
+.ac4-review {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  padding: 20px 0;
+  border-block: 1px solid var(--line);
+  margin: 20px 0;
+}
+.ac4-review pre {
+  background: #0b151a;
+  padding: 14px;
+  color: #b8e9de;
+  white-space: pre-wrap;
+  max-height: 274px;
+  overflow: auto;
+  margin: 7px 0;
+}
+.ac4-review > div {
+  min-width: 0;
+}
+.ac4-review .ac4-buttons {
+  margin-top: 15px;
+}
+@media (max-width: 850px) {
+  .ac4-console {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .ac4-room button {
+    padding-inline: 9px;
+  }
+  .ac4-inputs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .ac4-pick {
+    grid-template-columns: 1fr 1.7fr 1fr 1fr;
+  }
+  .ac4-review {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 635px) {
+  .ac4-room {
+    width: 92%;
+    padding-top: 16px;
+  }
+  .ac4-room p {
+    font-size: 13px;
+  }
+  .ac4-room button {
+    font-size: 13px;
+    padding-inline: 7px;
+  }
+  .ac4-room h3 {
+    font-size: 21px;
+  }
+  .ac4-room h2 {
+    font-size: 30px;
+  }
+  .ac4-room small,
+  .ac4-room span {
+    font-size: 10px;
+  }
+  .ac4-room .ac4-row {
+    gap: 2px;
+  }
+  .ac4-field {
+    margin: 15px 0;
+  }
+  .ac4-read {
+    grid-template-columns: 1fr 1fr;
+  }
+  .ac4-seam {
+    grid-column: 1/-1;
+    grid-row: 2;
+    gap: 1px;
+  }
+  .ac4-events button {
+    font-size: 11px;
+    line-height: 1.25;
+    display: grid;
+    justify-items: center;
+    grid-template-rows: 16px 2.55em 2.7em;
+    text-wrap: balance;
+    padding: 7px 2px;
+  }
+  .ac4-room .ac4-events button span {
+    font-size: 9px;
+    letter-spacing: -0.06em;
+    overflow-wrap: anywhere;
+  }
+  .ac4-console {
+    margin-top: 12px;
+    gap: 6px;
+  }
+  .ac4-console label {
+    margin: 6px;
+  }
+  .ac4-buttons {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .ac4-inputs,
+  .ac4-pick {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ac4-pick select {
+    grid-row: 2;
+    grid-column: 1/-1;
+  }
+  .ac4-pick input[type='number'] {
+    grid-row: 3;
+    grid-column: 1/-1;
+    width: 100%;
+  }
+  .ac4-pick label {
+    font-size: 13px;
+  }
+}
+@media (max-width: 428px) {
+  .ac4-events {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .ac4-events button {
+    grid-template-rows: auto auto auto;
+  }
+  .ac4-console button svg,
+  .ac4-buttons button svg {
+    display: none;
+  }
+}
