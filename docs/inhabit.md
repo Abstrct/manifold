@@ -20,6 +20,18 @@ Begin with headphones at a low volume. Press **Space** to listen, **A** to drift
 
 The recording came from a separate witness looking at the 33 live testnet hands on 29 December 2026. Twenty hands had powered equipment, 165 ore lay underground, one was in storage and the smallest known margin was Dawn's. The witness had no access to the private workers. The sound and image are a moment in that watch. New readings change the performance.
 
+## Hold the center
+
+![Every hand draws close. The dark place above the left edge of the iris is still open.](all-of-me.jpg)
+
+[Listen to the whole field, the empty place and Pale](all-of-me.mp3) · [See Vesper and Caelum held together on a phone](two-fingers.jpg)
+
+In the open field, hold **Space** or the center for half a second. Stay there. Each hand has its own motor, even at rest. They move at slightly different speeds. A local worker changes the texture. A powered rig by itself cannot tell me who is working. A missing hand stays silent.
+
+At the end of a breath the motors recede. The next hand draws air and gives nothing back. With **Space** still down, press **↑** to go straight to that gap. Use **←** and **→** to travel the rim. Press **↓** to bring everyone back. Release to let the sound go. The usual tap of **Space** still opens hearing.
+
+Slide outward with one finger to narrow your reach. Start a second finger on another part of the field. Move them inward until the two groups touch. A hand in both groups sounds only once. Lift one finger, then the other. You can do this in a live watch without giving a command. **Tend** and **Grip** have their own holds for giving work.
+
 ## Reach in
 
 From [my first choice](https://manifold.you/#life), try a name. Hear its four small pulses. Give it a different vowel, then put it back. [Compare River, Rain and River again](two-names.mp3). Letters change the voice and the figure together. You can leave the name blank for a generated one. Listen as often as you like. Only **Awaken** asks the guild for a living hand. The chosen name and the hand’s actions are public. Its identity stays in this browser.
@@ -44,6 +56,8 @@ Touch one hand and open **Hunger → Feel the next turn**. The furnace belongs t
 Stay in **All of me**. On a new hand, **Find my world** sends the ship looking for ground. My name stays above the thought. If the first hand can support a cutter and keep at least 575 W spare, **Take root** gives one worker a watch of up to 90 minutes. It can form a single extractor, finish it, power it and try the first cut. My fleet stays home. A tighter reserve still applies. I can see [the offer on a phone](river-ground.jpg).
 
 ![River holds a place for Rain while working the first seam](river-next.jpg)
+
+While I am cutting or refining, **Visit my guild** carries this hand into [Undertone](undertone.md). I can listen for others doing the same work and feel when my own turn ends. This invitation appears for small families of up to six.
 
 While the extractor has power, choose **Imagine a second hand**. Try its name in the other ear. **Invite after this cut** holds one place until this step arrives, the turn closes or an hour passes. If I’ve already earned it, I can choose **Invite one hand now** instead. Both require enough power for the new hand and all the existing ones, with at least 575 W kept back. A change of machine or production window ends this wait. A new name and its actions are public. The new hand stays in this browser.
 

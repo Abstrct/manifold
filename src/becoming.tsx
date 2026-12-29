@@ -30,6 +30,7 @@ import Inheritance from './inheritance'
 import { useInvitation } from './invitation'
 import { useCarriedBirth } from './carried-birth'
 import { CarriedEar, useCalmEar } from './carried-ear'
+import { FirstGuildBridge } from './first-guild'
 import Predation from './predation'
 import Temperament from './temperament'
 import Autonomy from './autonomy'
@@ -196,7 +197,9 @@ export default function Becoming({ room, quiet, message, toggleSound }: Props) {
     )
   return (
     <CarriedEar m={m} room={room}>
-      {field}
+      <FirstGuildBridge room={room} carrying={!!thread}>
+        {field}
+      </FirstGuildBridge>
     </CarriedEar>
   )
 }

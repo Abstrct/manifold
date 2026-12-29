@@ -2,6 +2,18 @@
 
 Open **Undertone** from Inhabit, Accord or the room menu. Choose a linked hand to hear the work its guild can see. Without a link, select the public power of SN Corp or Orbital Hydro. **Listen for 5 min** starts sound. **Watch silently** leaves the rest of Manifold’s audio alone. Entering the room starts neither watch.
 
+## While a cut is forming
+
+In **Inhabit**, look for **Visit my guild** in All of me or Hunger. It appears for up to six linked hands when one is actively extracting or refining at home. Touch a working hand to follow that one. The invitation stays out of the way during alerts, hands-on controls and Dreaming.
+
+The visit carries the working hand into Undertone. Its name, current step and a place for a new credit remain above the field. The hand keeps working under its existing instructions. You can wait here without starting a watch. If the selected link changes guilds or disappears, choose a source before listening again.
+
+For a comparison, choose **Watch silently** or **Listen for 5 min**. If another unmuted hand has the same kind of work listed, choose **Isolate cuts** or **Isolate heat**. One long breath below belongs to your local turn. Two shorter breaths above belong to the matching tasks on the guild page. One player can own several of those tasks. **Full sample** returns to the ordinary field.
+
+Listen for your side to fall quiet. That can happen before a result is known. A fresh reading from the same hand, world and rig must show a new credit in this window and the expected step. The time shown is when the reading began. A final cut or heat only shows its yield when adjacent balances also agree within 105 seconds. A quiet machine, an old reading or a change in the guild list can never supply that evidence.
+
+**Inhabit** takes you back. Leaving Undertone or reloading releases this short memory. It uses the hand readings already arriving, starts no other requests, and saves nothing to the device.
+
 ## Find the boundary
 
 Close your eyes. A short breath in the center follows the ratio of total draw to capacity across guild members. A single sound on the left belongs to your hands. Two shorter breaths on the right belong to other players. The distinction survives mono playback. The textures come from the same machinery you hear in the rest of Manifold.
@@ -62,3 +74,5 @@ The public request uses `GET /api/guild/{guild_id}/power/stats` with credentials
 Run `node --test tests/undertone.spec.mjs tests/undertone-view.spec.mjs` for synthetic coverage of identity scoping, power units, time and model checks, missing evidence, the two sound envelopes, cancellation and mobile layouts. The browser uses invented players, intercepted requests and an audio sink. Physical headphone playback and live guild availability require separate observation.
 
 Run `node --test tests/undertone-pattern.spec.mjs tests/undertone-view.spec.mjs` for the watch exercise. Synthetic checks cover clock boundaries, distinct callers, changed starts, silence and gaps, public draw, confidence, mono signatures, keyboard practice, a 100-task sample, privacy and unchanged request counts.
+
+Run `node --test tests/first-guild.spec.mjs tests/first-guild-view.spec.mjs` for the Inhabit visit. Synthetic tests cover both rigs, missing evidence, an empty or lingering queue, exact hand selection, a lost link, the two listening directions, a credit without a watch, keyboard navigation, touch and narrow screens.

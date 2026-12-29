@@ -22,6 +22,8 @@ import {
 } from './undertone-model'
 import { useSweep, sweep } from './undertone-sound'
 import { useCalmEar } from './carried-ear'
+import { FirstGuildHome, useFirstGuild } from './first-guild'
+import { parallel, type Crossing } from './first-guild-model'
 import { useWatch } from './undertone-watch'
 import UndertoneField from './undertone-field'
 import Focus from './undertone-focus'
@@ -43,6 +45,8 @@ const list = (key: string) => {
 }
 type Room = { being: Being; quiet: boolean }
 type Choice = {
+  home?: Crossing
+  blocked: boolean
   voice?: Voice
   guild: Guild
   voices: Voice[]
@@ -53,6 +57,7 @@ type Choice = {
 
 export default function Undertone({ being, quiet }: Room) {
   const { m, hands, linked } = being
+  const home = useFirstGuild(being)
   const [, sync] = useState(0)
   useEffect(() => {
     const changed = (e: StorageEvent) => {
@@ -63,18 +68,27 @@ export default function Undertone({ being, quiet }: Room) {
   }, [])
   const allowed = linked && !m.preview
   const voices: Voice[] = allowed
-    ? m.identities.flatMap((i) => {
+    ? m.identities.flatMap((i, index) => {
         const guild = i.guildId,
           id = i.playerId,
           p = m.state.bodies[id]
         if (!handId(id) || !guildId(guild) || i.wallet !== 'guest' || (p && p.guildId !== guild)) return []
-        return [{ id, name: hands.find((h) => h.id === id)?.name || id, guild }]
+        const label = hands.find((h) => h.id === id)
+        const name = label?.name && label.name !== id ? label.name : 'Hand ' + ((label?.slot ?? index) + 1)
+        return [{ id, name, guild }]
       })
     : []
-  const [selected, choose] = useState('')
-  const choice = selected || voices[0]?.id || (guildId(m.state.player?.guildId) ? m.state.player.guildId : '0-5')
-  const voice = voices.find((v) => v.id === choice)
-  const guild = voice?.guild || (guildId(choice) ? choice : '0-5')
+  const [selected, select] = useState<Voice | Guild | undefined>(home?.voice)
+  function choose(id: string) {
+    const next = guildId(id) ? id : voices.find((v) => v.id === id)
+    if (next) select(next)
+  }
+  const source = selected ?? voices[0] ?? (guildId(m.state.player?.guildId) ? m.state.player.guildId : '0-5')
+  const choice = guildId(source) ? source : source.id
+  const guild = guildId(source) ? source : source.guild
+  const voice = voices.find((v) => v.id === choice && v.guild === guild)
+  // A lost hand is never silently replaced with another voice or public grid.
+  const blocked = !voice && !guildId(source)
   const muted = new Set(voice ? list('voices.' + voice.id + '.' + guild + '.muted') : [])
   const family = new Set([...m.identities.map((i) => i.playerId), ...list('bodyBearings')])
   // A link, roster, source or muted contact changing ends the old visit.
@@ -88,17 +102,17 @@ export default function Undertone({ being, quiet }: Room) {
     'muted',
     ...muted,
   ].join('/')
-  return <Visit key={key} {...{ being, quiet, voice, guild, voices, choose, muted, family }} />
+  return <Visit key={key} {...{ being, quiet, home, blocked, voice, guild, voices, choose, muted, family }} />
 }
 
-function Visit({ being, quiet, voice, guild, voices, choose, muted, family }: Room & Choice) {
+function Visit({ being, quiet, home, blocked, voice, guild, voices, choose, muted, family }: Room & Choice) {
   const { m, linked } = being,
     h = m.hearing
   const [layer, select] = useState<Layer>('both')
   const [solo, focus] = useState<Kind>()
   const [listen, hear] = useState(false)
   const [wide, expand] = useState(false)
-  const [pinned, pinHand] = useState(false)
+  const [pinned, pinHand] = useState<'queue' | 'turn'>()
   const [detail, probe] = useState(false)
   const [summary, summarize] = useState<Calibration>()
   const visit = useWatch(muted),
@@ -107,19 +121,29 @@ function Visit({ being, quiet, voice, guild, voices, choose, muted, family }: Ro
   const local = physical(linked && !m.preview ? being.hands.map((h) => h.body) : [], guild, now)
   const group = visit.guild
   const jobs = group ? divide(group, family, muted) : undefined
-  const follow = pinned && !!hand && !!jobs
-  const within = follow ? hand.jobs : jobs?.within || hand?.jobs || (local.reached ? local.jobs : undefined)
+  const ownWork = hand && counts(hand.jobs)
+  const follow = pinned === 'queue' && !!hand && !!jobs
+  // Losing the chosen hand's queue must not put a sibling in its place.
+  const within = pinned ? hand?.jobs : jobs?.within || hand?.jobs || (local.reached ? local.jobs : undefined)
   const beyond = jobs?.beyond
-  const pulse = { within: within && counts(within), beyond: beyond && counts(beyond), power }
-  const near = total(pulse.within),
-    far = total(pulse.beyond)
+  const pair = parallel(home, voice, beyond)
+  const paired = pinned === 'turn' && !!pair && !!rule
+  const pulse = {
+    within: paired ? pair.local : within && counts(within),
+    beyond: beyond && counts(beyond),
+    power,
+  }
+  const near = solo ? pulse.within?.[solo] : total(pulse.within),
+    far = solo ? pulse.beyond?.[solo] : total(pulse.beyond)
   const field = projected(pulse, layer, solo)
   const audible = !!rule && listen && h.active && !h.mix.still
   const until = rule ? rule.at + span : 0
   const { current, failed } = useSweep(h, field, audible && !detail ? until : 0)
   const active = !!rule
   useCalmEar(m, !detail && (!active || (audible && !solo && !pinned && layer === 'both')))
-  const localOnly = !jobs && !hand
+  const localOnly = !jobs && !hand && !pinned
+  const localCount = (k: Kind) =>
+    (paired && pair.aim !== k) || (localOnly && k === 'RAID') ? undefined : pulse.within?.[k]
   const pin = voice && being.hands.find((h) => h.id === voice.id)?.body
   const made =
     pin?.structs.filter((s) => {
@@ -135,7 +159,11 @@ function Visit({ being, quiet, voice, guild, voices, choose, muted, family }: Ro
         ? 'I hear no other hands in this reading.'
         : 'I sense work in ' + plural(known, 'other hand') + '.'
   const title = !active
-    ? 'Beyond my own pulse.'
+    ? pair?.working
+      ? pair.aim === 'MINE'
+        ? 'Can I hear another cutter?'
+        : 'Can I hear another refinery?'
+      : 'Beyond my own pulse.'
     : !sampled
       ? 'Listening past my hands…'
       : outside ||
@@ -146,7 +174,7 @@ function Visit({ being, quiet, voice, guild, voices, choose, muted, family }: Ro
             : local.reached
               ? 'I still feel my own hands.'
               : 'The signal slips away.')
-  const nearTitle = group && !follow ? 'Within · guild sample' : hand ? ownName : 'My frames & rigs'
+  const nearTitle = pinned ? ownName : group ? 'Within · guild sample' : hand ? ownName : 'My frames & rigs'
   const fieldName = group
     ? 'Guild sample'
     : hand
@@ -165,12 +193,13 @@ function Visit({ being, quiet, voice, guild, voices, choose, muted, family }: Ro
       hear(false)
       expand(false)
       probe(false)
-      pinHand(false)
+      pinHand(undefined)
       select('both')
       focus(undefined)
     }
   }, [active])
   function start(audio: boolean) {
+    if (blocked) return
     if (audio && !h.active) h.enable()
     focus(undefined)
     select('both')
@@ -195,26 +224,58 @@ function Visit({ being, quiet, voice, guild, voices, choose, muted, family }: Ro
               ' · ' +
               (current.side === 'within' ? 'one breath' : 'two breaths') +
               ' · ' +
-              plural(current.count, 'task')
+              plural(current.count, paired && current.side === 'within' ? 'turn' : 'task')
           : h.scanning || h.relayGate.speaking || (h.caption?.priority || 0) >= 70
             ? 'I yield to my hands.'
             : 'Listening…'
   const mast = (
-    <header>
-      <div className="be-brow">
-        <i className={active && sampled && (group || hand || power) ? 'be-lit' : ''} />
-        Undertone <span>/</span> {guildName(guild)}
-      </div>
-      {active && (
-        <div className="un-time">
-          <time>{clock(until - now)}</time>
-          <button type="button" className="be-link" onClick={visit.stop}>
-            <Square size={14} />
-            End watch
-          </button>
+    <>
+      <header>
+        <div className="be-brow">
+          <i className={active && sampled && (group || hand || power) ? 'be-lit' : ''} />
+          Undertone <span>/</span> {guildName(guild)}
         </div>
+        {active && (
+          <div className="un-time">
+            <time>{clock(until - now)}</time>
+            <button type="button" className="be-link" onClick={visit.stop}>
+              <Square size={14} />
+              End watch
+            </button>
+          </div>
+        )}
+      </header>
+      {home && (
+        <FirstGuildHome home={home} back={() => m.open('inhabit')}>
+          {!detail && pair && ((pair.working && pair.peers !== undefined) || paired) && (
+            <div className="fg-compare">
+              <small>
+                {pair.peers !== undefined
+                  ? labels[pair.aim] +
+                    ' · ' +
+                    (pair.peers ? plural(pair.peers, 'other hand') : 'no other hands') +
+                    ' in this sample.'
+                  : 'I can’t match both readings now.'}
+              </small>
+              {(!!pair.peers || paired) && (
+                <button
+                  type="button"
+                  aria-pressed={paired}
+                  className="be-link"
+                  onClick={() => {
+                    pinHand(paired ? undefined : 'turn')
+                    select('both')
+                    focus(paired ? undefined : pair.aim)
+                  }}
+                >
+                  {paired ? 'Full sample' : pair.aim === 'MINE' ? 'Isolate cuts' : 'Isolate heat'}
+                </button>
+              )}
+            </div>
+          )}
+        </FirstGuildHome>
       )}
-    </header>
+    </>
   )
   if (rule && detail && visit.round)
     return (
@@ -237,11 +298,15 @@ function Visit({ being, quiet, voice, guild, voices, choose, muted, family }: Ro
       </section>
     )
   return (
-    <section className={'un-room be-page' + (wide ? ' un-wide' : '')} aria-label="Guild work watch">
+    <section
+      className={'un-room be-page' + (wide ? ' un-wide' : '')}
+      data-home-watch={!!home && active}
+      aria-label="Guild work watch"
+    >
       {mast}
       <div className="un-intro">
         <div>
-          <h1 className="be-heading">{title}</h1>
+          <h1 className="be-heading">{paired ? pair.title : title}</h1>
           {!active && (
             <p className="be-lede">For five minutes I can feel a guild at work. Listening sends no orders.</p>
           )}
@@ -249,16 +314,20 @@ function Visit({ being, quiet, voice, guild, voices, choose, muted, family }: Ro
             <p className="be-small">
               {!sampled
                 ? 'Reaching for a fresh reading.'
-                : group
-                  ? follow
-                    ? 'My hand has its own complete reading. Other voices come from the guild sample.'
-                    : 'Up to 100 tasks in view. A task can fade before I learn its outcome.'
-                  : voice
-                    ? 'The guild task list is out of reach. ' +
-                      (hand
-                        ? 'I can still read ' + ownName + '’s queue.'
-                        : 'I can only count my own visible frames and rigs.')
-                    : 'Public power covers all members. Choose a linked hand for the work list.'}
+                : paired
+                  ? ownName + '’s local turn below. Guild tasks above.'
+                  : group
+                    ? pinned && !hand
+                      ? ownName + '’s queue is out of reach. I’m keeping its place.'
+                      : follow
+                        ? 'My hand has its own complete reading. Other voices come from the guild sample.'
+                        : 'Up to 100 tasks in view. A task can fade before I learn its outcome.'
+                    : voice
+                      ? 'The guild task list is out of reach. ' +
+                        (hand
+                          ? 'I can still read ' + ownName + '’s queue.'
+                          : 'I can only count my own visible frames and rigs.')
+                      : 'Public power covers all members. Choose a linked hand for the work list.'}
             </p>
           )}
         </div>
@@ -266,10 +335,17 @@ function Visit({ being, quiet, voice, guild, voices, choose, muted, family }: Ro
           <div className="un-source">
             <label>
               Listen through
-              <select value={voice?.id || guild} onChange={(e) => choose(e.target.value)}>
-                {voices.map((v) => (
+              <select value={blocked ? '' : voice?.id || guild} onChange={(e) => choose(e.target.value)}>
+                {blocked && (
+                  <option value="" disabled>
+                    Choose a voice
+                  </option>
+                )}
+                {voices.map((v, i) => (
                   <option value={v.id} key={v.id}>
-                    {v.name} · {guildName(v.guild)} · {v.id}
+                    {v.name} · {guildName(v.guild)}
+                    {voices.some((w) => w.id !== v.id && w.name === v.name && w.guild === v.guild) &&
+                      ' · Hand ' + ((being.hands.find((h) => h.id === v.id)?.slot ?? i) + 1)}
                   </option>
                 ))}
                 <option value="0-5">SN Corp · public power</option>
@@ -277,16 +353,22 @@ function Visit({ being, quiet, voice, guild, voices, choose, muted, family }: Ro
               </select>
             </label>
             <small>
-              {voice
-                ? 'Read this hand’s queue, the guild’s first 100 tasks and public power.'
-                : 'Only public power is requested. Link a hand for guild tasks.'}
+              {blocked
+                ? 'I lost this voice. Choose another source to listen.'
+                : voice
+                  ? 'Read this hand’s queue, the guild’s first 100 tasks and public power.'
+                  : 'Only public power is requested. Link a hand for guild tasks.'}
             </small>
             <div className="be-actions">
-              <button className="be-button be-bright" disabled={h.mix.still} onClick={() => start(true)}>
+              <button
+                className="be-button be-bright"
+                disabled={blocked || h.mix.still}
+                onClick={() => start(true)}
+              >
                 <Ear size={17} />
                 Listen for 5 min
               </button>
-              <button className="be-button" onClick={() => start(false)}>
+              <button className="be-button" disabled={blocked} onClick={() => start(false)}>
                 <Eye size={17} />
                 Watch silently
               </button>
@@ -330,7 +412,7 @@ function Visit({ being, quiet, voice, guild, voices, choose, muted, family }: Ro
         </div>
         <div className="un-within" data-dim={layer === 'beyond'}>
           <span>{nearTitle}</span>
-          <b>{near == null ? '—' : plural(near, localOnly ? 'signal' : 'task')}</b>
+          <b>{near == null ? '—' : plural(near, paired ? 'turn' : localOnly ? 'signal' : 'task')}</b>
         </div>
         {active && (
           <div className="un-grid" data-dim={layer !== 'both' || !!solo} data-glow={current?.side === 'center'}>
@@ -347,7 +429,7 @@ function Visit({ being, quiet, voice, guild, voices, choose, muted, family }: Ro
             aria-label={
               labels[kind] +
               ' · Within ' +
-              (pulse.within && !(kind === 'RAID' && localOnly) ? pulse.within[kind] : 'unknown') +
+              (localCount(kind) ?? 'unknown') +
               ' · Beyond ' +
               (pulse.beyond?.[kind] ?? 'unknown') +
               ' · ' +
@@ -355,13 +437,14 @@ function Visit({ being, quiet, voice, guild, voices, choose, muted, family }: Ro
             }
             disabled={!active || few}
             data-playing={current?.kind === kind}
-            onClick={() => focus(kind === solo ? undefined : kind)}
+            onClick={() => {
+              if (paired) pinHand(undefined)
+              focus(kind === solo ? undefined : kind)
+            }}
           >
             <strong>{labels[kind]}</strong>
             <span>
-              <i aria-label="Within">
-                {pulse.within && !(kind === 'RAID' && localOnly) ? pulse.within[kind] : '—'}
-              </i>
+              <i aria-label="Within">{localCount(kind) ?? '—'}</i>
               <i aria-hidden="true"> / </i>
               <i aria-label="Beyond">{pulse.beyond?.[kind] ?? '—'}</i>
             </span>
@@ -430,26 +513,31 @@ function Visit({ being, quiet, voice, guild, voices, choose, muted, family }: Ro
                         : 'listening…'}
                   </p>
                 )}
-                {hand && !!hand.jobs.length && (
-                  <small>{hand.jobs.map((j) => labels[j.kind] + ' ' + j.object).join(' · ')}</small>
+                {ownWork && !!total(ownWork) && (
+                  <small>
+                    {kinds
+                      .filter((k) => ownWork[k])
+                      .map((k) => labels[k] + ' × ' + ownWork[k])
+                      .join(' · ')}
+                  </small>
                 )}
-                {hand && group && (
+                {((hand && group) || pinned) && (
                   <button
                     className="be-link"
-                    aria-pressed={follow}
+                    aria-pressed={!!pinned}
                     onClick={() => {
-                      pinHand(!follow)
+                      pinHand(pinned ? undefined : 'queue')
                       focus(undefined)
                       select('both')
                     }}
                   >
                     <Ear size={15} />
-                    {follow ? 'Return to the guild sample' : 'Follow ' + ownName + ' beyond the sample'}
+                    {pinned ? 'Return to the guild sample' : 'Follow ' + ownName + ' beyond the sample'}
                   </button>
                 )}
                 {made.map((s) => (
                   <p key={s.id}>
-                    {s.name} · {s.id} · I saw the frame in the queue and then saw it built on {ownName}.
+                    {s.name} · I saw the frame in the queue and then saw it built on {ownName}.
                   </p>
                 ))}
               </article>

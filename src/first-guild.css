@@ -1,0 +1,123 @@
+.inc button.fg-away {
+  position: absolute;
+  height: 44px;
+  padding: 3px 10px;
+  color: #a6e6e0;
+  background: linear-gradient(105deg, #103239b8, #05111888);
+  border: 1px solid #86ccda35;
+  border-radius: 23px;
+  font: 550 13px/1.35 var(--head);
+  text-align: left;
+}
+.fg-away svg {
+  flex: none;
+}
+.inc button.fg-away[data-small='true'] {
+  padding: 3px 5px;
+  font-size: 12px;
+  text-align: center;
+  border-radius: 12px;
+}
+.fg-away span {
+  min-width: 0;
+  white-space: nowrap;
+}
+.fg-away small {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+  color: #b4c5cf;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fg-home {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px;
+  padding: 11px 8px 11px 14px;
+  color: #d7f3ee;
+  font: 550 15px/1.45 var(--head);
+  background: linear-gradient(108deg, #8affdc0d, transparent);
+  border-bottom: 1px solid var(--be-line);
+}
+.fg-home .be-link {
+  min-height: 44px;
+  font-size: 14px;
+  justify-self: end;
+  gap: 6px;
+}
+.fg-home small {
+  display: block;
+  color: #adc6ce;
+  font: 500 13px/1.44 var(--head);
+}
+.fg-line,
+.fg-count,
+.fg-compare {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.fg-line {
+  flex-wrap: wrap;
+  row-gap: 3px;
+}
+.fg-count {
+  gap: 4px;
+  color: var(--un-sky);
+}
+.fg-count i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  border: 1px solid #9baeb4;
+}
+.fg-count i[data-filled='true'] {
+  border-color: currentColor;
+  background: currentColor;
+}
+.fg-home[data-state='credited'] [role='status'] small {
+  color: var(--un-sky);
+}
+.fg-home[data-state='credited'] .fg-count i[data-now='true'] {
+  box-shadow: 0 0 10px 1px var(--un-sky);
+}
+.fg-home[data-state='working'] .fg-count i[data-now='true'] {
+  border-color: var(--un-dust);
+  box-shadow: 0 0 7px var(--un-dust);
+}
+.fg-compare {
+  grid-column: 1/-1;
+  justify-content: space-between;
+}
+.fg-compare small {
+  color: #f6cead;
+}
+.fg-compare button {
+  flex-shrink: 0;
+}
+@media (min-width: 890px) {
+  .fg-home:has(.fg-compare) {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.24fr);
+  }
+  .fg-compare {
+    grid-column: 3;
+    margin-left: 2vw;
+    padding-left: 3vw;
+    border-left: 1px solid var(--be-line);
+  }
+}
+@media (max-width: 480px) {
+  .fg-home {
+    font-size: 14px;
+    padding: 9px 2px 9px 8px;
+    column-gap: 8px;
+  }
+  .fg-home .be-link {
+    font-size: 13px;
+  }
+  .fg-home small {
+    font-size: 12px;
+  }
+}

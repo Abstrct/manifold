@@ -23,6 +23,8 @@ import { sceneFor, nearest, stepHand, thought, titles } from './inside-lens'
 import { InsideEar, type InsideCue } from './inside-ear'
 import { localVoice, sound } from './hearing'
 import { useFirstReach } from './first-reach'
+import { FirstGuild } from './first-guild'
+import { usePalm, PalmView } from './palm'
 import { openingFor, type Opening } from './next-hand'
 import { useCalmEar } from './carried-ear'
 import type { Nursery } from './invitation'
@@ -199,11 +201,24 @@ export default function Inhabit({ being: b, nursery, quiet, message, toggleSound
   const impulse = useFirstReach(b, nursery, imagine)
   const alert = h.caption && h.mix.captions ? h.caption : undefined
   const taking = h.scanning
-  const interrupted =
+  const blocked =
     taking || (h.caption?.priority ?? 0) >= 70 || !seen || guide || grip || tending || !!call.voice || !!opening
-  const wandering = gliding && !interrupted
   const attention = h.caption && (taking || h.caption.priority >= 85) ? h.caption.slot : focus
   const s = sceneFor(w, height, hands, sense, attention, quiet)
+  const contact = usePalm({
+    scene: s,
+    hearing: h,
+    hands: hands.map((a) => a.id + '@' + a.slot).join('/'),
+    stop: blocked || m.conductor.shift.active || !w || !height,
+    engage: () => {
+      glide(false)
+      heard(undefined)
+      ear.stop()
+      taught(true)
+    },
+  })
+  const interrupted = blocked || !!contact.palm
+  const wandering = gliding && !interrupted
   const feeling =
     missing && attention === focus
       ? { lead: place.name || 'One hand', title: 'I can’t reach this hand.', detail: 'I will keep its place.' }
@@ -362,7 +377,7 @@ export default function Inhabit({ being: b, nursery, quiet, message, toggleSound
     ear.update(s, h, {
       pace,
       quiet: m.conductor.shift.active,
-      paused: !seen || taking || guide || tending || !!call.voice || !!opening,
+      paused: !seen || taking || guide || tending || !!call.voice || !!opening || !!contact.palm,
       onCue: heard,
     })
     if (manual.current) {
@@ -482,6 +497,11 @@ export default function Inhabit({ being: b, nursery, quiet, message, toggleSound
       }
       return
     }
+    if (contact.key(e)) {
+      e.preventDefault()
+      e.stopPropagation()
+      return
+    }
     const i = senses.indexOf(sense)
     if (grip && !['arrowup', 'arrowdown'].includes(k)) return
     if (tending) {
@@ -521,6 +541,7 @@ export default function Inhabit({ being: b, nursery, quiet, message, toggleSound
       role="main"
       aria-label="Inhabit"
       onKeyDown={key}
+      {...contact.events}
       style={{ '--inc-accent': hues[sense] } as CSSProperties}
     >
       <Retina
@@ -530,6 +551,15 @@ export default function Inhabit({ being: b, nursery, quiet, message, toggleSound
         measure={size}
         whole={opening || tending ? () => {} : whole}
       />
+      {contact.palm && (
+        <PalmView
+          palm={contact.palm}
+          scene={s}
+          names={new Map(hands.map((a) => [a.slot, a.name]))}
+          bare={bare}
+          muted={!reading || h.mix.still}
+        />
+      )}
       <div className="inc-top">
         {!bare && (
           <button className="inc-mark" onClick={() => open('become')} title="Back to Desire [Esc]">
@@ -574,6 +604,7 @@ export default function Inhabit({ being: b, nursery, quiet, message, toggleSound
           </button>
         </div>
       </div>
+      {!bare && !interrupted && !gliding && !alert && !message && <FirstGuild being={b} scene={s} />}
       {tending && <Tend being={b} scene={s} leave={() => gather(false)} flash={() => flash(performance.now())} />}
       {grip && (
         <Grip
@@ -588,7 +619,7 @@ export default function Inhabit({ being: b, nursery, quiet, message, toggleSound
       {opening && (
         <SecondName being={b} nursery={nursery} opening={opening} slot={s.next.slot} close={leaveName} />
       )}
-      {!bare && !grip && !tending && !opening && (
+      {!bare && !grip && !tending && !opening && !contact.palm && (
         <div className="inc-bottom" data-first={!!life}>
           <div className="inc-present">
             <button aria-label="Previous bearing" onClick={() => feel(stepHand(s, -1))}>
@@ -704,8 +735,8 @@ export default function Inhabit({ being: b, nursery, quiet, message, toggleSound
           </div>
         </div>
       )}
-      {!bare && !guide && !grip && !tending && !opening && (!seenHint || hint) && (
-        <div className="inc-hint">{hint || 'Touch a hand or press the center'}</div>
+      {!bare && !guide && !grip && !tending && !opening && !contact.palm && (!seenHint || hint) && (
+        <div className="inc-hint">{hint || 'Touch one hand or hold the center'}</div>
       )}
       {guide && !bare && (
         <section aria-label="Listening controls" className="inc-help">
@@ -723,6 +754,11 @@ export default function Inhabit({ being: b, nursery, quiet, message, toggleSound
           </p>
           <p>
             <b>Space</b> Feel the center. <b>Shift + L</b> Hear every hand.
+          </p>
+          <p>
+            Hold the center to gather every hand. Slide out to narrow my reach. Use two fingers to hold two edges.
+            Hold <b>Space</b> and press <b>↑</b> to find the missing hand, <b>← →</b> to move along the rim, or{' '}
+            <b>↓</b> to gather everyone. Release to let go. This touch gives no orders.
           </p>
           <p>
             <b>N</b> Touch a hand and hear the shape of its name. I can also press the name itself.

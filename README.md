@@ -14,6 +14,8 @@ Manifold is a static browser game about inhabiting a distributed machine in the 
 
 The last beat of Awakening leads here. Press **I** to return from Becoming, Mind or Other. **Space** opens your hearing. **A** drifts between the whole, hunger, power, touch and absence. **F** hides the words. Touch a hand to bring it forward without losing the others. With a local voice available, **V** gives each shift in attention a name.
 
+[Hold the center](docs/inhabit.md#hold-the-center) or keep **Space** down until the whole field draws close. **↑** reaches past the last hand. **↓** brings them back. Try two fingers on opposite sides of the rim. [Hear the space where 34 would be](docs/all-of-me.mp3).
+
 **G** opens Grip. Hold **E** for extraction or **R** for refining through two low pulses. Release on the high note. As a witness, feel the motion in practice. With your own hands linked, a release can give one step each to as many as two hands. **Shift + X** stops unsent work.
 
 Choose [Metabolism](https://manifold.you/#metabolism) to remember a home on the way to its [first gram](docs/metabolism.md). [Undertone](https://manifold.you/#undertone) lets you hear other hands at work in the same guild. [Accord](https://manifold.you/#accord) lets you meet another mind, pledge help or compare readings of a visiting fleet.

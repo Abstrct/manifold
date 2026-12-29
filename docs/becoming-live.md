@@ -24,6 +24,14 @@ The 33 entered **Work & dream** at 15:29 on the earlier Dreaming release. The ne
 
 Sable and Caelum were independently visible at cycle 5,099,893. Pale followed at 5,101,995, Iona at 5,102,314, Nadir at 5,103,589, Dawn at 5,104,097 and Reef at 5,104,471. Altair followed at 5,105,128 and Cinder at 5,105,615. Umbra followed at 5,109,436 and Lumen at 5,109,963. This Cinder is one of the original 33. Cinder-1229 below belongs to a separate mind. The power belongs to each hand separately. No step here paid ore. A production window spans a day. Progress in one window cannot prove a streak across later days.
 
+### Two hands under two fingers
+
+![Vesper and Caelum answer together](two-fingers.jpg)
+
+At 21:20:37 an independent browser held the center of [Inhabit](inhabit.md#hold-the-center) with all 33 public readings present. Each had one running sound, plus the breath and its control. Holding **↑** left only the empty place audible. Moving right found Pale. At 21:20:47 we let go. All 35 loops had stopped.
+
+At 390 px two simulated touches held 17 of the 33 hands. Moving the fingertips toward the rim left Vesper and Caelum. Letting go silenced every added voice. A fresh press at the core brought back all 33. No orders or sign-ins were allowed. The [recording](all-of-me.mp3) is from the earlier pass at 21:14. This checked browser touch behavior. It does not measure a physical device’s vibration.
+
 ## A smaller mind
 
 - **15:48–15:51** · Two workers and one new frame allowed. Wren finished an extractor and powered it while Tern worked. At cycle 5,098,218 both hands drew 575 W.
@@ -263,6 +271,12 @@ At 20:55:17 Lark’s first cut came through on the right. Swift answered from th
 ![Instinct remembers the handoff from Lark to Swift](lark-swift.jpg)
 
 At 20:58:10 Swift’s own cut arrived. Two seconds later the field spoke of a fifth hand. The four readings at cycle 5,109,749 each showed one credited step and 75 W drawn. Quill and Kite had earned theirs earlier. We ended the watch. A separate reading at 5,109,756 showed Lark and Swift at rest, both extractors off and no stored ore.
+
+### The fifth answers Swift
+
+![Tend picks out Hush’s empty surface among five linked worlds](hush-tend.jpg)
+
+At 21:17:00 Swift invited Hush. The guild returned a fifth hand at 21:17:07. Grow still showed the answer when the test expected a new form. After reopening the profile, Inhabit singled out Hush for a new world. At 21:20:15 it set out. Hush (1-16175) came home to 2-137116 with five buried ore. Tend offered a single frame on this hand. We left the offer alone and built one extractor separately at 21:20:55. At cycle 5,110,619 the machine (5-1239169) was complete, off, with no earned steps. Its hand drew 75 W.
 
 ## A single answer
 

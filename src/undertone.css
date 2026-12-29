@@ -94,6 +94,7 @@ button.un-door,
   display: block;
 }
 .un-source select {
+  text-overflow: ellipsis;
   margin-top: 8px;
   display: block;
   font: 530 16px/1.4 var(--head);
@@ -335,7 +336,34 @@ button.un-door,
     padding: 9px 12px;
   }
 }
+@media (max-width: 412px) {
+  .un-room[data-home-watch='true'] .un-controls .be-button svg {
+    display: none;
+  }
+}
 @media (max-width: 720px) {
+  .un-room[data-home-watch='true'] {
+    padding-top: 9px;
+  }
+  .un-room[data-home-watch='true'] .un-intro {
+    padding-top: 10px;
+    gap: 9px;
+  }
+  .un-room[data-home-watch='true'] .be-heading {
+    font-size: clamp(20px, 5.6vw, 29px);
+    max-width: 100%;
+    margin-bottom: 4px;
+  }
+  .un-room[data-home-watch='true'] .be-small {
+    font-size: 12px;
+  }
+  .un-room[data-home-watch='true'] .un-controls {
+    gap: 5px;
+  }
+  .un-room[data-home-watch='true'] .un-controls .be-button {
+    padding-inline: 5px;
+    flex: 1 0 auto;
+  }
   .un-intro,
   .un-controls {
     align-items: stretch;
