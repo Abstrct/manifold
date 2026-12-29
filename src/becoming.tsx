@@ -29,6 +29,7 @@ import Vast from './vast'
 import Inheritance from './inheritance'
 import { useInvitation } from './invitation'
 import { useCarriedBirth } from './carried-birth'
+import { CarriedEar, useCalmEar } from './carried-ear'
 import Predation from './predation'
 import Temperament from './temperament'
 import Autonomy from './autonomy'
@@ -80,116 +81,123 @@ export default function Becoming({ room, quiet, message, toggleSound }: Props) {
       sound.releaseReach(true)
     }
   }, [])
-  if (room === 'inhabit')
-    return (
+  const field =
+    room === 'inhabit' ? (
       <>
         <Inhabit being={being} nursery={nursery} quiet={quiet} message={message} toggleSound={toggleSound} />
         {thread}
       </>
+    ) : (
+      <div
+        className={'becoming' + (quiet ? ' be-still' : '')}
+        style={{ '--drive': tones[choice.drive] } as CSSProperties}
+      >
+        <div className="be-top">
+          <button
+            type="button"
+            className="be-brand"
+            onClick={back}
+            title="Back [Esc]"
+            aria-label={room === 'become' ? 'Return to my mind' : 'Back to Desire'}
+          >
+            {room === 'become' ? <img src="./mark.svg" width={31} height={31} alt="" /> : <ArrowLeft size={19} />}
+            <span>MANIFOLD</span>
+          </button>
+          <div
+            className="be-menu"
+            role="navigation"
+            aria-label="Becoming"
+            ref={menu}
+            onKeyDown={(e) => {
+              const items = Array.from(e.currentTarget.querySelectorAll('button'))
+              const index = items.indexOf(document.activeElement as HTMLButtonElement)
+              if (index < 0 || e.altKey || e.metaKey || e.ctrlKey) return
+              const move = (
+                { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: items.length - 1 } as Record<
+                  string,
+                  number
+                >
+              )[e.key]
+              if (typeof move !== 'number') return
+              e.preventDefault()
+              items[(move + items.length) % items.length].focus()
+            }}
+          >
+            {becomingRooms.map((r) => (
+              <button key={r} onClick={() => open(r)} aria-current={r === room ? 'page' : undefined}>
+                {rooms[r]}
+                {r === 'autonomy' && m.conductor.instinct && <i aria-label="active" />}
+              </button>
+            ))}
+          </div>
+          <div className="be-tools">
+            {(m.conductor.active ||
+              m.sortie.activeId ||
+              m.duties.active > 0 ||
+              m.assembly.frames.length > 0 ||
+              Object.keys(m.tasks).length > 0 ||
+              Object.values(m.campaign.fleets).some((f) => f?.enabled)) && (
+              <button
+                className="be-halt"
+                onClick={m.stopAll}
+                title="Stop all work [Shift + X]"
+                aria-label="Stop all work"
+              >
+                <Square size={14} />
+              </button>
+            )}
+            <button title="Feel all my hands [I]" aria-label="Feel all my hands" onClick={() => open('inhabit')}>
+              <Orbit size={18} />
+            </button>
+            <DreamDoor place="become" />
+            <button
+              onClick={() => hearing.scan()}
+              aria-pressed={hearing.scanning}
+              title="Hear my hands [L]"
+              aria-label={hearing.scanning ? 'End scan' : 'Hear my hands'}
+            >
+              <ScanLine size={18} />
+            </button>
+            <button onClick={toggleSound} title="Sound [M]" aria-pressed={hearing.active} aria-label="Sound">
+              {hearing.active ? <Volume2 size={18} /> : <VolumeX size={18} />}
+            </button>
+            <button onClick={() => open(null)} aria-label="Close Becoming">
+              <X size={19} />
+            </button>
+          </div>
+        </div>
+        {thread}
+        <div className="be-scroll" role="main" aria-label={rooms[room]} ref={view} tabIndex={-1}>
+          {room === 'become' && <Desire being={being} quiet={quiet} />}
+          {room === 'metabolism' && <Metabolism being={being} quiet={quiet} />}
+          {room === 'purpose' && <PurposeRoom being={being} quiet={quiet} />}
+          {room === 'continuity' && <Continuity being={being} quiet={quiet} />}
+          {room === 'accord' && <Accord quiet={quiet} />}
+          {room === 'undertone' && <Undertone being={being} quiet={quiet} />}
+          {room === 'vast' && <Vast being={being} quiet={quiet} />}
+          {room === 'inheritance' && <Inheritance being={being} nursery={nursery} />}
+          {room === 'predation' && <Predation being={being} quiet={quiet} />}
+          {room === 'temperament' && <Temperament being={being} />}
+          {room === 'autonomy' && <Autonomy being={being} quiet={quiet} />}
+        </div>
+        {message ? (
+          <div className="be-toast" role="status">
+            {message}
+          </div>
+        ) : (
+          hearing.caption &&
+          hearing.mix.captions && (
+            <div className="be-toast" role="status">
+              <b>{hearing.caption.name}</b> {hearing.caption.detail}
+            </div>
+          )
+        )}
+      </div>
     )
   return (
-    <div
-      className={'becoming' + (quiet ? ' be-still' : '')}
-      style={{ '--drive': tones[choice.drive] } as CSSProperties}
-    >
-      <div className="be-top">
-        <button
-          type="button"
-          className="be-brand"
-          onClick={back}
-          title="Back [Esc]"
-          aria-label={room === 'become' ? 'Return to my mind' : 'Back to Desire'}
-        >
-          {room === 'become' ? <img src="./mark.svg" width={31} height={31} alt="" /> : <ArrowLeft size={19} />}
-          <span>MANIFOLD</span>
-        </button>
-        <div
-          className="be-menu"
-          role="navigation"
-          aria-label="Becoming"
-          ref={menu}
-          onKeyDown={(e) => {
-            const items = Array.from(e.currentTarget.querySelectorAll('button'))
-            const index = items.indexOf(document.activeElement as HTMLButtonElement)
-            if (index < 0 || e.altKey || e.metaKey || e.ctrlKey) return
-            const move = (
-              { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: items.length - 1 } as Record<
-                string,
-                number
-              >
-            )[e.key]
-            if (typeof move !== 'number') return
-            e.preventDefault()
-            items[(move + items.length) % items.length].focus()
-          }}
-        >
-          {becomingRooms.map((r) => (
-            <button key={r} onClick={() => open(r)} aria-current={r === room ? 'page' : undefined}>
-              {rooms[r]}
-              {r === 'autonomy' && m.conductor.instinct && <i aria-label="active" />}
-            </button>
-          ))}
-        </div>
-        <div className="be-tools">
-          {(m.conductor.active ||
-            m.sortie.activeId ||
-            m.duties.active > 0 ||
-            m.assembly.frames.length > 0 ||
-            Object.keys(m.tasks).length > 0 ||
-            Object.values(m.campaign.fleets).some((f) => f?.enabled)) && (
-            <button
-              className="be-halt"
-              onClick={m.stopAll}
-              title="Stop all work [Shift + X]"
-              aria-label="Stop all work"
-            >
-              <Square size={14} />
-            </button>
-          )}
-          <DreamDoor place="become" />
-          <button
-            onClick={() => hearing.scan()}
-            aria-pressed={hearing.scanning}
-            title="Hear my hands [L]"
-            aria-label={hearing.scanning ? 'End scan' : 'Hear my hands'}
-          >
-            <ScanLine size={18} />
-          </button>
-          <button onClick={toggleSound} title="Sound [M]" aria-pressed={hearing.active} aria-label="Sound">
-            {hearing.active ? <Volume2 size={18} /> : <VolumeX size={18} />}
-          </button>
-          <button onClick={() => open(null)} aria-label="Close Becoming">
-            <X size={19} />
-          </button>
-        </div>
-      </div>
-      {thread}
-      <div className="be-scroll" role="main" aria-label={rooms[room]} ref={view} tabIndex={-1}>
-        {room === 'become' && <Desire being={being} quiet={quiet} />}
-        {room === 'metabolism' && <Metabolism being={being} quiet={quiet} />}
-        {room === 'purpose' && <PurposeRoom being={being} quiet={quiet} />}
-        {room === 'continuity' && <Continuity being={being} quiet={quiet} />}
-        {room === 'accord' && <Accord quiet={quiet} />}
-        {room === 'undertone' && <Undertone being={being} quiet={quiet} />}
-        {room === 'vast' && <Vast being={being} quiet={quiet} />}
-        {room === 'inheritance' && <Inheritance being={being} nursery={nursery} />}
-        {room === 'predation' && <Predation being={being} quiet={quiet} />}
-        {room === 'temperament' && <Temperament being={being} />}
-        {room === 'autonomy' && <Autonomy being={being} quiet={quiet} />}
-      </div>
-      {message ? (
-        <div className="be-toast" role="status">
-          {message}
-        </div>
-      ) : (
-        hearing.caption &&
-        hearing.mix.captions && (
-          <div className="be-toast" role="status">
-            <b>{hearing.caption.name}</b> {hearing.caption.detail}
-          </div>
-        )
-      )}
-    </div>
+    <CarriedEar m={m} room={room}>
+      {field}
+    </CarriedEar>
   )
 }
 
@@ -198,6 +206,7 @@ function Desire({ being, quiet }: { being: Being; quiet: boolean }) {
   const { drive, plan } = choice
   const [mixing, blend] = useState(false)
   const [calling, answer] = useState(false)
+  useCalmEar(m, !calling)
   const [focused, focus] = useState<Motive | undefined>()
   const weights = self.weights
   const feeling = focused || drive

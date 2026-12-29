@@ -405,6 +405,11 @@ export function useHearing(
 }
 
 type RelayMind = Pick<Mind, 'hearing' | 'conductor'>
+type RelayPriority = {
+  // Only a room's own idle texture may briefly yield its place.
+  ambient?: () => void
+  accept: (event: Relay) => boolean
+}
 
 // Use the existing hand marks and the shared master (including mono and
 // volume). Isolate the two short sources so a stop cuts only this handoff.
@@ -421,7 +426,7 @@ function relayMark(slot: number, mix: Mix, strength: number) {
     gain = ctx.createGain()
   source.buffer = buffer
   source.playbackRate.value = mix.pitch
-  pan.pan.value = bearing(slot) * mix.width
+  pan.pan.value = mix.mono ? 0 : bearing(slot) * mix.width
   gain.gain.value = strength
   source.connect(pan).connect(gain).connect(output)
   source.start()
@@ -435,6 +440,7 @@ function relayMark(slot: number, mix: Mix, strength: number) {
 
 class RelayListener {
   private mind?: RelayMind
+  private priority?: RelayPriority
   private hearing = false
   private seen = 0
   private timer = 0
@@ -455,6 +461,7 @@ class RelayListener {
       Number.isFinite(mix.width) &&
       !scanning &&
       !relayGate.speaking &&
+      (!relayGate.cut || relayGate.cut === this.stop || relayGate.cut === this.priority?.ambient) &&
       (caption?.priority ?? 0) < 70 &&
       Date.now() >= relayGate.blocked &&
       !document.hidden &&
@@ -462,21 +469,38 @@ class RelayListener {
       sound.ctx?.state === 'running'
     )
   }
-  update(m: RelayMind, enabled: boolean) {
+  private eligible(m: RelayMind, event: Relay) {
+    return m.conductor.relayAudible(event) && (!this.priority || this.priority.accept(event))
+  }
+  update(m: RelayMind, enabled: boolean, priority?: RelayPriority) {
+    if (!enabled) {
+      this.hearing = false
+      this.stop()
+      this.mind = undefined
+      this.priority = undefined
+      return
+    }
     const all = m.conductor.relays
     const next = all.filter((e) => e.id > this.seen).reverse()
-    const changed = this.mind?.conductor.instinct !== m.conductor.instinct
+    const changed =
+      this.mind?.conductor.instinct !== m.conductor.instinct ||
+      this.mind?.hearing.relayGate !== m.hearing.relayGate
+    if (changed) this.stop()
     this.seen = Math.max(changed ? 0 : this.seen, all[0]?.id ?? 0)
     this.mind = m
-    const accepted = enabled && this.audible(m)
+    this.priority = priority
+    const accepted = this.audible(m)
     const joining = !this.hearing || changed
     this.hearing = accepted
     if (!accepted || joining) return this.stop()
-    if (this.marks.length && !m.conductor.relayAudible(this.marks[0])) this.stop()
+    if (this.marks.length && !this.eligible(m, this.marks[0])) this.stop()
     for (const event of next) {
-      if (this.marks.length < 4 && m.conductor.relayAudible(event)) this.marks.push(event)
+      if (this.marks.length < 4 && this.eligible(m, event)) this.marks.push(event)
     }
     if (!this.marks.length || this.timer) return
+    const gate = m.hearing.relayGate
+    if (gate.cut && gate.cut === priority?.ambient) gate.cut()
+    if (gate.cut) return this.stop()
     this.ctx = sound.ctx
     this.ctx?.addEventListener('statechange', this.stop)
     document.addEventListener('visibilitychange', this.stop)
@@ -491,7 +515,7 @@ class RelayListener {
     this.release = undefined
     const event = this.marks[0],
       now = Date.now()
-    if (!event || now < event.at || now - event.at > 6000 || !m.conductor.relayAudible(event)) return this.stop()
+    if (!event || now < event.at || now - event.at > 6000 || !this.eligible(m, event)) return this.stop()
     const { mix, relayGate, readings } = m.hearing
     if (!this.answering && relayGate.defer > now) {
       this.timer = window.setTimeout(this.play, relayGate.defer - now)
@@ -525,9 +549,10 @@ class RelayListener {
   }
 }
 
-/** Instinct and Tend share this listener. Returning and unmuting never replay past events. */
-export function useInstinctRelay(m: RelayMind, enabled: boolean) {
+/** Returning to a room and unmuting never replay past events. */
+export function useInstinctRelay(m: RelayMind, enabled: boolean, priority?: RelayPriority) {
   const [channel] = useState(() => new RelayListener())
-  useEffect(() => channel.update(m, enabled))
+  useEffect(() => channel.update(m, enabled, priority))
   useEffect(() => channel.stop, [channel])
+  return channel.stop
 }

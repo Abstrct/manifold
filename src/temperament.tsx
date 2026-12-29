@@ -230,8 +230,8 @@ function episodes(b: Being): Scene[] {
 
 export default function Temperament({ being: b }: { being: Being }) {
   const { self, hands, linked, m, adjust, history, choice } = b
-  const [mode, view] = useState<Mode>('Self')
-  const [id, select] = useState('')
+  const [mode, view] = useState<Mode>(b.attention?.id ? 'Inheritance' : 'Self')
+  const [id, select] = useState(b.attention?.id ?? '')
   const [line, write] = useState('')
   const [playing, play] = useState<Scene[]>([])
   const [pos, set] = useState(-1)
@@ -240,7 +240,7 @@ export default function Temperament({ being: b }: { being: Being }) {
   const { weights, leading, totals, suggestion, emphasis, feeling } = reflect(self, history)
   const kin = new Map(hands.map((h) => [h.id, h]))
   const events = episodes(b)
-  const h = kin.get(id) || [...hands].reverse().find((h) => self.ancestry[h.id]) || hands[0]
+  const h = id ? kin.get(id) : [...hands].reverse().find((h) => self.ancestry[h.id]) || hands[0]
   const ancestry = h ? roots(h.id, self.ancestry, new Set(kin.keys())) : []
   const t = (h && history[h.id]) || blankTendency()
   const relief = h && calling(h, t, self.weights)
@@ -308,7 +308,10 @@ export default function Temperament({ being: b }: { being: Being }) {
   function choose(which: string) {
     select(which)
     const hand = kin.get(which)
-    if (hand) sound.play('bearing', hand.slot)
+    if (hand) {
+      b.fix?.(which)
+      sound.play('bearing', hand.slot)
+    }
   }
   const alive = linked ? Object.keys(history).length : hands.length
   return (
@@ -404,7 +407,15 @@ export default function Temperament({ being: b }: { being: Being }) {
               </div>
             </>
           )}
-          {mode === 'Inheritance' && h && (
+          {mode === 'Inheritance' && !h && (
+            <p>
+              I can’t reach this hand.{' '}
+              <button className="be-link" onClick={() => m.open('inhabit')}>
+                Feel its place
+              </button>
+            </p>
+          )}
+          {mode === 'Inheritance' && h && relief && (
             <>
               <h2>I can become different.</h2>
               <label className="tp-pick">

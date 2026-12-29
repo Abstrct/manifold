@@ -17,11 +17,13 @@ import {
 } from 'lucide-react'
 import type { Being } from './being'
 import DreamDoor from './dream-door'
+import EarGuide from './ear-guide'
 import { senses, type InsideSense, type InsideScene } from './inside'
 import { sceneFor, nearest, stepHand, thought, titles } from './inside-lens'
 import { InsideEar, type InsideCue } from './inside-ear'
 import { localVoice, sound } from './hearing'
 import { useFirstReach, type Opening } from './first-reach'
+import { useCalmEar } from './carried-ear'
 import type { Nursery } from './invitation'
 import SecondName from './second-name'
 import { useNameCall } from './named-hand'
@@ -172,8 +174,15 @@ export default function Inhabit({ being: b, nursery, quiet, message, toggleSound
   const manual = useRef(false)
   const box = useRef<HTMLDivElement>(null)
   const [[w, height], size] = useState<[number, number]>([0, 0])
-  const [sense, look] = useState<InsideSense>('whole')
-  const [focus, touch] = useState<number>()
+  const { look, fix, attention: place } = b
+  const sense = place.sense
+  const held = hands.find((h) => h.id === place.id)
+  const missing = !!place.id && !held
+  const nextSlot = hands.reduce((n, h) => Math.max(n, h.slot + 1), 0)
+  const focus = place.hollow ? nextSlot : (held?.slot ?? (missing ? -1 : undefined))
+  function touch(slot?: number) {
+    fix(hands.find((h) => h.slot === slot)?.id, slot === nextSlot)
+  }
   const [pulse, flash] = useState(0)
   const [gliding, glide] = useState(false)
   const [pace, speed] = useState<(typeof clocks)[number]>(1)
@@ -194,7 +203,10 @@ export default function Inhabit({ being: b, nursery, quiet, message, toggleSound
   const wandering = gliding && !interrupted
   const attention = h.caption && (taking || h.caption.priority >= 85) ? h.caption.slot : focus
   const s = sceneFor(w, height, hands, sense, attention, quiet)
-  const feeling = thought(s, hands, linked)
+  const feeling =
+    missing && attention === focus
+      ? { lead: place.name || 'One hand', title: 'I can’t reach this hand.', detail: 'I will keep its place.' }
+      : thought(s, hands, linked)
   const life =
     !opening &&
     !guide &&
@@ -250,6 +262,7 @@ export default function Inhabit({ being: b, nursery, quiet, message, toggleSound
   const scoring =
     wandering && reading && h.mix.ambience > 0 && h.mix.balance < 1 && !h.mix.still && !m.conductor.shift.active
   const speaking = naming && reading && !interrupted && !m.conductor.shift.active && !h.mix.still
+  useCalmEar(m, !interrupted && !speaking && !gliding && focus === undefined, ear.stop)
   const readingKey = speaking ? sense + '/' + (focus ?? '') + '/' + (life?.button ?? '') : ''
   const hint =
     reading && cue && h.mix.captions && !alert && !taking && !m.conductor.shift.active
@@ -346,7 +359,7 @@ export default function Inhabit({ being: b, nursery, quiet, message, toggleSound
   function turn(next: InsideSense, auto = false) {
     heard(undefined)
     look(next)
-    touch(undefined)
+    if (auto || next === 'whole' || next === 'absence' || place.hollow) touch(undefined)
     if (!auto) glide(false)
     flash(performance.now())
     taught(true)
@@ -413,7 +426,15 @@ export default function Inhabit({ being: b, nursery, quiet, message, toggleSound
     box.current?.focus({ preventScroll: true })
   }
   function key(e: React.KeyboardEvent) {
-    if (e.altKey || e.ctrlKey || e.metaKey || e.repeat || e.defaultPrevented) return
+    if (
+      e.altKey ||
+      e.ctrlKey ||
+      e.metaKey ||
+      e.repeat ||
+      e.defaultPrevented ||
+      !e.currentTarget.contains(e.target as Node)
+    )
+      return
     const k = e.key.toLowerCase()
     if (opening) {
       if (k === 'escape') {
@@ -440,6 +461,7 @@ export default function Inhabit({ being: b, nursery, quiet, message, toggleSound
       teach(!guide)
     } else if (k === 'v') voice()
     else if (guide) return
+    else if (k === 'o') open('other')
     else if (k === 'n') {
       if (call.hear()) flash(performance.now())
       else m.notify(call.label ? 'My call is waiting for quiet.' : 'Touch a living hand to hear its name.')
@@ -611,9 +633,10 @@ export default function Inhabit({ being: b, nursery, quiet, message, toggleSound
               </button>
             )}
             <button
-              key={life?.button || go}
+              key={missing ? 'missing' : life?.button || go}
               disabled={life?.disabled}
               onClick={() => {
+                if (missing) return touch(undefined)
                 if (life) {
                   if (life.live && document.hidden) return
                   life.act()
@@ -624,7 +647,7 @@ export default function Inhabit({ being: b, nursery, quiet, message, toggleSound
               className="inc-go"
               data-command={!!life?.live}
             >
-              {life?.button ?? action}
+              {missing ? 'Feel all hands' : (life?.button ?? action)}
               <ArrowUpRight size={15} />
             </button>
           </div>
@@ -636,6 +659,13 @@ export default function Inhabit({ being: b, nursery, quiet, message, toggleSound
       {guide && !bare && (
         <section aria-label="Listening controls" className="inc-help">
           <h2>One attention.</h2>
+          <EarGuide
+            quiet={quiet}
+            onOpen={() => {
+              glide(false)
+              h.stop()
+            }}
+          />
           <p>Touch a hand to feel it against the whole. The hollow ring holds the place beyond the last one.</p>
           <p>
             <b>← →</b> Move between senses. <b>↑ ↓</b> Follow the rim.
@@ -672,6 +702,12 @@ export default function Inhabit({ being: b, nursery, quiet, message, toggleSound
           <div className="inc-guild">
             <UndertoneDoor />
           </div>
+          <p>
+            Follow one hand through Hunger, Power or Touch. Press <b>I</b> to return here.
+          </p>
+          <button className="inc-voice" onClick={() => open('other')} title="Other [O]">
+            Listen beyond my hands
+          </button>
           <button className="inc-voice" aria-pressed={naming} onClick={voice}>
             {naming ? 'Rest the voice' : 'Hear my thoughts'}
           </button>

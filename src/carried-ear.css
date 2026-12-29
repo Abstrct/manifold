@@ -1,0 +1,90 @@
+.ce {
+  --ce-color: #98efdd;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+  margin-block: 12px;
+  color: #d6e6ef;
+  font: 14px/1.4 var(--head);
+  overflow-wrap: anywhere;
+}
+.ce-trace,
+.ce-actions,
+.ce-actions button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.ce-trace {
+  text-align: start;
+  margin-block: 6px 4px;
+}
+.ce-trace svg {
+  width: 48px;
+  height: 48px;
+  color: var(--ce-color);
+  flex: none;
+}
+.ce-trace small {
+  display: block;
+  font: 11px/1.5 var(--mono);
+  color: var(--ce-color);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin-bottom: 2px;
+}
+.ce .ce-actions {
+  gap: 4px 12px;
+  flex-wrap: wrap;
+}
+.ce .ce-actions button {
+  padding: 6px 9px;
+  border-radius: 24px;
+  min-height: 40px;
+  font-size: 13px;
+  gap: 6px;
+  color: #cadce3;
+}
+.ce .ce-actions button:first-child {
+  padding-inline: 14px;
+  border: 1px solid #8cf7dc70;
+  color: var(--ce-color);
+}
+.ce .ce-actions button[aria-pressed='true'] {
+  color: var(--ce-color);
+  border-color: var(--ce-color);
+  background-color: #83ecd018;
+}
+.ce .ce-actions button:hover {
+  color: #f1fffb;
+  background-color: #83ecd027;
+}
+.ce .ce-actions button:focus-visible {
+  outline: 2px solid var(--ce-color);
+  outline-offset: 2px;
+}
+.ce-actions button:disabled {
+  cursor: default;
+  opacity: 0.52;
+}
+.ce-words {
+  color: #b1c6d3;
+  font: 13px/1.45 var(--head);
+  max-width: 48ch;
+}
+@media (max-width: 405px) {
+  .ce .ce-actions {
+    gap: 4px;
+  }
+  .ce .ce-actions button,
+  .ce .ce-actions button:first-child {
+    padding-inline: 8px;
+    gap: 4px;
+    font-size: 12px;
+    min-height: 44px;
+  }
+  .ce-trace small {
+    letter-spacing: 0.04em;
+  }
+}

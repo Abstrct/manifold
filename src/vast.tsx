@@ -170,7 +170,11 @@ function ScaleRoom({ owner, being, quiet }: Props & { owner: string }) {
   const [size, resize] = useState<Scale>(0)
   const [drill, practice] = useState<Drill>('clear')
   const [grouping, groupBy] = useState<Grouping>('bearing')
-  const [focus, choose] = useState<Pick>({})
+  const [focus, choose] = useState<Pick>(() => {
+    const id = being.attention?.id
+    if (!id) return {}
+    return { slot: hands.find((h) => h.id === id)?.slot ?? -1, subject: linked ? id : undefined }
+  })
   const [score, read] = useState<Score>()
   const sounded = useRef(false)
   const [open, expand] = useState(false)
@@ -282,6 +286,10 @@ function ScaleRoom({ owner, being, quiet }: Props & { owner: string }) {
     const list = item.group === held ? stars : groups.find((g) => g.id === item.group)
     const note = item.slot !== undefined ? (list?.voices ?? voices).find((v) => v.slot === item.slot) : list?.lead
     choose({ ...item, subject: item.slot !== undefined ? note?.subject : undefined })
+    if (!size && item.slot !== undefined && note) {
+      const seen = hands.find((h) => h.slot === item.slot)
+      if (seen && (!linked || seen.id === note.subject)) being.fix?.(seen.id)
+    }
     if (note && h.active) {
       sounded.current = true
       sound.play(note.sound, note.slot, true, 0.6)

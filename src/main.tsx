@@ -27,7 +27,6 @@ import {
   Terminal,
   Activity,
 } from 'lucide-react'
-import { vela } from './contact'
 import { Awakening } from './awakening'
 import { ManifoldBrand } from './brand'
 import { Consciousness } from './mind'
@@ -226,6 +225,11 @@ function App({ replay, listen, muted }: { replay: () => void; listen: boolean; m
       panel === 'drift',
     conductor.shift.wake,
   )
+  useEffect(() => {
+    if (!waking || panel !== 'inhabit') return
+    wake(false)
+    if (!silenced && !document.hidden) hearing.enable()
+  }, [waking, panel, silenced, hearing.enable])
   useEffect(() => {
     if (panel === 'birth' && imagined) return rememberHand(null)
     if (!imagined) return
@@ -794,11 +798,8 @@ function Manifold() {
   }, [])
   function enter(heard: boolean, mutedOpening: boolean) {
     if (!mounted) {
-      const own = read('active', '')
-      const bearings = read<string[]>('bodyBearings', [])
-      const together = !own || (Array.isArray(bearings) && bearings.includes(vela.id))
-      prior.current = together ? '#other' : '#mind'
-      carry(heard && together)
+      prior.current = '#inhabit'
+      carry(heard)
       mute(mutedOpening)
       mount(true)
     } else if (location.hash !== '#awaken') prior.current = location.hash

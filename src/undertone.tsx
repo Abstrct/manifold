@@ -21,6 +21,7 @@ import {
   type Voice,
 } from './undertone-model'
 import { useSweep, sweep } from './undertone-sound'
+import { useCalmEar } from './carried-ear'
 import { useWatch } from './undertone-watch'
 import UndertoneField from './undertone-field'
 import Focus from './undertone-focus'
@@ -117,6 +118,7 @@ function Visit({ being, quiet, voice, guild, voices, choose, muted, family }: Ro
   const until = rule ? rule.at + span : 0
   const { current, failed } = useSweep(h, field, audible && !detail ? until : 0)
   const active = !!rule
+  useCalmEar(m, !detail && (!active || (audible && !solo && !pinned && layer === 'both')))
   const localOnly = !jobs && !hand
   const pin = voice && being.hands.find((h) => h.id === voice.id)?.body
   const made =

@@ -107,11 +107,18 @@ async function opening(t, hash = '', mobile = false, soundUnavailable = false) {
     assert.equal(await page.locator('.ot-signal').count(), 0)
     await clean()
   }
-  return { page, stage, ready, phase, button, choose, clean, unlinked, other }
+  const field = async () => {
+    await page.locator('.inc').waitFor()
+    await stage.waitFor({ state: 'hidden' })
+    await page.waitForURL(origin + '/#inhabit')
+    await page.getByRole('button', { name: 'Awaken my own mind', exact: true }).waitFor()
+    await clean()
+  }
+  return { page, stage, ready, phase, button, choose, clean, unlinked, other, field }
 }
 
-test('Manifold stays quiet until invited, plays the opening and enters Other as an observer', async (t) => {
-  const { page, stage, ready, phase, button, choose, clean, other } = await opening(t)
+test('Manifold stays quiet until invited, plays the opening and enters Inhabit as an observer', async (t) => {
+  const { page, stage, ready, phase, button, choose, clean, field } = await opening(t)
   await ready()
   await choose('Awaken')
   await phase('playing')
@@ -137,17 +144,19 @@ test('Manifold stays quiet until invited, plays the opening and enters Other as 
   await audio.evaluate((a) => {
     a.currentTime = a.duration - 0.7
   })
-  await other()
+  await field()
   await page.evaluate(
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
   )
   await clean()
-  await page.locator('.ot[data-mode=live]').waitFor()
-  await page.getByRole('button', { name: 'Mute', exact: true }).waitFor()
+  await page.getByTitle('Sound [M]').and(page.locator('[aria-pressed=true]')).waitFor()
+  await page.keyboard.press('o')
+  await page.locator('.ot').waitFor()
+  await clean()
 })
 
 test('A small reduced-motion screen can mute, pause, restart and skip a direct opening', async (t) => {
-  const { stage, ready, button, choose, phase, other } = await opening(t, '#awaken', true)
+  const { stage, ready, button, choose, phase, field } = await opening(t, '#awaken', true)
   const fits = async () => {
     const overflow = await stage.evaluate(async (el) => {
       await document.fonts.ready
@@ -174,29 +183,27 @@ test('A small reduced-motion screen can mute, pause, restart and skip a direct o
   await choose('Restart opening')
   await button('Skip opening').waitFor()
   await choose('Skip opening')
-  await other()
+  await field()
 })
 
-test('Escape from a fresh title enters Other silently without creating a profile', async (t) => {
-  const { page, ready, other } = await opening(t)
+test('Escape from a fresh title enters Inhabit silently without creating a profile', async (t) => {
+  const { page, ready, field } = await opening(t)
   await ready()
   await page.keyboard.press('Escape')
-  await other()
-  assert.equal(await page.getByTitle('Toggle sound [M]').getAttribute('aria-pressed'), 'false')
+  await field()
+  assert.equal(await page.getByTitle('Sound [M]').getAttribute('aria-pressed'), 'false')
 })
 
-test('Explicit opening mute keeps Other quiet until I choose sound', async (t) => {
-  const { page, ready, other, choose } = await opening(t)
+test('Explicit opening mute keeps Inhabit quiet until I choose sound', async (t) => {
+  const { page, ready, field, choose } = await opening(t)
   await ready()
   await choose('Mute opening')
   await page.keyboard.press('Escape')
-  await other()
-  await page.locator('.ot-play').click()
-  await page.locator('.ot[data-mode=live]').waitFor()
-  const sound = page.getByTitle('Toggle sound [M]')
+  await field()
+  const sound = page.getByTitle('Sound [M]')
   assert.equal(await sound.getAttribute('aria-pressed'), 'false')
   await page.keyboard.press('m')
-  await page.getByTitle('Toggle sound [M]').and(page.locator('[aria-pressed=true]')).waitFor()
+  await page.getByTitle('Sound [M]').and(page.locator('[aria-pressed=true]')).waitFor()
 })
 
 test('On a phone, Other and a direct life link offer enrollment without sending an order', async (t) => {
@@ -256,13 +263,13 @@ test('A direct game link bypasses the title and HUD replay restores the same sen
 })
 
 test('Missing speech asset keeps a clock, captions, controls and a silent exit', async (t) => {
-  const { page, stage, choose, ready, other } = await opening(t, '', false, true)
+  const { page, stage, choose, ready, field } = await opening(t, '', false, true)
   await ready()
   await choose('Awaken')
   await stage.getByText('Captions only').waitFor()
   await stage.getByText('I am here.', { exact: true }).waitFor()
   await choose('Pause opening')
   await choose('Skip opening')
-  await other()
-  assert.equal(await page.getByTitle('Toggle sound [M]').getAttribute('aria-pressed'), 'false')
+  await field()
+  assert.equal(await page.getByTitle('Sound [M]').getAttribute('aria-pressed'), 'false')
 })

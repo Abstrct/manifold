@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowUpRight, AudioLines, Check, Hand, Square } from 'lucide
 import type { Being } from './being'
 import { sound } from './hearing'
 import { useInstinctRelay } from './listener'
+import { KeepListening } from './carried-ear'
 import { num } from './model'
 import type { InsideScene } from './inside'
 import { breathe } from './tend-ear'
@@ -467,6 +468,7 @@ export default function Tend({ being: b, scene: s, leave, flash }: Props) {
         <div role="status" className="td-cue">
           {cue}
         </div>
+        {linked && <KeepListening m={m} busy={taking || sent} />}
       </div>
     </section>
   )

@@ -3,7 +3,8 @@ import { closest } from './cadence'
 import { firstDuty, forecast } from './watch-forecast'
 import { predict } from './metabolism-model'
 import { useInstinctRelay } from './listener'
-import { useState } from 'react'
+import { KeepListening, useCarriedEar } from './carried-ear'
+import { useRef, useState } from 'react'
 import {
   Activity,
   ArrowRight,
@@ -51,13 +52,20 @@ export default function Autonomy({ being, quiet }: { being: Being; quiet: boolea
   const { m, self, hands, linked, bounds, limit, choice, vital, now } = being
   const c = m.conductor
   const [starting, setStarting] = useState(false)
-  const [inspect, select] = useState(being.newcomer)
+  // A held bearing is for inspection only. The hollow seat and a hand
+  // out of reach must never resolve to a different hand's controls.
+  const [inspect, select] = useState<string | null>(
+    being.attention.hollow ? null : being.attention.id || being.newcomer || '',
+  )
+  const heldName = useRef<HTMLHeadingElement>(null)
   const [message, say] = useState('')
   const [detail, expand] = useState(false)
   const running = !!c.instinct
   const [handover, echo] = useState(false)
   const [toward, seek] = useState('')
-  useInstinctRelay(m, handover && running)
+  const listening = useCarriedEar()
+  const paired = handover || !!listening?.ear
+  useInstinctRelay(m, paired && running)
 
   const [first, prioritize] = useState(being.newcomer)
   const visible = first && m.identities.slice(0, maxHands).some((i) => i.playerId === first)
@@ -74,11 +82,15 @@ export default function Autonomy({ being, quiet }: { being: Being; quiet: boolea
   const rows = c.active ? c.rows : linked ? projectInstinct(m, plan) : []
   const assignments = new Map(rows.map((row) => [row.id, row]))
   const current =
-    hands.find((h) => h.id === inspect) ||
-    hands.find((h) => assignments.get(h.id)?.owned) ||
-    hands.find((h) => assignments.get(h.id)?.phase === 'ready') ||
-    hands.find((h) => h.body) ||
-    hands[0]
+    inspect !== ''
+      ? hands.find((h) => h.id === inspect)
+      : hands.find((h) => assignments.get(h.id)?.owned) ||
+        hands.find((h) => assignments.get(h.id)?.phase === 'ready') ||
+        hands.find((h) => h.body) ||
+        hands[0]
+  const missing = inspect !== '' && (!current?.body || current.body.id !== inspect)
+  const missingName = (being.attention.id === inspect && being.attention.name) || current?.name || 'that hand'
+  const lostTurn = !c.active && !!first && (!visible || favorite?.body?.id !== first)
   const line = current && assignments.get(current.id)
   const role = current && plan.roles?.[current.id]
   const active = rows.filter((r) => r.owned)
@@ -131,7 +143,7 @@ export default function Autonomy({ being, quiet }: { being: Being; quiet: boolea
     )
   }
   async function begin() {
-    if (starting || c.active || observe || !available || !canInstinct(m)) return
+    if (starting || c.active || observe || missing || lostTurn || !available || !canInstinct(m)) return
     setStarting(true)
     say('')
     const began = await c.startInstinct(plan)
@@ -145,6 +157,7 @@ export default function Autonomy({ being, quiet }: { being: Being; quiet: boolea
   }
   function pick(h: Feeling) {
     select(h.id)
+    being.fix(h.id)
     sound.play('bearing', h.slot)
   }
   const boundary = !linked
@@ -153,15 +166,17 @@ export default function Autonomy({ being, quiet }: { being: Being; quiet: boolea
       ? 'Closing this page or a long interruption ends my watch. Check any fleet still away.'
       : observe
         ? 'I will listen. No new work will begin.'
-        : m.afterTurn?.active
-          ? 'I’m keeping a place for my next turn. Withdraw that watch to start another.'
-          : !available
-            ? !m.identities.length || !vital.total
-              ? 'I need a clear signal from one world.'
-              : 'Let my other work settle. I need one fresh, inhabited world and a free moment.'
-            : !ready.length
-              ? 'I can wait for an opening. I will check again before each action.'
-              : 'I will recheck each opening. Keep this page running for the watch.'
+        : missing || lostTurn
+          ? 'Choose another hand or let go before starting the watch.'
+          : m.afterTurn?.active
+            ? 'I’m keeping a place for my next turn. Withdraw that watch to start another.'
+            : !available
+              ? !m.identities.length || !vital.total
+                ? 'I need a clear signal from one world.'
+                : 'Let my other work settle. I need one fresh, inhabited world and a free moment.'
+              : !ready.length
+                ? 'I can wait for an opening. I will check again before each action.'
+                : 'I will recheck each opening. Keep this page running for the watch.'
   const press = () => m.open('become')
   return (
     <section className="be-page au">
@@ -197,6 +212,56 @@ export default function Autonomy({ being, quiet }: { being: Being; quiet: boolea
                       ? 'I will reach for buried ore. My busiest machines and urgent work come first.'
                       : 'I will favor the next answer within reach. A booking or a streak near its end can take priority.'}
           </p>
+          {inspect && current && !missing && (
+            <button
+              type="button"
+              className="be-link"
+              onClick={() => {
+                heldName.current?.focus({ preventScroll: true })
+                heldName.current?.scrollIntoView({ block: 'center' })
+              }}
+            >
+              <span style={{ overflowWrap: 'anywhere' }}>Find {current.name}</span>
+              <ChevronRight size={14} />
+            </button>
+          )}
+          {(missing || lostTurn) && (
+            <div className="au-first">
+              {missing && (
+                <>
+                  <p role="status">
+                    {inspect === null ? 'This place has no hand yet.' : 'I cannot feel ' + missingName + '.'}
+                  </p>
+                  <button
+                    type="button"
+                    className="be-link"
+                    onClick={() => {
+                      select('')
+                      being.fix()
+                    }}
+                  >
+                    Release attention <ChevronRight size={14} />
+                  </button>
+                </>
+              )}
+              {lostTurn && (
+                <>
+                  <p role="status">The hand I chose for the first turn is out of reach.</p>
+                  <button
+                    type="button"
+                    className="be-link"
+                    onClick={() => {
+                      seek('')
+                      prioritize('')
+                      being.attend('')
+                    }}
+                  >
+                    Release first turn <ChevronRight size={14} />
+                  </button>
+                </>
+              )}
+            </div>
+          )}
           {beginner && (
             <div className="au-first">
               <div className="be-brow">First duty</div>
@@ -292,13 +357,21 @@ export default function Autonomy({ being, quiet }: { being: Being; quiet: boolea
           )}
           {linked && !observe && (!c.active || running) && (
             <label className="au-check au-echo">
-              <input type="checkbox" checked={handover} onChange={(e) => echo(e.target.checked)} />
+              <input
+                type="checkbox"
+                checked={paired}
+                onChange={(e) => {
+                  echo(e.target.checked)
+                  if (!e.target.checked && listening?.ear) listening.choose(false)
+                }}
+              />
               <span>
                 Hear work pass between hands
-                {handover && (m.hearing.active ? ' · In Instinct' : ' · Turn sound on with M')}
+                {handover && !listening?.ear && (m.hearing.active ? ' · In Instinct' : ' · Turn sound on with M')}
               </span>
             </label>
           )}
+          {linked && <KeepListening m={m} />}
           {being.newcomer && c.active && (
             <p className="be-small">My newest hand needs a fresh watch. The one in motion keeps its own hands.</p>
           )}
@@ -332,7 +405,7 @@ export default function Autonomy({ being, quiet }: { being: Being; quiet: boolea
                     <Clock3 aria-hidden size={13} /> Until about {glance.end} · {glance.opening} {glance.timing}
                   </small>
                 )}
-                {favorite && (
+                {favorite && !lostTurn && (
                   <small>
                     {favorite.name} has first turn after urgent work. I can save two minutes for assembly. Its
                     fleet stays home.
@@ -362,7 +435,11 @@ export default function Autonomy({ being, quiet }: { being: Being; quiet: boolea
                 {m.hearing.scanning ? 'Release' : 'Listen to every hand'}
               </button>
             ) : linked ? (
-              <button className="be-button be-bright" disabled={starting || !available} onClick={begin}>
+              <button
+                className="be-button be-bright"
+                disabled={starting || missing || lostTurn || !available}
+                onClick={begin}
+              >
                 <Play size={16} />
                 {starting ? 'Reaching…' : 'Follow instinct'}
               </button>
@@ -455,14 +532,16 @@ export default function Autonomy({ being, quiet }: { being: Being; quiet: boolea
               )
             })}
           </div>
-          {current && (
+          {current && !missing && (
             <div className="au-detail">
               <div className="be-brow">
                 {marker(current.slot)}
                 <span>/</span>
                 {phase(line) || current.status}
               </div>
-              <h3>{current.name}</h3>
+              <h3 tabIndex={-1} ref={heldName}>
+                {current.name}
+              </h3>
               <p>{line?.reason || estimate(current)}</p>
               <p className="be-small">
                 {role ? vocation[role] + ' · ' : ''}

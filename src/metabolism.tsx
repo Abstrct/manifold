@@ -526,11 +526,12 @@ function Recent({ totals, world, being }: { totals: Stats; world?: World; being:
 
 export default function Metabolism({ being, quiet = false }: { being: Being; quiet?: boolean }) {
   const { m, hands, linked } = being
-  const [chosen, choose] = useState('')
+  const [chosen, choose] = useState(being.attention?.id ?? '')
   const [planning, guide] = useState(false)
   const [proposal, prepare] = useState<Proposal>()
   function follow(id: string, step?: Proposal) {
     choose(id)
+    being.fix?.(id)
     prepare(step)
     guide(false)
   }

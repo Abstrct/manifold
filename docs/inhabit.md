@@ -28,7 +28,9 @@ From [my first choice](https://manifold.you/#life), try a name. Hear its four sm
 
 On a clear first connection, the sound returns from the position of the new hand if you’re listening. [Hear the live arrival](river-answer.mp3). Touch a hand and press its name or **N** to hear it again. The call uses its saved name when available, falling back to its public name or the name in the field. This helps recognition by ear. Two hands can sound alike.
 
-From Other, Reach, Mind or any room in Becoming, press **I**. Choose **Inhabit** in Desire on a phone. Once inside, use **?** for controls.
+The last beat of the opening leads into Inhabit. Press **I** from Other, Reach, Mind or any room in Becoming. On a phone, the orbit beside the Dream control returns to the field. Choose **?** for controls and **Learn my sounds**. Press **O** for Other.
+
+Touch one hand and open **Hunger → Feel the next turn**. The furnace belongs to that hand. Touch the orbit, choose **Power → Trace the supply**, and the same hand comes forward. Under **Touch → Remember**, hear what it inherited. Choosing another hand in one of those rooms brings that hand forward when you return. Choosing **All of me**, drifting or touching the center lets go. Reloading forgets attention. No part of this journey gives the hand a duty.
 
 - Touch a point or press **↑** and **↓** to move around the rim. Touch the same one twice to release it. Attention changes the foreground and leaves the others in place.
 - Choose a sense by name, **1–5**, **←** or **→**. Each keeps the same bearings. A hollow, dotted seat is a possible life. A broken connection belongs to an existing one.

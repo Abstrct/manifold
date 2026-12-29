@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { read, useMind, write } from './model'
 import { dutyFor, reserveFor, usePledges } from './collective'
 import { dreamRoots, dreamScope, isNightKey, readNights } from './dream-archive'
+import type { InsideSense } from './inside'
 import { locations } from './perception'
 import { rememberDays } from './lived'
 import {
@@ -15,6 +16,8 @@ import {
   type Bounds,
   type Constitution,
 } from './will'
+
+type Attention = { sense: InsideSense; id?: string; name?: string; hollow?: boolean }
 
 // Only desires and memories persist. Boundaries return to rest on every
 // visit, and a watch binds to its own copy at the moment it begins.
@@ -67,6 +70,14 @@ export function useBeing() {
         linked && !!dutyFor(pledges, a.id, now),
       )
     })
+  // Local to this root. Only the sensory rooms read attention. It never
+  // changes a working roster, selects a commander or carries a gesture.
+  const [attention, setAttention] = useState<Attention>({ sense: 'whole' })
+  const look = (sense: InsideSense) => setAttention((a) => ({ ...a, sense }))
+  function fix(id?: string, hollow = false) {
+    const name = hands.find((h) => h.id === id)?.name
+    setAttention(({ sense }) => ({ sense, id, name, hollow }))
+  }
   const vital = hunger(hands)
   const handKey = hands.map((h) => h.id).join('/')
   const history = useMemo(
@@ -98,7 +109,25 @@ export function useBeing() {
   const lookup = new Map(hands.map((h) => [h.id, h]))
   const roster = linked ? m.identities.map((i) => lookup.get(i.playerId)!).filter(Boolean) : hands
   const choice = embody(self, roster, history, bounds, m.conductor.deferred)
-  return { m, linked, self, adjust, hands, vital, bounds, limit, nights, history, choice, now, newcomer, attend }
+  return {
+    m,
+    linked,
+    self,
+    adjust,
+    hands,
+    vital,
+    bounds,
+    limit,
+    nights,
+    history,
+    choice,
+    now,
+    newcomer,
+    attend,
+    attention,
+    look,
+    fix,
+  }
 }
 
 export type Being = ReturnType<typeof useBeing>

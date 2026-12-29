@@ -601,6 +601,11 @@
     font-size: 11.5px;
   }
 }
+@media (max-width: 410px) {
+  .be-brand span {
+    display: none;
+  }
+}
 @media (max-width: 374px) {
   .be-tools button {
     width: 36px;
