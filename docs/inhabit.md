@@ -47,6 +47,16 @@ While the extractor has power, choose **Imagine a second hand**. Try its name in
 
 Stay in Becoming and keep this tab in view. **Withdraw** lets go of a pending invitation. **Shift + X** stops further orders as well. A request already sent may still answer. When I feel the second hand, **Find the next world** sends only that one to land. It needs a fresh watch to start work.
 
+[Hear River finish a cut and Rain arrive](rain.mp3) · [Follow the live readings](becoming-live.md#river-and-rain)
+
+## Tend the whole field
+
+Press **T** or choose **Power → Tend**. Press **V** for a local English voice reading of the opening and limits. **Hear the sweep** lets it pass without giving work. A cutter rattles, refining hisses, a frame knocks twice. Quieter contacts mark the rest of the rim. On the public field these are signs of power and assembly. The gesture stays in rehearsal.
+
+[Listen to a short hold, then a complete one](tend.mp3). Hold **Space** or the pad through the sweep. Release on the high note, when the circle turns white. In a linked life this grants a 30-minute production watch, at most two workers and at least 575 W kept back per hand in addition to commitments. My hands can finish existing frames, mine and refine. **Allow one frame** also offers one new rig. Fleets stay home. No invitations go out.
+
+A quick release, losing focus, sliding outside the pad, pressing **Esc** or holding for 8.5 seconds lets go. A different world, new machine, changed choice, stale reading or visitor can also interrupt the hold. The next worker can take an opening while I remain here or return to the rest of the field. Stay in Tend to hear one worker pass a turn to another. **End watch** stops further work. A rig already placed can remain.
+
 ## Close a hand around a task
 
 Press **G** or choose **Hunger → Grip**. Try it once as a witness. Hold **E** to extract or **R** to refine. The two large pads do the same thing. Two pulses pull inward. When the high note sounds and the pad fills with light, let go. The answer comes from the bearing of the first hand. In practice, the lights and sounds are imagined.

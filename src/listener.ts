@@ -525,7 +525,7 @@ class RelayListener {
   }
 }
 
-/** Mounted in Instinct only. Enabling, returning and unmuting never replay past events. */
+/** Instinct and Tend share this listener. Returning and unmuting never replay past events. */
 export function useInstinctRelay(m: RelayMind, enabled: boolean) {
   const [channel] = useState(() => new RelayListener())
   useEffect(() => channel.update(m, enabled))

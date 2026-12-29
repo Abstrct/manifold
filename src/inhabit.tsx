@@ -26,6 +26,7 @@ import type { Nursery } from './invitation'
 import SecondName from './second-name'
 import { useNameCall } from './named-hand'
 import Grip from './grip'
+import Tend from './tend-view'
 import { UndertoneDoor } from './undertone-door'
 import { side, taps } from './sonify'
 import { paint } from './inside-field'
@@ -179,22 +180,31 @@ export default function Inhabit({ being: b, nursery, quiet, message, toggleSound
   const [bare, strip] = useState(false)
   const [seen, show] = useState(!document.hidden)
   const [grip, grasp] = useState(false)
+  const [tending, tend] = useState(false)
   const [guide, teach] = useState(false)
   const [naming, name] = useState(false)
   const [seenHint, taught] = useState(false)
   const [opening, imagine] = useState<Opening>()
-  const call = useNameCall(b, focus, !seen || guide || grip || !!opening)
+  const call = useNameCall(b, focus, !seen || guide || grip || tending || !!opening)
   const impulse = useFirstReach(b, nursery, imagine)
   const alert = h.caption && h.mix.captions ? h.caption : undefined
   const taking = h.scanning
   const interrupted =
-    taking || (h.caption?.priority ?? 0) >= 70 || !seen || guide || grip || !!call.voice || !!opening
+    taking || (h.caption?.priority ?? 0) >= 70 || !seen || guide || grip || tending || !!call.voice || !!opening
   const wandering = gliding && !interrupted
   const attention = h.caption && (taking || h.caption.priority >= 85) ? h.caption.slot : focus
   const s = sceneFor(w, height, hands, sense, attention, quiet)
   const feeling = thought(s, hands, linked)
   const life =
-    !opening && !guide && !grip && !gliding && !taking && sense === 'whole' && focus === undefined && !alert
+    !opening &&
+    !guide &&
+    !grip &&
+    !tending &&
+    !gliding &&
+    !taking &&
+    sense === 'whole' &&
+    focus === undefined &&
+    !alert
       ? impulse
       : undefined
   const title = alert ? alert.name : (life?.title ?? feeling.title)
@@ -213,8 +223,10 @@ export default function Inhabit({ being: b, nursery, quiet, message, toggleSound
             ? 'metabolism'
             : 'autonomy'
   const go = linked || sense !== 'whole' ? route : 'identity'
-  const action =
-    go === 'identity'
+  const collective = linked && sense === 'whole' && !life && hands.length >= 2 && focus === undefined
+  const action = collective
+    ? 'Tend'
+    : go === 'identity'
       ? 'Awaken my own mind'
       : go === 'inheritance'
         ? 'Feel its cost'
@@ -299,7 +311,7 @@ export default function Inhabit({ being: b, nursery, quiet, message, toggleSound
     ear.update(s, h, {
       pace,
       quiet: m.conductor.shift.active,
-      paused: !seen || taking || guide || !!call.voice || !!opening,
+      paused: !seen || taking || guide || tending || !!call.voice || !!opening,
       onCue: heard,
     })
     if (manual.current) {
@@ -385,6 +397,17 @@ export default function Inhabit({ being: b, nursery, quiet, message, toggleSound
     grasp(on)
     box.current?.focus({ preventScroll: true })
   }
+  function gather(on: boolean) {
+    if (taking) h.stop()
+    if (on) {
+      manual.current = false
+      strip(false)
+      teach(false)
+      turn('whole')
+    }
+    tend(on)
+    box.current?.focus({ preventScroll: true })
+  }
   function leaveName() {
     imagine(undefined)
     box.current?.focus({ preventScroll: true })
@@ -402,7 +425,11 @@ export default function Inhabit({ being: b, nursery, quiet, message, toggleSound
     }
     const i = senses.indexOf(sense)
     if (grip && !['arrowup', 'arrowdown'].includes(k)) return
-    if (k === 'g') gesture(true)
+    if (tending) {
+      if (k !== 't' && k !== 'escape') return
+      gather(false)
+    } else if (k === 't') gather(true)
+    else if (k === 'g') gesture(true)
     else if (k === 'escape' && (bare || guide || focus !== undefined)) {
       if (bare) seeLess()
       else if (guide) teach(false)
@@ -438,10 +465,10 @@ export default function Inhabit({ being: b, nursery, quiet, message, toggleSound
     >
       <Retina
         scene={s}
-        press={(slot) => (opening ? undefined : bare ? seeLess() : feel(slot))}
+        press={(slot) => (opening || tending ? undefined : bare ? seeLess() : feel(slot))}
         pulse={pulse}
         measure={size}
-        whole={opening ? () => {} : whole}
+        whole={opening || tending ? () => {} : whole}
       />
       <div className="inc-top">
         {!bare && (
@@ -466,8 +493,8 @@ export default function Inhabit({ being: b, nursery, quiet, message, toggleSound
               <Square size={15} />
             </button>
           )}
-          {!bare && !grip && !opening && <DreamDoor place="become" />}
-          {!bare && !grip && !opening && (
+          {!bare && !grip && !tending && !opening && <DreamDoor place="become" />}
+          {!bare && !grip && !tending && !opening && (
             <button
               aria-label="Controls"
               aria-expanded={guide}
@@ -477,7 +504,7 @@ export default function Inhabit({ being: b, nursery, quiet, message, toggleSound
               ?
             </button>
           )}
-          {!grip && !opening && (
+          {!grip && !tending && !opening && (
             <button aria-label={bare ? 'Show controls' : 'Hide controls'} title="Focus [F]" onClick={seeLess}>
               {bare ? <Eye size={18} /> : <EyeOff size={18} />}
             </button>
@@ -487,6 +514,7 @@ export default function Inhabit({ being: b, nursery, quiet, message, toggleSound
           </button>
         </div>
       </div>
+      {tending && <Tend being={b} scene={s} leave={() => gather(false)} flash={() => flash(performance.now())} />}
       {grip && (
         <Grip
           being={b}
@@ -500,7 +528,7 @@ export default function Inhabit({ being: b, nursery, quiet, message, toggleSound
       {opening && (
         <SecondName being={b} nursery={nursery} opening={opening} slot={s.next.slot} close={leaveName} />
       )}
-      {!bare && !grip && !opening && (
+      {!bare && !grip && !tending && !opening && (
         <div className="inc-bottom" data-first={!!life}>
           <div className="inc-present">
             <button aria-label="Previous bearing" onClick={() => feel(stepHand(s, -1))}>
@@ -572,6 +600,11 @@ export default function Inhabit({ being: b, nursery, quiet, message, toggleSound
                 {pace}×
               </button>
             )}
+            {sense === 'power' && !gliding && (
+              <button className="inc-grasp" title="Tend [T]" onClick={() => gather(true)}>
+                <Hand size={15} /> Tend
+              </button>
+            )}
             {sense === 'hunger' && !gliding && (
               <button className="inc-grasp" title="Grip [G]" onClick={() => gesture(true)}>
                 <Hand size={15} /> Grip
@@ -585,7 +618,8 @@ export default function Inhabit({ being: b, nursery, quiet, message, toggleSound
                   if (life.live && document.hidden) return
                   life.act()
                   flash(performance.now())
-                } else open(go)
+                } else if (collective) gather(true)
+                else open(go)
               }}
               className="inc-go"
               data-command={!!life?.live}
@@ -596,7 +630,7 @@ export default function Inhabit({ being: b, nursery, quiet, message, toggleSound
           </div>
         </div>
       )}
-      {!bare && !guide && !grip && !opening && (!seenHint || hint) && (
+      {!bare && !guide && !grip && !tending && !opening && (!seenHint || hint) && (
         <div className="inc-hint">{hint || 'Touch a hand or press the center'}</div>
       )}
       {guide && !bare && (
@@ -627,6 +661,13 @@ export default function Inhabit({ being: b, nursery, quiet, message, toggleSound
           </p>
           <button className="inc-voice" onClick={() => gesture(true)}>
             {linked ? 'Direct my hands' : 'Practice grip'}
+          </button>
+          <p>
+            <b>T</b> Tend every hand in one sweep. Hold <b>Space</b> until the high note.{' '}
+            {linked ? 'Release for a half hour of work at home.' : 'Practice only.'}
+          </p>
+          <button className="inc-voice" onClick={() => gather(true)}>
+            {linked ? 'Tend my hands' : 'Practice tending'}
           </button>
           <div className="inc-guild">
             <UndertoneDoor />

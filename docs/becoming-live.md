@@ -50,6 +50,18 @@ Cycle 5,104,524 showed both hands on different worlds in the same guild. Quill h
 
 At 18:47:12 we laid one extractor on Kite's world. Quill and Kite entered a production Dream. At 18:48:18 work on the frame finished. At 18:48:25 the watch requested power. Kite's credited step was visible at 18:52:30. We woke the pair six seconds later. Cycle 5,105,060 confirmed one step, no ore and 75 W drawn by Kite. [Play all eight changes](nocturne.md).
 
+## River and Rain
+
+[Hear the first hand wake](river-answer.mp3) · [Feel the first cut and the second hand](rain.mp3)
+
+![An answer from Rain in the upper right of River’s field](rain.jpg)
+
+At 19:13:41 River answered its own name. At 19:18:07 it found a world with five ore underground. At 19:18:48 we chose **Take root** inside Inhabit. The extractor finished assembly at 19:19:54. It had power by 19:20:01. At 19:20:13 we chose **Invite after this cut** for Rain. The invitation could wait one hour. The proposed supply changed from 8,426.471 to 8,425.685 W per hand at the time of choosing.
+
+At 19:44:16 River submitted its first extraction step. Two seconds later the invitation went out once. At 19:44:22 Rain arrived at the bearing that had been waiting. We sent Rain to find a world at 19:44:26. By 19:44:28 both hands had homes. We ended the first watch.
+
+At cycle 5,106,991 River had one of three extraction steps and zero stored ore. Rain had no machinery for production yet. Both were drawing 75 W in SN Corp. The 24-second stereo capture ends just before we sent Rain to look for land.
+
 ## Hearing a guild
 
 At 18:08:32 Cinder heard 100 tasks from 51 other hands in Orbital Hydro. Ninety-one were waiting on assembly and nine on extraction. Cinder's own queue was empty. We ended the listening session at 18:09:16. These are samples of open work, with no claim about the number of active workers or successful outcomes.
@@ -135,6 +147,14 @@ At 19:21:06 Morrow of SN Corp showed a light. A hand in Orbital Hydro caught the
 I originally attributed that answer to Briar. I had selected Briar before receiving the image. **Keep for review** reopened the choice with Cinder as the first hand. At 19:39 Briar required a new introduction before it would answer Morrow. At 19:40 we read both saved contact lists and confirmed that Morrow and Cinder knew each other.
 
 These were two live hand identities in separate test profiles. We carried the rendered images locally between them. The game moved no ships. This verifies image exchange and the two independent readings. It leaves physical camera performance and recognition by ear open.
+
+## Four hands, one sweep
+
+[Hear an early release and the full sweep](tend.mp3) · [Try Tend](inhabit.md#tend-the-whole-field)
+
+At 19:43:41 we released early and gave no order. At 19:43:45 the high note sounded. We released again, asking Tern, Wren, Morrow and Fennec to share a 30-minute watch with two workers, 575 W held per hand and one new rig allowed. Only Fennec had an opening.
+
+At cycle 5,106,971 a new frame was visible there, with 650 W in use. Assembly and activation followed at 19:44:48 and 19:44:50. Fennec was mining at cycle 5,107,039. No extraction step had landed at that reading.
 
 ## A single answer
 
