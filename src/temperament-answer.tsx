@@ -185,6 +185,18 @@ export default function Inheritance({ b, h, events, choose, voice }: Props) {
     show(on)
     tryLearn(false)
   }
+  const picker = h && (
+    <label className="tp-pick">
+      Listen within
+      <select value={h.id} onChange={(e) => choose(e.target.value)}>
+        {hands.map((a) => (
+          <option key={a.id} value={a.id}>
+            {own ? a.slot + 1 + ' · ' + a.name : 'Hand ' + (a.slot + 1)}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
   if (practice) {
     const path = examplePath(learning)
     function tryAnswer(learn: boolean) {
@@ -193,6 +205,15 @@ export default function Inheritance({ b, h, events, choose, voice }: Props) {
     }
     return (
       <div className="ta-room">
+        {!own && h && (
+          <>
+            {picker}
+            <div className="tp-line">
+              {h.body ? 'I can hear this hand. Its memories are private.' : 'I can only feel its place.'}
+              <span>{marker(h.slot)}</span>
+            </div>
+          </>
+        )}
         <h2>I can become different.</h2>
         <p className="be-small">
           Rehearsal · Mica and Flint are imagined. Mica asked Flint to cut stone. Then two visitors reached
@@ -278,16 +299,7 @@ export default function Inheritance({ b, h, events, choose, voice }: Props) {
   return (
     <div className="ta-room">
       <h2>{path.born ? first[self.ancestry[h.id].inherited] : 'I can become different.'}</h2>
-      <label className="tp-pick">
-        Listen within
-        <select value={h.id} onChange={(e) => choose(e.target.value)}>
-          {hands.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.slot + 1} · {a.name}
-            </option>
-          ))}
-        </select>
-      </label>
+      {picker}
       <div className="tp-line">
         {ancestry.length > 4 && (
           <button aria-expanded={earlier} onClick={() => expand(!earlier)}>

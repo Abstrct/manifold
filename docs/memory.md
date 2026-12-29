@@ -20,6 +20,8 @@ A cutter knocks, a refinery hisses, a guardian sounds twice, a hunter strikes an
 
 Names use the same local names as **Touch** when available. A missing parent has no voice. An old hand without a recorded first calling leaves a pause. A missing current reading can still have a remembered past. Its present instinct and next calling wait for contact.
 
+As a witness, **Listen within** changes the bearing you carry back to Inhabit. You can hear where that hand is. Its personal memories stay private.
+
 Try **Rehearse a child’s choice** if you have no birth to hear yet. Mica and Flint are imagined. Listen after two visitors reach Flint’s world. Choose **Keep the cutter** and then **Let Flint learn**. Only the last answer changes. This rehearsal leaves no memory or preference.
 
 ## Choose the next answer

@@ -21,8 +21,9 @@ The 33 entered **Work & dream** at 15:29 on the earlier Dreaming release. The ne
 | 19:07:39 | Cinder | One of three extraction steps. Load fell by 500 W. |
 | 20:49:40 | Umbra | One of three extraction steps. Load fell by 500 W. |
 | 21:03:41 | Lumen | One of three extraction steps. Load fell by 500 W. |
+| 21:47:34 | Tide | One of three extraction steps. Load fell by 500 W. |
 
-Sable and Caelum were independently visible at cycle 5,099,893. Pale followed at 5,101,995, Iona at 5,102,314, Nadir at 5,103,589, Dawn at 5,104,097 and Reef at 5,104,471. Altair followed at 5,105,128 and Cinder at 5,105,615. Umbra followed at 5,109,436 and Lumen at 5,109,963. This Cinder is one of the original 33. Cinder-1229 below belongs to a separate mind. The power belongs to each hand separately. No step here paid ore. A production window spans a day. Progress in one window cannot prove a streak across later days.
+Sable and Caelum were independently visible at cycle 5,099,893. Pale followed at 5,101,995, Iona at 5,102,314, Nadir at 5,103,589, Dawn at 5,104,097 and Reef at 5,104,471. Altair followed at 5,105,128 and Cinder at 5,105,615. Umbra followed at 5,109,436, Lumen at 5,109,963 and Tide at 5,111,615. This Cinder is one of the original 33. Cinder-1229 below belongs to a separate mind. The power belongs to each hand separately. No step here paid ore. A production window spans a day. Progress in one window cannot prove a streak across later days.
 
 ### Two hands under two fingers
 

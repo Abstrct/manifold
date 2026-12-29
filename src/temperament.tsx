@@ -152,7 +152,7 @@ function Memories({ b: origin }: { b: Being }) {
     if (hand && hand.body)
       voice.play('single', [
         {
-          title: hand.name,
+          title: linked ? hand.name : 'Hand ' + (hand.slot + 1),
           detail: 'My bearing',
           slot: hand.slot,
           color: tones.Understand,
