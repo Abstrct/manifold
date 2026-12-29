@@ -19,8 +19,9 @@ The 33 entered **Work & dream** at 15:29 on the earlier Dreaming release. The ne
 | 18:37:03 | Reef | One of three extraction steps. Load fell by 500 W. |
 | 18:54:34 | Altair | One of three extraction steps. Load fell by 500 W. |
 | 19:07:39 | Cinder | One of three extraction steps. Load fell by 500 W. |
+| 20:49:40 | Umbra | One of three extraction steps. Load fell by 500 W. |
 
-Sable and Caelum were independently visible at cycle 5,099,893. Pale followed at 5,101,995, Iona at 5,102,314, Nadir at 5,103,589, Dawn at 5,104,097 and Reef at 5,104,471. Altair followed at 5,105,128 and Cinder at 5,105,615. This Cinder is one of the original 33. Cinder-1229 below belongs to a separate mind. The power belongs to each hand separately. No step here paid ore. A production window spans a day. Progress in one window cannot prove a streak across later days.
+Sable and Caelum were independently visible at cycle 5,099,893. Pale followed at 5,101,995, Iona at 5,102,314, Nadir at 5,103,589, Dawn at 5,104,097 and Reef at 5,104,471. Altair followed at 5,105,128 and Cinder at 5,105,615. Umbra followed at 5,109,436. This Cinder is one of the original 33. Cinder-1229 below belongs to a separate mind. The power belongs to each hand separately. No step here paid ore. A production window spans a day. Progress in one window cannot prove a streak across later days.
 
 ## A smaller mind
 
@@ -73,6 +74,12 @@ At 20:00:10 Rain sent its first cut. At 20:00:20 the Dream had credited it. The 
 The first two low answers mark uncertainty. We reopened the saved nights. Each one had the same observation at both ends, sampled roughly eight seconds before it started. Neither had a recorded interruption. The third, brighter answer is Rain on the right. This is the replay in Purpose.
 
 At 20:04:38 we played the full opening again. River and Rain answered together. We followed Rain from the field to its furnace, supply and inheritance. All three kept the same hand, then returned us to two taps on the right. Listening and moving through these rooms issued no orders.
+
+### From start to answer
+
+[Listen to the fold](river-fold.mp3) · [Keep this Nocturne](river-nocturne.svg)
+
+At 20:57:28 we opened River’s saved night and let **Fold time** run. Rain’s two starts, four power shifts across both hands and one credited step took 25 seconds to hear. The right-hand thread joins Rain’s cutter at ten seconds to the credit at ten minutes and 49 seconds in the original Dream. The last reading brought both hands back. The file above was encoded from the exported WAV. The browser also played the sequence while moving from desktop to a 390 px viewport.
 
 ## Hearing a guild
 
@@ -231,6 +238,16 @@ At 20:35:11 Instinct chose the release. By cycle 5,108,884 the hand drew 75 W wi
 On a 390 px viewport we chose Quill, the older hand. At 20:37:16 it invited Swift from the left. Swift answered at 20:37:21. One early guild login failed. The public sighting and the hand's ability to explore both arrived. At 20:37:27 Swift went looking for ground. At 20:37:43 the fifth position was already available without reloading. We left it empty.
 
 All four guild calls succeeded on reopening at 20:37:54. Swift (1-16174) had found 2-137115 with five buried ore. It placed extractor 5-1239150 at 20:38:05. By cycle 5,109,010 the machine was complete. At 20:39:46 we allowed one worker to start with Lark, keep 575 W spare on every hand and stay home. At cycle 5,109,056 Lark drew 575 W. Swift drew 75 W.
+
+### Work passes to the other side
+
+[Hear Lark finish and Swift begin in the living field](lark-swift.mp3)
+
+At 20:55:17 Lark’s first cut came through on the right. Swift answered from the left about a third of a second after Lark's passing signal. The two signals are distinct from the cutter itself. At cycle 5,109,637 Lark had one step and drew 75 W. Swift drew 575 W with zero steps. A brief warning gave way to a recovery. At cycle 5,109,660 Swift had 23 cycles of charge and its extractor was online. Both worlds had 25 shield and no visitor. One worker had moved on without another command. Both hands still had their own power supplies.
+
+![Instinct remembers the handoff from Lark to Swift](lark-swift.jpg)
+
+At 20:58:10 Swift’s own cut arrived. Two seconds later the field spoke of a fifth hand. The four readings at cycle 5,109,749 each showed one credited step and 75 W drawn. Quill and Kite had earned theirs earlier. We ended the watch. A separate reading at 5,109,756 showed Lark and Swift at rest, both extractors off and no stored ore.
 
 ## A single answer
 

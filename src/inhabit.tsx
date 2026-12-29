@@ -328,7 +328,16 @@ export default function Inhabit({ being: b, nursery, quiet, message, toggleSound
     if (!readingKey || h.relayGate.speaking) return
     // Read one snapshot per deliberate movement. A fluctuating reading
     // should never keep starting the same phrase over again.
-    const line = (life ? [life.title, life.detail, life.button] : [feeling.lead, feeling.title, feeling.detail])
+    const line = (
+      life
+        ? [life.title, life.detail, life.button]
+        : [
+            feeling.lead,
+            feeling.title,
+            waiting || absent ? words : feeling.detail,
+            ...(absent ? ['Imagine hand ' + label(hands.length + 1) + '.'] : []),
+          ]
+    )
       .map((v) => v.replaceAll(' · ', ', ').replace(/(\d) W\b/g, '$1 watts'))
       .join(' ')
     const stop = sound.readThought(line)
