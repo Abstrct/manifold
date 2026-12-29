@@ -29,50 +29,10 @@ import {
 import { closest, plate, position, seat, souvenir } from './nocturne-art'
 import type { DreamLog } from './dream-log'
 import { sound } from './hearing'
-import { marker, type Effect } from './sonify'
+import { marker } from './sonify'
+import { tool } from './nocturne-cues'
+import { FoldTime } from './fold-time'
 import './nocturne.css'
-
-function tool(e: Beat): Effect | undefined {
-  if (e.slot < 0 || e.kind === 'chord') return
-  switch (e.kind) {
-    case 'mine':
-      return 'mined'
-    case 'refine':
-      return 'refined'
-    case 'start':
-      return e.state === 'mine'
-        ? 'mine'
-        : e.state === 'refine'
-          ? 'refine'
-          : e.state === 'build'
-            ? 'work'
-            : 'ready'
-    case 'build':
-      return 'done'
-    case 'gap':
-      return 'lost'
-    case 'return':
-      return 'recovery'
-    case 'fleet':
-      return e.state === 'rest' ? 'arrival' : 'fleet'
-    case 'world':
-      return 'arrival'
-    case 'visitor':
-    case 'signal':
-      return 'visitor'
-    case 'raid':
-      return 'raid'
-    case 'stores':
-      return 'paired'
-    case 'interruption':
-    case 'hold':
-    case 'expiry':
-      return 'stalled'
-    case 'damage':
-    case 'loss':
-      return 'damage'
-  }
-}
 
 export type Album = { n: Nocturne; source: 'file' | 'here' | 'sample' }
 export function Press({ log, open, disabled }: { log?: DreamLog; open: (a: Album) => void; disabled: boolean }) {
@@ -144,7 +104,7 @@ export function Press({ log, open, disabled }: { log?: DreamLog; open: (a: Album
   )
 }
 
-type Props = {
+export type Props = {
   album: Album
   muted: boolean
   toggle: () => void
@@ -153,7 +113,12 @@ type Props = {
   pitch: number
   quiet: boolean
 }
-export function RecordPlayer({ album, muted, toggle, enable, back, pitch, quiet }: Props) {
+export function RecordPlayer(props: Props) {
+  const [folded, fold] = useState(false)
+  if (folded) return <FoldTime {...props} back={() => fold(false)} />
+  return <Turntable {...props} fold={() => fold(true)} />
+}
+function Turntable({ album, muted, toggle, enable, back, pitch, quiet, fold }: Props & { fold: () => void }) {
   const { n, source } = album
   const [all, show] = useState(false)
   const [focus, hold] = useState<number>()
@@ -425,6 +390,17 @@ export function RecordPlayer({ album, muted, toggle, enable, back, pitch, quiet 
             </button>
           </div>
           <div className="nc-options">
+            <button
+              className="nc-fold"
+              title="Hear all hands in under a minute"
+              onClick={() => {
+                if (!muted) enable()
+                fold()
+              }}
+            >
+              <Disc3 />
+              Fold time
+            </button>
             <select
               aria-label="Choose a bearing"
               value={focus ?? ''}

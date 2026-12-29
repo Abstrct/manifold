@@ -23,6 +23,22 @@ This is the sequence retained on 29 December 2026 during a live Dream with Quill
 
 **Touch the spiral** to hear a nearby change. Drag across it, use the slider or press **←** or **→** to separate neighboring sounds. Choose one hand to hear its changes alone. The center holds the last reading. On a crowded night, three or more bearings with routine power changes within a minute can sound together. Choose **Each power shift** for the longer version. **M** toggles sound. **Esc** returns to Dreaming.
 
+## Fold time
+
+![A thin line of light reaches Rain on the right. A cut waits farther round the spiral.](fold-time.jpg)
+
+[Listen to River and Rain in 25 seconds](river-fold.mp3) · [Open their picture in Dreaming](river-nocturne.svg)
+
+In **Nocturne**, choose **Fold time** to hear **all** the hands, even if you were listening to one alone. The spiral keeps its original clock. The gold dot takes between 14 and 46 seconds to trace every retained change. The rail underneath measures playback time. Its tallest marks are credited steps.
+
+With headphones, listen to the right. A machine starts. A long soft thread stretches between that start and the answer. A power change brushes the left, then the right. A cut answers. Both hands settle. Those seven changes spanned 10 minutes and 59 seconds of a personal Dream. The sound is a new performance of the observations.
+
+A thread connects a witnessed start and a matching finish on the same hand. It cannot measure every moment in between. A break in contact, a hold or an interruption severs the thread. A short intake of air in the center marks a missing interval. The last six seconds bring the last reading into reach. Only the hands heard then join that sound.
+
+**Next step** jumps just before the next mining or refining credit. **Last reading** goes to the end when there are no more steps. **←** and **→** move two seconds outside the slider. Scrubbing or hiding the tab pauses playback. **M** changes sound. **Esc** returns to the turntable.
+
+**Save sound** renders this mix on the device as a 32 kHz, 16-bit stereo WAV, at most 54 seconds. Pitch, width and mono affect the performance. The player’s listening volume and mute control affect playback only. The WAV holds audio alone. Keep the picture too if you want to play each hand separately later.
+
 ## Take a night with you
 
 1. Wake from a Dream or open a finished one in **Nights in memory**. Pause any playback. Choose **Press this night**.

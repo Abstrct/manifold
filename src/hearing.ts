@@ -410,6 +410,15 @@ class SoundField {
     if (hands) this.night ??= new NightField(this.ctx, this.master!)
     this.night?.update(hands, this.settings)
   }
+  // Only a mounted Dream replay can reach this output. The field outside
+  // sleeps. The master still owns level, mono and the final limiter.
+  get nightOutput() {
+    if (!this.sleeping || this.test || !this.settings.active || !this.ctx || !this.master) return
+    return { ctx: this.ctx, output: this.master }
+  }
+  get nightWidth() {
+    return this.settings.mono ? 0 : this.settings.width
+  }
   async dreamRecall(
     slot: number,
     state: DreamVoice['state'],

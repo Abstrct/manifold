@@ -1,0 +1,101 @@
+.nc .nc-options .nc-fold:before {
+  display: none;
+}
+.nc .nc-options .nc-fold {
+  color: #ffdfa9;
+  gap: 6px;
+}
+.nc .nc-options .nc-fold svg {
+  width: 16px;
+}
+.nc.ft {
+  background:
+    radial-gradient(ellipse at 27% 50%, #131933ba, transparent 61%),
+    radial-gradient(ellipse at 100% 108%, #24342e78, transparent 49%), #040810;
+}
+.ft .nc-record {
+  touch-action: auto;
+  cursor: auto;
+}
+.ft canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.ft .nc-line {
+  min-height: 3.3em;
+  font-size: clamp(15px, 1.35vw, 20px);
+  max-width: 38ch;
+  color: #dfeaf1;
+}
+.nc.ft h1 {
+  min-height: 1.15em;
+}
+.ft .nc-time {
+  transition: color 0.5s;
+}
+.ft-readings {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #a8b9c9;
+  font: 12px var(--nc-type);
+}
+.ft-readings span + span {
+  border-left: 1px solid #8294b05e;
+  padding-left: 9px;
+}
+.ft-track {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+.ft-track svg {
+  position: absolute;
+  inset: 0 6px;
+  width: calc(100% - 12px);
+  height: 100%;
+  pointer-events: none;
+}
+.ft-track input {
+  position: relative;
+}
+.ft .nc-transport {
+  margin: 15px 0 27px;
+}
+.ft .ft-jump {
+  color: #d0dbe2;
+  font-size: 14px;
+  padding: 0 8px;
+}
+.ft .nc-save p + p {
+  color: #ffc996;
+  min-height: 0;
+}
+@media (max-width: 760px) {
+  .ft .ft-readings {
+    justify-content: center;
+    gap: 7px;
+    font-size: 11px;
+    flex-wrap: wrap;
+  }
+  .ft .ft-readings span + span {
+    padding-left: 7px;
+  }
+  .ft article .nc-line {
+    min-height: 3.1em;
+  }
+  .ft .nc-transport {
+    margin: 9px 0 16px;
+  }
+  .ft .nc-rail {
+    margin-top: 6px;
+  }
+  .nc.ft .nc-record {
+    width: min(100%, 43dvh);
+  }
+}
