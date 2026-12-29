@@ -1,10 +1,10 @@
-import { colors, type Cluster, type Voice } from './vast-field'
+import { colors, type Cluster, type Condition, type Voice } from './vast-field'
 
 type Point = { x: number; y: number }
-type Nerve = Point & { p: Point; q: Point; end: Point; voice: Voice; group: Cluster; active: boolean }
+type Nerve = Point & { p: Point; q: Point; end: Root; voice: Voice; group: Cluster; active: boolean }
 export type Root = Point & { group: Cluster; active: boolean }
 type Canvas = CanvasRenderingContext2D
-export type Lens = { group?: string; slot?: number }
+export type Lens = { group?: string; slot?: number; held?: readonly number[] }
 export type Target = { x: number; y: number; slot?: number; group: string; label: string }
 export type Reef = { width: number; height: number; roots: Root[]; nerves: Nerve[] }
 const turn = Math.PI * 2
@@ -31,7 +31,6 @@ function depthLimit(y: number) {
 // The horizontal coordinate is always a monotonic projection of the
 // hand's real stereo bearing. Extra hands spread into depth, never swap sides.
 export function layOut(groups: Cluster[], lens: Lens, width: number, height: number): Reef {
-  const total = groups.reduce((n, g) => n + g.voices.length, 0)
   const lanes = groups
     .map((group) => ({ group, pan: group.voices.reduce((n, v) => n + v.pan, 0) / group.voices.length }))
     .sort((a, b) => a.pan - b.pan)
@@ -44,13 +43,14 @@ export function layOut(groups: Cluster[], lens: Lens, width: number, height: num
       x: width * (0.5 + 0.29 * s + 0.065 * pan),
       y: height * (0.76 - 0.1 * Math.abs(s) + 0.035 * Math.sin(s * 8.2 + 0.8)),
       group,
-      active: !lens.group || group.id === lens.group,
+      active: true,
     }
     roots.push(root)
     for (const voice of group.voices) {
       const rnd = series((voice.slot + 1) * 26339)
       const x = 0.63 * voice.pan + (0.37 * Math.asin(clamp(voice.pan, -1, 1))) / (Math.PI * 0.5)
-      const scatter = Math.min(1, total / 128)
+      // Depth belongs to the hand. A new arrival must not move its siblings.
+      const scatter = clamp((voice.slot + 1) / 128, 0.26, 1)
       const z = clamp(0.88 * voice.depth + scatter * (rnd() - 0.5) * 1.55, -1.65, 1.65)
       const tip = {
         x: width * (0.5 + 0.444 * x),
@@ -61,28 +61,44 @@ export function layOut(groups: Cluster[], lens: Lens, width: number, height: num
         ...tip,
         group,
         voice,
-        active: root.active && (lens.slot === undefined || lens.slot === voice.slot),
+        active: true,
         p: { x: tip.x + width * curl, y: tip.y + height * (0.13 + (rnd() - 0.5) * 0.08) },
         q: { x: root.x + (tip.x - root.x) * 0.29 - width * curl, y: root.y - height * (0.1 + 0.19 * rnd()) },
         end: root,
       })
     }
   }
-  return { width, height, roots, nerves: nerveList }
+  const reef = { width, height, roots, nerves: nerveList }
+  if (lens.group || lens.slot !== undefined || lens.held) refocus(reef, lens)
+  return reef
+}
+
+export function refocus(reef: Reef, lens: Lens) {
+  const held = lens.held && new Set(lens.held)
+  for (const r of reef.roots) r.active = false
+  for (const n of reef.nerves) {
+    n.active =
+      lens.slot !== undefined
+        ? n.voice.slot === lens.slot
+        : held
+          ? held.has(n.voice.slot)
+          : !lens.group || n.group.id === lens.group
+    if (n.active) n.end.active = true
+  }
 }
 
 export function nearest(scene: Reef, x: number, y: number, radius: number): Target | undefined {
-  let best = radius
+  let best = radius * radius
   let target: Target | undefined
   for (const n of scene.nerves) {
-    const d = Math.hypot(x - n.x, y - n.y)
+    const d = (x - n.x) ** 2 + (y - n.y) ** 2
     if (d >= best) continue
     best = d
     target = { x: n.x, y: n.y, slot: n.voice.slot, group: n.group.id, label: n.voice.name }
   }
   for (const r of scene.roots) {
-    const d = Math.hypot(x - r.x, y - r.y)
-    if (d >= best || d > 24) continue
+    const d = (x - r.x) ** 2 + (y - r.y) ** 2
+    if (d >= best || d > 24 * 24) continue
     best = d
     target = { x: r.x, y: r.y, group: r.group.id, label: r.group.name }
   }
@@ -107,7 +123,8 @@ function circle(c: Canvas, x: number, y: number, r: number) {
 }
 
 // The large static caustics, strands and mist are independent of frame time.
-// Repaint them only if the bearing map, a state, or the lens changes.
+// Repaint only if the bearing map or displayed state changes. The much
+// smaller selection lives on another layer, below the moving signals.
 export function weave(c: Canvas, scene: Reef) {
   const { width: w, height: h, nerves, roots } = scene
   const rnd = series(711731)
@@ -161,17 +178,19 @@ export function weave(c: Canvas, scene: Reef) {
   }
   const fibers = clamp(Math.round(1900 / Math.max(nerves.length, 1)), 1, 48)
   const small = nerves.length > 170
-  const close = nerves.some((n) => !n.active)
+  // On a small pane hundreds of additive strands converge. Lower their
+  // brightness per pixel so individual signals still have headroom.
+  const density = small ? clamp(Math.sqrt((w * h) / (nerves.length * 670)), 0.28, 1) : clamp(w / 620, 0.68, 1)
   const many = roots.length > 18
   // Woven roots project into the common reservoir of light.
   for (const root of roots) {
-    const { x, y, active } = root
-    c.strokeStyle = active ? '#79efe2' : '#6a77b6'
+    const { x, y } = root
+    c.strokeStyle = '#79efe2'
     const loops = clamp(Math.floor(700 / roots.length), 1, 90)
     for (let i = 0; i < loops; i++) {
       const z = rnd() - 0.5
       c.lineWidth = 0.32 + rnd() * 0.74
-      c.globalAlpha = (0.018 + rnd() * 0.13) * (active ? 1 : 0.24)
+      c.globalAlpha = 0.018 + rnd() * 0.13
       c.beginPath()
       c.moveTo(x, y)
       c.bezierCurveTo(
@@ -186,17 +205,17 @@ export function weave(c: Canvas, scene: Reef) {
     }
   }
   for (const n of nerves) {
-    const { x, y, p, q, end, voice, active } = n
+    const { x, y, p, q, end, voice } = n
     const missing = voice.condition === 'missing'
     const ink = colors[voice.condition]
     c.strokeStyle = ink
-    const strength = (active ? 1 : 0.075) * (missing && !close ? 0.48 : 1)
+    const strength = density * (missing ? 0.48 : 1)
     if (missing) c.setLineDash([3, 8])
     for (let j = 0; j < (missing ? 1 : fibers); j++) {
       const z = (rnd() - 0.5) * rnd()
       const sway = h * 0.14 * z
-      c.lineWidth = j === 0 ? (active && close ? 1.7 : 0.84) : 0.32 + rnd() * 0.6
-      c.globalAlpha = strength * (j === 0 ? (small && !close ? 0.23 : 0.52) : 0.018 + rnd() * 0.09)
+      c.lineWidth = j === 0 ? 0.84 : 0.32 + rnd() * 0.6
+      c.globalAlpha = strength * (j === 0 ? (small ? 0.23 : 0.52) : 0.018 + rnd() * 0.09)
       c.beginPath()
       c.moveTo(x, y)
       c.bezierCurveTo(
@@ -222,11 +241,10 @@ export function weave(c: Canvas, scene: Reef) {
     c.globalAlpha = amp * (0.025 + rnd() ** 5 * 0.52)
     c.fillRect(x, y, (1 + distance * 17) * rnd(), 0.35 + rnd() * 0.75)
   }
-  for (const { x, y, active } of roots) {
+  for (const { x, y } of roots) {
     const r = (many ? 1.5 : 4.3) * scale
-    const alpha = active ? 1 : 0.22
-    glow(c, x, y, 7 * r, 7 * r, '#4edfde', alpha * 0.45)
-    c.globalAlpha = alpha
+    glow(c, x, y, 7 * r, 7 * r, '#4edfde', 0.45)
+    c.globalAlpha = 1
     c.fillStyle = '#c0fff3'
     c.beginPath()
     c.moveTo(x, y - r * 1.38)
@@ -237,26 +255,25 @@ export function weave(c: Canvas, scene: Reef) {
     if (!many) {
       c.strokeStyle = '#92f9eb'
       c.lineWidth = 0.9
-      c.globalAlpha = alpha * 0.76
+      c.globalAlpha = 0.76
       circle(c, x, y, r * 2.03)
       c.stroke()
     }
   }
   for (const n of nerves) {
-    const { x, y, voice, active } = n
+    const { x, y, voice } = n
     const ink = colors[voice.condition]
-    const alpha = active ? 1 : 0.23
     const missing = voice.condition === 'missing'
     const urgent = !['calm', 'active'].includes(voice.condition)
-    const r = (small ? (urgent ? 2.35 : 1.35) : 3.05) * scale * (active && close ? 1.22 : 1)
-    if (active && !missing) {
-      glow(c, x, y, 7 * r, 7 * r, ink, small ? 0.24 : 0.42)
-      if (!small || close) glow(c, x, y, 12 * r, 1.08 * r, ink, 0.32)
+    const r = (small ? (urgent ? 2.35 : 1.35) : 3.05) * scale
+    if (!missing) {
+      glow(c, x, y, 7 * r, 7 * r, ink, small ? 0.24 * Math.sqrt(density) : 0.42)
+      if (!small) glow(c, x, y, 12 * r, 1.08 * r, ink, 0.32)
     }
     c.strokeStyle = ink
     if (missing || urgent || !small) {
       c.lineWidth = missing ? 1.3 : 0.85
-      c.globalAlpha = alpha * (urgent ? 0.98 : 0.66)
+      c.globalAlpha = urgent ? 0.98 : 0.66
       if (missing) c.setLineDash([4, 3])
       circle(c, x, y, r * (urgent ? 2.65 : 1.95))
       c.stroke()
@@ -264,13 +281,115 @@ export function weave(c: Canvas, scene: Reef) {
     }
     if (!missing) {
       c.fillStyle = ink
-      c.globalAlpha = alpha
+      c.globalAlpha = 1
       circle(c, x, y, r)
       c.fill()
       c.fillStyle = '#fcffff'
       circle(c, x, y, r * 0.55)
       c.fill()
     }
+  }
+  c.restore()
+}
+
+export function accent(c: Canvas, scene: Reef, lens: Lens) {
+  const { width: w, height: h } = scene
+  c.clearRect(0, 0, w, h)
+  if (!lens.group && lens.slot === undefined && !lens.held) return
+  const active = scene.nerves.filter((n) => n.active)
+  if (!active.length) return
+  c.save()
+  c.globalCompositeOperation = 'lighter'
+  const few = active.length <= 8
+  const strands = few ? 16 : active.length < 80 ? 4 : 1
+  for (const n of active) {
+    const { x, y, voice, p, q, end } = n
+    const ink = colors[voice.condition]
+    const lost = voice.condition === 'missing'
+    const random = series(9161 + n.voice.slot)
+    if (lost) c.setLineDash([3, 7])
+    c.strokeStyle = ink
+    for (let i = 0; i < (lost ? 1 : strands); i++) {
+      const z = i === 0 ? 0 : (random() - 0.5) * Math.min(82, w * 0.072)
+      c.globalAlpha = i === 0 ? (few ? 0.83 : 0.51) : 0.065 + random() * 0.085
+      c.lineWidth = i === 0 ? (few ? 1.65 : 1.08) : 0.68
+      c.beginPath()
+      c.moveTo(x, y)
+      c.bezierCurveTo(p.x + z, p.y - z * 0.5, q.x - z * 0.9, q.y + z * 0.5, end.x, end.y)
+      c.stroke()
+    }
+    if (lost) c.setLineDash([])
+    const r = few ? 4.3 : active.length > 80 ? 1.8 : 3
+    if (!lost) {
+      glow(c, x, y, 7 * r, 7 * r, ink, 0.47)
+      c.fillStyle = ink
+      c.globalAlpha = 0.96
+      circle(c, x, y, r)
+      c.fill()
+      c.fillStyle = '#f4ffff'
+      circle(c, x, y, r * 0.53)
+      c.fill()
+    }
+    if (few || lost || active.length <= 80) {
+      c.globalAlpha = 0.79
+      c.lineWidth = lost ? 1.3 : 0.82
+      if (lost) c.setLineDash([3, 3])
+      circle(c, x, y, r * (lost ? 2.83 : 2.12))
+      c.stroke()
+      if (lost) c.setLineDash([])
+    }
+  }
+  // Only deliberately held hands share this seam. Leave a clear aperture
+  // at a silent endpoint, even when the surrounding field is crowded.
+  if (lens.held && active.length > 1) {
+    active.sort((a, b) => a.x - b.x)
+    c.strokeStyle = '#b5a7ff'
+    c.lineWidth = 1.1
+    c.globalAlpha = 0.82
+    c.setLineDash([2, 4])
+    for (let i = 1; i < active.length; i++) {
+      const a = active[i - 1],
+        b = active[i]
+      const dx = b.x - a.x,
+        dy = b.y - a.y
+      const d = Math.hypot(dx, dy)
+      if (d < 28) continue
+      const u = 12 / d
+      c.beginPath()
+      c.moveTo(a.x + dx * u, a.y + dy * u)
+      c.quadraticCurveTo(
+        (a.x + b.x) * 0.5,
+        (a.y + b.y) * 0.5 - Math.min(dx * 0.22, h * 0.105),
+        b.x - dx * u,
+        b.y - dy * u,
+      )
+      c.stroke()
+    }
+    c.setLineDash([])
+  }
+  for (const r of scene.roots) {
+    if (!r.active) continue
+    const x = r.x,
+      y = r.y
+    c.strokeStyle = '#8bfff2'
+    c.globalAlpha = 0.64
+    c.lineWidth = 1.12
+    c.beginPath()
+    c.moveTo(x, y)
+    c.bezierCurveTo(x, y + 0.2 * h, w * 0.5 + (x - w * 0.5) * 0.37, h * 0.84, w * 0.5, h * 0.84)
+    c.stroke()
+    glow(c, x, y, 25, 25, '#7fffe7', 0.42)
+    c.globalAlpha = 0.92
+    circle(c, x, y, 8)
+    c.stroke()
+    c.beginPath()
+    c.moveTo(x - 4, y)
+    c.lineTo(x, y - 6)
+    c.lineTo(x + 4, y)
+    c.lineTo(x, y + 6)
+    c.closePath()
+    c.fillStyle = '#d4fff9'
+    c.fill()
   }
   c.restore()
 }
@@ -281,7 +400,14 @@ function flow(c: Canvas, n: Nerve, t: number, r: number) {
   c.fillRect(x - r, y - r, r * 2, r * 2)
 }
 
-export function shimmer(c: Canvas, scene: Reef, seconds: number, highlight?: number, hover?: Target) {
+export function shimmer(
+  c: Canvas,
+  scene: Reef,
+  seconds: number,
+  highlight?: number,
+  hover?: Target,
+  memory?: Condition,
+) {
   const { nerves, width: w, height: h } = scene
   c.clearRect(0, 0, w, h)
   c.save()
@@ -322,21 +448,27 @@ export function shimmer(c: Canvas, scene: Reef, seconds: number, highlight?: num
     const phase = (voice.slot * 0.618033988 + seconds * pace) % 1
     if (voice.condition !== 'missing') {
       c.fillStyle = ink
-      const amount = lit ? 21 : total > 128 ? 1 : 7
+      const live = lit && !memory
+      const amount = live ? 21 : total > 128 ? 1 : 7
       for (let i = 0; i < amount; i++) {
         c.globalAlpha = (1 - i / amount) * (0.31 + 0.49 * Math.sin(phase * Math.PI))
-        flow(c, n, (phase - i * 0.004 + 1) % 1, lit ? 1.95 : total > 128 ? 0.78 : 1.22)
+        flow(c, n, (phase - i * 0.004 + 1) % 1, live ? 1.95 : total > 128 ? 0.78 : 1.22)
       }
     }
     if (lit) {
-      glow(c, x, y, 47, 47, ink, 0.45)
+      // An old reading leaves a broken rim in its own colour. Never
+      // resurrect an old flow, especially around a now silent hand.
+      const rim = memory ? colors[memory] : ink
+      glow(c, x, y, 47, 47, rim, memory ? 0.29 : 0.45)
       c.globalAlpha = 0.85
-      c.strokeStyle = ink
+      c.strokeStyle = rim
       c.lineWidth = 1.2
+      if (memory) c.setLineDash([4, 4])
       for (let i = 0; i < 2; i++) {
         circle(c, x, y, 14 + i * 6 + breath * 4)
         c.stroke()
       }
+      if (memory) c.setLineDash([])
     }
   }
   if (hover) {

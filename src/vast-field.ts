@@ -7,6 +7,7 @@ export type Condition = 'missing' | 'visitor' | 'overload' | 'damage' | 'unknown
 export type Voice = {
   slot: number
   name: string
+  subject?: string // Ownership of a place can outlive the last reading.
   id?: string // Only fresh, linked observations have an assignable ID.
   supply?: string
   task: string
@@ -70,7 +71,7 @@ const activity = (task?: string) =>
           : /assembl|construct|build|finish/i.test(task)
             ? 'Building'
             : 'Other work'
-const timbre = (state: Condition, task: string) =>
+export const timbre = (state: Condition, task: string) =>
   state !== 'active'
     ? effects[state]
     : task === 'Refining'
@@ -81,16 +82,26 @@ const timbre = (state: Condition, task: string) =>
           ? 'raid'
           : 'work'
 
-function angle(slot: number) {
+export function angle(slot: number) {
   const { x, y } = point(slot)
   return { pan: x / 291, depth: y / (slot < 2 ? 265 : 228) }
 }
 
 export function hearHand(h: Feeling, linked: boolean, lastSupply?: string): Voice {
-  const { body, slot, free } = h
-  const damaged = body?.structs
-    .filter((unit) => unit.built && unit.maxHp > 0 && unit.hp < unit.maxHp)
-    .sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0]
+  const { slot } = h
+  const free = Number.isFinite(h.free) ? h.free : undefined
+  const body = h.body?.id === h.id ? h.body : undefined
+  let damaged
+  if (body)
+    for (const unit of body.structs) {
+      if (
+        unit.built &&
+        unit.maxHp > 0 &&
+        unit.hp < unit.maxHp &&
+        (!damaged || unit.hp / unit.maxHp < damaged.hp / damaged.maxHp)
+      )
+        damaged = unit
+    }
   const condition: Condition = !body
     ? 'missing'
     : body.visitor
@@ -110,8 +121,9 @@ export function hearHand(h: Feeling, linked: boolean, lastSupply?: string): Voic
   return {
     slot,
     name: /^\d+-\d+$/.test(h.name) ? 'Hand ' + (slot + 1) : h.name,
-    id: body?.id === h.id && linked ? h.id : undefined,
-    supply: body ? body.substationId : lastSupply,
+    subject: linked ? h.id : undefined,
+    id: body && linked ? h.id : undefined,
+    supply: (body ? body.substationId : lastSupply) || undefined,
     task,
     margin: body ? free : undefined,
     condition,
@@ -119,6 +131,32 @@ export function hearHand(h: Feeling, linked: boolean, lastSupply?: string): Voic
     sound: timbre(condition, task),
     ...angle(slot),
   }
+}
+
+// Every sensor tick rebuilds the outer hands array. Keep the option list
+// and the reef intact when only unrelated clocks or charge have changed.
+export function hearField(hands: Feeling[], linked: boolean, sources: Map<string, string>, last: Voice[]) {
+  let same = hands.length === last.length
+  const voices = hands.map((h, i) => {
+    const next = hearHand(h, linked, sources.get(h.id))
+    const prior = last[i]
+    if (
+      prior &&
+      prior.slot === next.slot &&
+      prior.id === next.id &&
+      prior.subject === next.subject &&
+      prior.name === next.name &&
+      prior.supply === next.supply &&
+      prior.margin === next.margin &&
+      prior.task === next.task &&
+      prior.condition === next.condition &&
+      prior.component === next.component
+    )
+      return prior
+    same = false
+    return next
+  })
+  return same ? last : voices
 }
 
 // A deterministic sensory rehearsal. No player objects, assignable IDs,
@@ -161,6 +199,7 @@ function branch(v: Voice, group: Grouping) {
   const index = Math.floor(((Math.atan2(v.depth, v.pan) / Math.PI + 2) % 2) * 4)
   return regions[index]
 }
+const byName = new Intl.Collator(undefined, { numeric: true })
 export function cluster(voices: Voice[], group: Grouping): Cluster[] {
   const groups = new Map<string, Cluster>()
   for (const v of voices) {
@@ -173,7 +212,7 @@ export function cluster(voices: Voice[], group: Grouping): Cluster[] {
       if (byNeed(v, current.lead) < 0) current.lead = v
     }
   }
-  return [...groups.values()].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
+  return [...groups.values()].sort((a, b) => byName.compare(a.name, b.name))
 }
 
 export function inNeed(voices: Voice[]) {
@@ -184,23 +223,53 @@ export function inNeed(voices: Voice[]) {
 // takes precedence over every quiet one in its part of the field.
 export function sweep(groups: Cluster[], selected?: Cluster, solo?: Voice) {
   if (solo) return [solo]
-  const candidates = selected ? selected.voices : groups.map((g) => g.lead)
-  if (candidates.length <= 8) return [...candidates].sort((a, b) => a.pan - b.pan)
-  const bins = new Map<number, Voice>()
-  for (const v of candidates) {
-    const key = Math.min(7, Math.floor((v.pan + 1) * 4))
-    const other = bins.get(key)
-    if (!other || byNeed(v, other) < 0) bins.set(key, v)
+  const candidates = selected ? [...selected.voices] : groups.map((g) => g.lead)
+  candidates.sort(byBearing)
+  if (candidates.length <= 8) return candidates
+  // Bin by population, not absolute pan. A narrow branch can hold hundreds
+  // of hands on the same side. Its eight witnesses still stay in place.
+  const step = candidates.length / 8
+  const bins: Voice[] = []
+  for (let i = 0; i < 8; i++) {
+    let lead = candidates[Math.floor(i * step)]
+    for (let j = Math.floor(i * step) + 1; j < Math.floor((i + 1) * step); j++) {
+      if (byNeed(candidates[j], lead) < 0) lead = candidates[j]
+    }
+    bins.push(lead)
   }
-  return [...bins.values()].sort((a, b) => a.pan - b.pan)
+  return bins
+}
+
+export const byBearing = (a: Voice, b: Voice) => a.pan - b.pan || a.slot - b.slot
+export function nearby(voices: Voice[], slot: number | undefined, direction: -1 | 1) {
+  if (!voices.length) return
+  const here = voices.find((v) => v.slot === slot)
+  let closest: Voice | undefined
+  let wrap = voices[0]
+  for (const v of voices) {
+    if (byBearing(v, wrap) * direction < 0) wrap = v
+    if (here && byBearing(v, here) * direction > 0 && (!closest || byBearing(v, closest) * direction < 0))
+      closest = v
+  }
+  return closest || wrap
 }
 
 type Roles = Record<string, Calling>
 export type Change = { id: string; before?: Calling; after?: Calling }
+// Instinct's roster follows the linked identity order, independent of
+// where these hands are heard or which order the player kept them in.
+export function callingScope(voices: Voice[], linked: string[], limit: number) {
+  const roster = new Set(linked.slice(0, limit))
+  const heard = voices.filter((v) => v.id && v.condition !== 'missing')
+  const eligible = heard.filter((v) => roster.has(v.id!))
+  return { eligible, silent: voices.length - heard.length, outside: heard.length - eligible.length }
+}
 export function prepareCalling(voices: Voice[], roles: Roles, calling: Calling | undefined): Change[] {
   const changes: Change[] = []
+  const seen = new Set<string>()
   for (const { id, condition } of voices) {
-    if (!id || condition === 'missing' || roles[id] === calling) continue
+    if (!id || condition === 'missing' || roles[id] === calling || seen.has(id)) continue
+    seen.add(id)
     changes.push({ id, before: roles[id], after: calling })
   }
   return changes

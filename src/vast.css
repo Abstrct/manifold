@@ -86,8 +86,14 @@
   margin: 0 auto 4px;
   position: relative;
   width: min(100%, 2300px);
-  flex: 1 0 clamp(258px, 36dvh, 710px);
+  flex: 0 0 clamp(258px, calc(100dvh - var(--be-top) - 330px), 710px);
   isolation: isolate;
+}
+.vs-room[data-mode='rehearsal'] .vs-reef {
+  flex-basis: clamp(258px, calc(100dvh - var(--be-top) - 390px), 710px);
+}
+.vs-reef[data-close='true'] canvas:first-child {
+  opacity: 0.36;
 }
 .vs-reef canvas {
   position: absolute;
@@ -116,10 +122,32 @@
   max-width: max(15vw, 150px);
   white-space: nowrap;
 }
+.vs-navigate {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  width: min(100%, 1050px);
+  margin: auto;
+  margin-block: 0;
+  padding-inline: min(2.5vw, 35px);
+}
+.vs-navigate button {
+  display: grid;
+  place-items: center;
+  color: var(--vs-color);
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--be-line);
+  background: #0d1f2e6b;
+}
+.vs-navigate button:hover:enabled {
+  border-color: var(--vs-color);
+}
 .vs-focus {
   text-align: center;
   max-width: 100%;
-  padding: 0 var(--vs-rail);
+  padding: 0 10px;
   font-size: 14px;
   color: var(--be-dim);
   overflow-wrap: anywhere;
@@ -250,6 +278,7 @@
 .vs-call p {
   font: 500 20px var(--head);
   margin-bottom: 6px;
+  overflow-wrap: anywhere;
 }
 .vs-call span {
   color: var(--be-dim);
@@ -261,7 +290,116 @@
 .vs-feedback:empty {
   display: none;
 }
-@media (max-width: 1200px) {
+.vs-stars {
+  margin: 16px var(--vs-rail) 0;
+  padding-top: 18px;
+  border-top: 1px solid var(--be-line);
+  background: radial-gradient(ellipse at 50% 15%, #644cf313, transparent 63%);
+  color: var(--be-dim);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.vs-star-top,
+.vs-star-foot,
+.vs-star-foot > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.vs-star-top h2 {
+  color: var(--be-ink);
+  font: 500 21px var(--head);
+  letter-spacing: -0.035em;
+  margin-bottom: 5px;
+}
+.vs-star-top h2 span {
+  margin-left: 9px;
+  color: var(--vs-color);
+  font: 13px var(--mono);
+}
+.vs-stars p {
+  line-height: 1.5;
+}
+.vs-star-foot {
+  margin-top: 8px;
+  font-size: 13px;
+}
+.vs-star-foot p span {
+  display: inline-block;
+  color: var(--be-ink);
+  margin-inline-start: 10px;
+}
+.vs-stars ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 8px 16px;
+  margin: 16px 0 9px;
+  padding: 0;
+  list-style: none;
+}
+.vs-stars li {
+  display: flex;
+  align-items: center;
+  background: linear-gradient(105deg, color-mix(in srgb, var(--signal) 8%, transparent), transparent);
+  border-bottom: 1px solid var(--be-line);
+  min-width: 0;
+}
+.vs-stars li[aria-current='step'] {
+  border-color: var(--signal);
+  background: linear-gradient(105deg, color-mix(in srgb, var(--signal) 22%, transparent), transparent);
+}
+.vs-stars li button:first-child {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  flex: 1;
+  text-align: left;
+  padding: 12px;
+  min-width: 0;
+}
+.vs-stars li i {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  background: var(--signal);
+  box-shadow: 0 0 14px var(--signal);
+  border-radius: 50%;
+}
+.vs-stars [data-dark='true'] i {
+  background: none;
+  width: 12px;
+  height: 12px;
+  border: 1px dashed var(--signal);
+  box-shadow: none;
+}
+.vs-stars li span {
+  min-width: 0;
+}
+.vs-stars b {
+  display: block;
+  font: 500 16px var(--head);
+  color: var(--be-ink);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.vs-stars small {
+  display: block;
+  color: var(--signal);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.vs-stars li button:last-child {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  min-height: 44px;
+  color: var(--be-dim);
+  flex: none;
+}
+@media (max-width: 1275px) {
   .vs-room {
     --vs-rail: 4vw;
   }
@@ -320,8 +458,11 @@
     margin-top: 5px;
   }
   .vs-reef {
-    flex-basis: clamp(224px, 32dvh, 385px);
     margin-top: 7px;
+  }
+  .vs-room .vs-reef,
+  .vs-room[data-mode='rehearsal'] .vs-reef {
+    flex-basis: clamp(224px, 32dvh, 385px);
   }
   .vs-sizes button {
     min-width: 58px;
@@ -330,6 +471,7 @@
   .vs-focus {
     min-height: 80px;
     line-height: 1.6;
+    padding: 0 6px;
   }
   .vs-focus p {
     font-size: 19px;
@@ -380,6 +522,33 @@
   }
   .vs-call .vs-actions label {
     width: 104px;
+  }
+  .vs-stars {
+    font-size: 13px;
+    text-align: center;
+  }
+  .vs-star-top,
+  .vs-star-foot,
+  .vs-star-foot > div {
+    justify-content: center;
+  }
+  .vs-stars ol {
+    grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr));
+    gap: 8px;
+  }
+  .vs-stars li button:first-child {
+    gap: 7px;
+    padding: 11px 0 11px 9px;
+  }
+  .vs-stars b {
+    font-size: 14px;
+  }
+  .vs-star-foot p span {
+    margin: 2px 0 0;
+    display: block;
+  }
+  .vs-star-foot button {
+    min-height: 44px;
   }
 }
 @media (max-width: 372px) {
