@@ -109,6 +109,14 @@ At 18:56:18 Tern proposed keeping fleets at home. Our driver stopped on an ambig
 
 At 18:56:57 Tern and Cinder each had a five-minute home watch. Quill saw the majority with no offer to take a duty. Cinder released its own hold and withdrew its vote. Tern's hold survived the lost majority until we released it too. The chair closed the council. By 18:56:59 all three profiles showed no remaining holds. Signed reports conveyed the sender's account of a local promise. No fleet had to move to test the vote.
 
+## Among strangers
+
+[Listen to the two voices](undertone-live.mp3) · [See the return of the first voice](undertone-live.jpg)
+
+At 19:01:44 Cinder heard 100 queued tasks from 51 voices in Orbital Hydro. We chose a voice with three building tasks. We predicted it would still be in view on the next reading. It was, from cycle 5,105,384 to 5,105,395. Then we predicted that one particular machine would remain in the following sample. At 5,105,408 it did. The listing went back to cycle 1,071,047. Even an old task can sound present. This tells us what remains visible in a sample, not who is awake.
+
+Between readings we heard two five-tap patterns drawn from the sample, then one repeated. The test driver picked the second and happened to match. This checks the exercise. Recognition by a human listener is still an open question.
+
 ## What these observations leave open
 
 The small mind proves a worker can move on. It cannot establish the performance of a production watch across 128 live hands. The 512- and 1,024-hand fields are perceptual rehearsals. Synthetic checks also cover paid power delivery and interruption, losing a shared supply, carrying memories between devices and replaying a night. A full ore-to-Alpha streak, paid delivery with eligible test players, sustained relief and the feel of physical haptics require separate evidence.
