@@ -3,9 +3,10 @@ import { previewPromise } from './accord-seal'
 import { previewRelief, expires } from './accord-call'
 import { previewHello, type Hello } from './accord-intro'
 import { signedMark, visibleMark } from './accord-envelope'
+import { councilPrefix, previewCouncil, deadline, causeNames, type Proposal } from './accord-council-mark'
 
 export type Letter = {
-  room: 'Promises' | 'Relief'
+  room: 'Promises' | 'Relief' | 'Council'
   mine: string
   peer: string
   until: number
@@ -19,10 +20,23 @@ export type Preview = {
   title: string
   until: number
   hello?: Hello
+  council?: Proposal
 }
 // Strict shape, domain, time and signature checks only. These facts do
 // not establish who controls a supposed sender. No live checks here.
 export function inspect(raw: string): Preview {
+  if (raw.startsWith(councilPrefix)) {
+    const { voice } = previewCouncil(raw)
+    const c = voice.proposal
+    return {
+      room: 'Council',
+      from: voice.by,
+      to: '-',
+      until: deadline(c),
+      council: c,
+      title: causeNames[c.cause] + ' · ' + c.minutes + ' min',
+    }
+  }
   if (raw.startsWith('Duel·')) {
     const c = previewDuel(raw)
     return { room: 'Hunt', from: c.host, to: c.guest, title: 'Duel over an empty world', until: c.until }

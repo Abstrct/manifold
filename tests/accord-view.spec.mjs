@@ -1,4 +1,4 @@
-// Two isolated temporary minds share only the public, synthetic readings below.
+// Isolated temporary minds share only the public, synthetic readings below.
 // No real accounts, profiles, ordering, clipboard or game connection.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -20,6 +20,7 @@ const fixture = `
   window.issued=[]
   window.notes=[]
   window.beeps=[]
+  window.seats=[]
   window.notices=[]
   window.copies=[]
   window.withdrawals=[]
@@ -51,7 +52,7 @@ const fixture = `
       conductor:{active:mode==='busy',options:{reserve:25}},
       state:{time:new Date().toISOString(),bodyStatus:{[id]:mode==='stale'?'stale':'live'},bodies:{[id]:p}},
       tasks:{},campaign:{fleets:{}},duties:{plans:{}},assembly:{frames:[]},sortie:{},hearing:{
-        active:audible,mix:{width:1},enable(){audible=true;show()}
+        active:audible,mix:{width:1,pitch:1,level:.3},enable(){audible=true;show()}
       },
       notify:s=>window.notices.push(s),open:s=>{window.notices.push(s);if(s==='predation'){extract=true;show()}},issue:(...args)=>window.issued.push(args),
       refresh:()=>show(),memories:window.notes,save:n=>{window.notes=[n,...window.notes.filter(v=>v.id!==n.id)];show()}
@@ -84,7 +85,13 @@ const inventedKeys = `
 const mock = {
   'orders/keys.ts': inventedKeys,
   'network.ts': `export const LCD='https://accord.test'; export async function readRoster(guildId){return ['909'].map(id=>({id:'1-'+id,guildId,name:'Companion '+id}))}`,
-  'hearing.ts': `export const sound={ctx:{},outer:{}}`,
+  'hearing.ts': `export const sound={ctx:{
+     state:'running',
+     createBuffer:(_,n)=>({getChannelData:()=>new Float32Array(n)}),
+     createStereoPanner:()=>({pan:{},connect(){},disconnect(){}}),
+     createBufferSource:()=>({playbackRate:{},connect(p){this.p=p;return p},
+       start(){window.seats.push(this.p.pan.value)},stop(){},disconnect(){}})
+  },outer:{}}`,
   'other-sound.ts': `export const tide=2.719;export class RemoteVoice {
     play(...args){window.beeps.push(args)} rest(){} close(){} level(){} }`,
   'orders/tx.ts': `export function readOrder(){throw Error('No live transport')}`,
@@ -145,7 +152,7 @@ async function fits(page, label) {
   })
   assert.deepEqual(layout, [], label)
 }
-test('two hands signal, share and withdraw a promise and protect a world in a consent-only rehearsal', async (t) => {
+async function encounter(t) {
   const files = await bundle(),
     entry = files.find((v) => v.isEntry),
     css = files.find((v) => v.fileName.endsWith('.css'))
@@ -292,13 +299,6 @@ test('two hands signal, share and withdraw a promise and protect a world in a co
     addresses.set(await p.evaluate(() => window.publicId), id)
     return p
   }
-  const l = await hand(a, { width: 1320, height: 848 }),
-    r = await hand(b, { width: 320, height: 730 })
-  await fits(r, 'Signal')
-  await capture(l, 'wide')
-  await capture(r, 'narrow')
-  await text(l, 'Live · Unfamiliar')
-  await r.setViewportSize({ width: 390, height: 844 })
   const receive = async (p, link) => {
     const address = new URL(link)
     assert.equal(address.origin, local)
@@ -318,6 +318,29 @@ test('two hands signal, share and withdraw a promise and protect a world in a co
     await p.waitForFunction((n) => window.copies.length > n, count)
     return p.evaluate(() => window.copies.at(-1))
   }
+
+  return {
+    hand,
+    receive,
+    send,
+    capture,
+    errors,
+    planes,
+    reads: () => identityReads,
+    visitFleet: (id) => {
+      visit = id
+    },
+  }
+}
+test('two hands signal, share and withdraw a promise and protect a world in a consent-only rehearsal', async (t) => {
+  const { hand, receive, send, capture, errors, planes, reads, visitFleet } = await encounter(t)
+  const l = await hand(a, { width: 1320, height: 848 }),
+    r = await hand(b, { width: 320, height: 730 })
+  await fits(r, 'Signal')
+  await capture(l, 'wide')
+  await capture(r, 'narrow')
+  await text(l, 'Live · Unfamiliar')
+  await r.setViewportSize({ width: 390, height: 844 })
   await click(l, 'Meet')
   await click(l, 'Prepare introduction')
   const invitation = await send(l)
@@ -342,14 +365,14 @@ test('two hands signal, share and withdraw a promise and protect a world in a co
   await text(r, 'A voice reaches out.')
   await fits(r, 'First contact')
   await capture(r, 'introduction-mobile')
-  assert.equal(identityReads, 0)
+  assert.equal(reads(), 0)
   assert.deepEqual(
     await r.evaluate(() => [...window.withdrawals, ...window.issued, ...window.notes, ...window.copies]),
     [],
   )
   await click(r, 'Check and remember')
   await text(r, 'I know how to find you.')
-  assert.equal(identityReads, 1)
+  assert.equal(reads(), 1)
   await click(r, 'Prepare my answer')
   const response = await send(r)
   await fits(r, 'Introduction reply')
@@ -358,7 +381,7 @@ test('two hands signal, share and withdraw a promise and protect a world in a co
   await text(l, 'An answer to my call.')
   await click(l, 'Check and remember')
   await text(l, 'I know how to find you.')
-  assert.equal(identityReads, 2)
+  assert.equal(reads(), 2)
   for (const p of [l, r]) {
     assert.deepEqual(await p.evaluate(() => [...window.withdrawals, ...window.issued, ...window.notes]), [])
     assert.equal(
@@ -386,7 +409,7 @@ test('two hands signal, share and withdraw a promise and protect a world in a co
   )
   await text(r, 'This mark is unreadable')
   await click(r, 'Discard mark')
-  assert.equal(identityReads, 2)
+  assert.equal(reads(), 2)
   await r.setViewportSize({ width: 320, height: 730 })
   await click(l, 'Relief')
   await click(r, 'Relief')
@@ -398,7 +421,7 @@ test('two hands signal, share and withdraw a promise and protect a world in a co
   await click(l, 'Finish rehearsal')
   assert.deepEqual(await l.evaluate(() => window.withdrawals), [])
   const orbit = async (value) => {
-    visit = value
+    visitFleet(value)
     await Promise.all([l, r].map((p) => p.evaluate((v) => window.visit(v), value)))
   }
   const readRelief = async (p, mark) => {
@@ -565,7 +588,7 @@ test('two hands signal, share and withdraw a promise and protect a world in a co
   assert.equal(await button(r, 'Open Hunt').count(), 0)
   await click(r, 'Discard mark')
   const duel = await l.evaluate((id) => window.challenge(id), b)
-  const before = identityReads
+  const before = reads()
   await receive(r, await send(l))
   await text(r, 'Duel over an empty world')
   await fits(r, 'Invitation')
@@ -574,12 +597,166 @@ test('two hands signal, share and withdraw a promise and protect a world in a co
   assert.equal(await r.evaluate(() => window.duelField()), '')
   await click(r, 'Insert duel mark')
   assert.equal(await r.evaluate(() => window.duelField()), duel)
-  assert.equal(identityReads, before)
+  assert.equal(reads(), before)
   assert.equal(
     await r.evaluate(() => Object.keys(localStorage).some((key) => key.startsWith('echo.duel.once.'))),
     false,
   )
   assert.equal(await l.evaluate(() => window.issued.length), 1)
   assert.equal(await r.evaluate(() => window.issued.length), 1)
+  assert.deepEqual(errors, [])
+})
+
+test('Council needs named hands, explicit reading, a majority and a separate local choice', async (t) => {
+  const { hand, receive, send, errors, capture, reads } = await encounter(t)
+  const c = '1-952'
+  const l = await hand(a, { width: 1320, height: 900 }),
+    r = await hand(b, { width: 390, height: 844 }),
+    third = await hand(c, { width: 320, height: 745 })
+  const place = async (p, mark) => {
+    const before = reads()
+    if (mark) await receive(p, mark)
+    await click(p, 'Place in Council')
+    await button(p, 'Read council mark').waitFor()
+    assert.equal(reads(), before, 'placing is separate from checking')
+    await click(p, 'Read council mark')
+  }
+  const pledges = async (p) =>
+    p.evaluate(() => JSON.parse(localStorage.getItem('echo.collective.pledges') || '[]'))
+  await click(l, 'Council')
+  await click(r, 'Council')
+  await click(third, 'Council')
+  await fits(third, 'Small council')
+  await capture(r, 'council-mobile')
+  assert.equal(await button(l, 'Propose and support').isDisabled(), true)
+  const field = l.getByLabel('Public council hand')
+  await field.fill(a)
+  await text(l, 'That hand is one of mine.')
+  assert.ok(await button(l, 'Add seat').isDisabled())
+  await click(l, '100 W reserve')
+  await text(l, '245 W would remain')
+  await click(l, 'Home watch')
+  await text(l, '345 W would remain')
+  for (const id of [b, c]) {
+    await field.fill(id)
+    await click(l, 'Add seat')
+    await button(l, 'Remove ' + id).waitFor()
+  }
+  await fits(l, 'Propose')
+  await capture(l, 'council-propose')
+  assert.equal(reads(), 0)
+  await click(l, 'Propose and support')
+  const call = await send(l)
+  const link = new URL(call)
+  const raw = Buffer.from(link.hash.slice('#accord/Manifold.1.'.length), 'base64url').toString('utf8')
+  assert.match(raw, /MANIFOLD\.COUNCIL\.1\|.+\|5\|home\|1-16128@0-1,1-16133@0-8,1-952@0-1\|1-16128\|call\|/)
+  assert.doesNotMatch(raw, /testnet|structstest|guest|Bearer|password|secret|privateKey|profile|planet/i)
+  assert.equal(await button(l, 'Hold my fleet home · 5 min').count(), 0)
+  const [file] = await Promise.all([l.waitForEvent('download'), click(l, 'Save file')])
+  await r.getByLabel('Open a Manifold file').setInputFiles(await file.path())
+  await place(r)
+  await button(r, 'Support').waitFor()
+  assert.equal(reads(), 1)
+  await fits(r, 'Council vote')
+  await capture(r, 'council-vote')
+  await click(r, 'Support')
+  await button(r, 'Hold my fleet home · 5 min').waitFor()
+  assert.deepEqual(await pledges(r), [])
+  const yes = await send(r)
+  await place(third, call)
+  await click(third, 'Dissent')
+  const no = await send(third)
+  await place(l, no)
+  await l.getByRole('list', { name: 'Council seats' }).getByText('Dissents').waitFor()
+  await place(l, yes)
+  await button(l, 'Hold my fleet home · 5 min').waitFor()
+  await fits(l, 'Majority')
+  await capture(l, 'council-majority')
+  await click(l, 'Hear all seats')
+  await l.waitForFunction(() => window.seats.length >= 3)
+  const pan = await l.evaluate(() => window.seats.splice(0))
+  assert.ok(pan[0] < -0.8 && Math.abs(pan[1]) < 0.01 && pan[2] > 0.8)
+  await place(third, yes)
+  await text(third, 'A majority here')
+  assert.equal(await button(third, 'Hold my fleet home · 5 min').count(), 0)
+  assert.deepEqual(await pledges(third), [])
+  await fits(third, 'Dissenter')
+  assert.deepEqual(await pledges(l), [])
+  await l.evaluate(() => window.mode('busy'))
+  await text(l, 'This hand is busy')
+  assert.ok(await button(l, 'Hold my fleet home · 5 min').isDisabled())
+  await l.evaluate(() => window.mode('live'))
+  // A delayed control check must never finish an interrupted duty.
+  let resume
+  const waiting = new Promise((resolve) => {
+    resume = resolve
+  })
+  const check = '**/structs/address/*'
+  const started = l.waitForRequest(check)
+  await l.route(check, async (route) => {
+    await waiting
+    await route.fallback()
+  })
+  await click(l, 'Hold my fleet home · 5 min')
+  await started
+  await l.evaluate(() => window.dispatchEvent(new Event('manifold-rest')))
+  resume()
+  await l.unrouteAll({ behavior: 'wait' })
+  await l.waitForTimeout(160)
+  assert.deepEqual(await pledges(l), [])
+  assert.equal(await button(l, 'Release my hold').count(), 0)
+  await click(l, 'Hold my fleet home · 5 min')
+  await button(l, 'Release my hold').waitFor()
+  const holds = await pledges(l)
+  assert.equal(holds.length, 1)
+  assert.equal(holds[0].playerId, a)
+  assert.equal(holds[0].expiresAt - holds[0].createdAt, 300000)
+  assert.equal(holds[0].watts, 0)
+  assert.equal(holds[0].rehearsal, false)
+  await click(l, 'Prepare hold report')
+  await button(l, 'Hold report').waitFor()
+  const report = await send(l)
+  await place(r, report)
+  await text(r, 'Reports hold until')
+  await fits(r, 'Hold report')
+  await click(r, 'Hold my fleet home · 5 min')
+  await text(r, 'Possible overlap until')
+  await capture(r, 'council-overlap')
+  await click(r, 'Release my hold')
+  await text(r, 'Listening for holds')
+  await click(r, 'Withdraw my vote')
+  const gone = await send(r)
+  await place(l, gone)
+  await text(l, 'Withdrawn')
+  await text(l, 'We need 2 of 3')
+  await click(l, 'Circle')
+  await click(l, 'Council')
+  await button(l, 'Release my hold').waitFor()
+  await click(l, 'Release my hold')
+  await button(l, 'Prepare release report').waitFor()
+  assert.ok((await pledges(l))[0].endedAt)
+  await click(l, 'Prepare release report')
+  await button(l, 'Release report').waitFor()
+  await place(r, await send(l))
+  await text(r, 'Reports release')
+  await click(l, 'Close council')
+  const end = await send(l)
+  await place(third, end)
+  await text(third, 'The chair closed')
+  await click(third, 'Forget here')
+  await click(third, 'Forget this council')
+  await text(third, 'Call a council.')
+  await place(third, call)
+  await text(third, 'already ended here')
+  await click(third, 'Discard mark')
+  await third.evaluate(() => window.mode('preview'))
+  await text(third, 'Rehearsal · Three imagined hands')
+  await click(third, 'Support')
+  await text(third, 'Two voices agree')
+  assert.deepEqual(await pledges(third), [])
+  for (const p of [l, r, third]) {
+    assert.deepEqual(await p.evaluate(() => [...window.issued, ...window.withdrawals, ...window.notes]), [])
+    assert.doesNotMatch(await p.locator('body').innerText(), /testnet|structstest|privateKey|Bearer/i)
+  }
   assert.deepEqual(errors, [])
 })

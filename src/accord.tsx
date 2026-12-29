@@ -35,12 +35,13 @@ import Trade from './accord-trade'
 import ReliefWatch from './accord-relief'
 import Handoff from './accord-handoff'
 import { useParcel } from './accord-delivery'
+import Council from './accord-council'
 import { dismissParcel } from './accord-inbox'
 import type { Letter } from './accord-transfer'
 import { UndertoneDoor } from './undertone-door'
 import './accord.css'
 
-const rooms = ['Signal', 'Promises', 'Circle', 'Relief', 'Market', 'Trade'] as const
+const rooms = ['Signal', 'Promises', 'Circle', 'Council', 'Relief', 'Market', 'Trade'] as const
 type Room = (typeof rooms)[number]
 type Beat = { at: number; pulses: Pulse[] }
 const names = (key: string) => {
@@ -348,7 +349,7 @@ function Encounter(a: Entry) {
   const [clock, tick] = useState(0)
   const { practice, echo, step, move } = useLesson()
   const allowed = playerId(peer) && peer !== own && !local.includes(peer) && !muted.includes(peer)
-  const active = allowed && !practice && room !== 'Trade' && !tray
+  const active = allowed && !practice && room !== 'Trade' && room !== 'Council' && !tray
   function save(b: Ledger) {
     if (!linked || !remember(b)) return false
     load(b)
@@ -479,7 +480,7 @@ function Encounter(a: Entry) {
                 key={r}
                 aria-pressed={room === r}
                 onClick={() => {
-                  if (practice || r === 'Trade' || r === 'Relief') leave()
+                  if (practice || r === 'Trade' || r === 'Relief' || r === 'Council') leave()
                   enter(r)
                   pick(false)
                 }}
@@ -506,7 +507,9 @@ function Encounter(a: Entry) {
         />
       )}
       <div hidden={tray} className="ac-space">
-        {room === 'Trade' ? (
+        {room === 'Council' ? (
+          <Council {...lens} foreground={!tray} quiet={a.quiet} chooseHand={(id) => a.choose(id, peer)} />
+        ) : room === 'Trade' ? (
           <Trade own={own} quiet={a.quiet} now={now} foreground={!tray} />
         ) : picker ? (
           <Choose

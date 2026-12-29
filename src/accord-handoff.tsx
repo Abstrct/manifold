@@ -93,15 +93,21 @@ export default function Handoff({ own, local, now, parcel, close, signal, place 
     m.preview || !m.identity
       ? []
       : m.identities.filter((i) => control(i) && playerId(i.playerId) && guildId(i.guildId))
-  const directed = preview && preview.to !== '-' ? preview.to : ''
+  const seats = preview?.council?.seats
+  const hereSeats = seats?.filter((s) => local.includes(s.id))
+  const directed = hereSeats ? hereSeats[0]?.id || '' : preview && preview.to !== '-' ? preview.to : ''
   const actor =
     hands.find((i) => i.playerId === (directed || choice || own)) ?? (!directed && !choice ? hands[0] : undefined)
   const mine = actor?.playerId || ''
   const other = preview?.from || ''
   const hidden = !!other && (other === mine || local.includes(other))
-  const silenced = !!actor && !!other && quiet(mine, actor.guildId, other)
+  const misplaced = !!hereSeats && (hereSeats.length !== 1 || actor?.guildId !== hereSeats[0].guild)
+  const silenced =
+    !!actor &&
+    !!other &&
+    (quiet(mine, actor.guildId, other) || seats?.some((s) => s.id !== mine && quiet(mine, actor.guildId, s.id)))
   const open = actor && introductions(mine).open
-  const eligible = actor && preview && preview.until > now && !hidden && !silenced
+  const eligible = actor && preview && preview.until > now && !hidden && !silenced && !misplaced
   const localReply = preview?.hello && directed && awaiting(mine, preview.hello)
   const available = (out: Prepared) =>
     !!actor &&
@@ -189,15 +195,19 @@ export default function Handoff({ own, local, now, parcel, close, signal, place 
   const blocked =
     !preview || preview.until <= now
       ? 'This mark is unreadable or its time has passed.'
-      : hidden
-        ? 'That voice belongs to one of my own hands.'
-        : silenced
-          ? 'I have silenced this voice.'
-          : directed && !actor
-            ? 'Only ' + directed + ' can use this mark.'
-            : preview.hello && directed && !known && !localReply
-              ? 'This answer has no open invitation on this device.'
-              : ''
+      : misplaced
+        ? 'This council needs exactly one of its named hands in reach, in the same guild as on the invitation.'
+        : hidden
+          ? 'That voice belongs to one of my own hands.'
+          : silenced
+            ? seats
+              ? 'I have silenced a voice in this council.'
+              : 'I have silenced this voice.'
+            : directed && !actor
+              ? 'Only ' + directed + ' can use this mark.'
+              : preview.hello && directed && !known && !localReply
+                ? 'This answer has no open invitation on this device.'
+                : ''
   return (
     <section className="ac-handoff" aria-label="Meet another mind">
       <div className="ac-line">
@@ -217,10 +227,12 @@ export default function Handoff({ own, local, now, parcel, close, signal, place 
       </h3>
       {preview && (
         <div className="ac-address">
-          {preview.from} → {directed || 'one friend'} · {clock(preview.until, now)}
+          {preview.from} → {seats ? 'Council of ' + seats.length : directed || 'one friend'} ·{' '}
+          {clock(preview.until, now)}
         </div>
       )}
       {!directed &&
+        !seats &&
         !known &&
         actor &&
         (hands.length > 1 ? (
@@ -276,9 +288,13 @@ export default function Handoff({ own, local, now, parcel, close, signal, place 
               <p>
                 {preview.room === 'Meet'
                   ? 'I can check their public identity and keep this voice in Circle. We each choose what happens next.'
-                  : preview.room === 'Hunt'
-                    ? 'The challenge is unverified. In Hunt, choose this hand and insert the invitation. Fighting takes a separate choice.'
-                    : 'I can put this mark beside the right pair. Choose Read there to check their public identity.'}
+                  : preview.room === 'Council'
+                    ? 'My seat is ' +
+                      mine +
+                      '. Place this mark, then choose Read to check the sender. I still choose how to answer.'
+                    : preview.room === 'Hunt'
+                      ? 'The challenge is unverified. In Hunt, choose this hand and insert the invitation. Fighting takes a separate choice.'
+                      : 'I can put this mark beside the right pair. Choose Read there to check their public identity.'}
               </p>
               <button
                 className="ac-primary"

@@ -53,7 +53,8 @@ export function GiveMark({ text, until, available }: Outgoing) {
       if (!Number.isSafeInteger(until) || Date.now() >= until || document.hidden || available?.() === false)
         throw Error()
       const raw = visibleMark(text)
-      if (inspect(raw).until !== until) throw Error()
+      const preview = inspect(raw)
+      if (preview.until !== until) throw Error()
       if (file) {
         const url = URL.createObjectURL(new Blob([fileContents(raw)], { type: 'text/plain' }))
         try {
@@ -67,7 +68,11 @@ export function GiveMark({ text, until, available }: Outgoing) {
         say('Offer the file privately. Open it in Accord → Meet.')
       } else {
         await navigator.clipboard.writeText(linkFor(raw))
-        say('Link copied. Give it privately to one friend.')
+        say(
+          preview.council
+            ? 'Link copied. Give it privately to the named hands.'
+            : 'Link copied. Give it privately to one friend.',
+        )
       }
     } catch {
       say(file ? 'I could not save that mark.' : 'I could not copy this link. Try a file instead.')
