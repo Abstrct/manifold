@@ -5,7 +5,15 @@ import { condition } from './energy'
 import { wakeBlocked } from './energy-path'
 import { extractionHold } from './last-ore'
 import { read, type Mind } from './model'
-import { readTypes, type Player, type Struct, type TypeData } from './network'
+import {
+  generatorSource,
+  readGeneratorSupply,
+  readTypes,
+  type GeneratorSupply,
+  type Player,
+  type Struct,
+  type TypeData,
+} from './network'
 import type { Order } from './orders'
 import { checkPermission } from './orders/messages'
 import { CHAIN } from './orders/protocol'
@@ -66,6 +74,10 @@ const integer = (n: number) => Number.isSafeInteger(n) && n >= 0
 const amount = (n: unknown) => (/^\d+$/.test(String(n)) && integer(Number(n)) ? Number(n) : NaN)
 const mw = (watts: number) => Math.round(watts * 1000)
 const producer = (id: number) => id === 14 || id === 15
+export function generatorRate(types: Designs, id: number) {
+  const rate = amount(types?.get(String(id))?.generatingRate)
+  return rate === [2, 5, 10][id - 20] ? rate : undefined
+}
 function cost(types: Catalogue, id: number) {
   const t = types.get(String(id))
   if (!t || String(t.id) !== String(id)) return
@@ -125,17 +137,24 @@ export type Forecast = {
   during?: number
   after?: number
   awake?: number
+  lostSupply?: number
   charge?: number
   consent?: Consent
 }
 type Terms = { minimum?: number; preserve?: boolean; firstRig?: boolean }
-type Review = Terms & { now?: number; sent?: Consent; background?: Frame; directed?: boolean }
+type Review = Terms & {
+  now?: number
+  sent?: Consent
+  background?: Frame
+  directed?: boolean
+  supply?: GeneratorSupply | null
+}
 const uncertain = 'I need a clear reading of this hand.'
 const changed = 'My assignment or the place I chose changed.'
 const power = 'I cannot verify the load on this hand.'
 const unavailable = 'I cannot feel the cost of this design.'
 
-function effects(m: Mind, id: string, kind: FormationOrder['kind']) {
+export function commandEffects(m: Mind, id: string, kind: FormationOrder['kind'] | 'infuse') {
   const row = m.conductor.active && m.conductor.rows.find((r) => r.id === id)
   const releases = []
   const watch =
@@ -145,7 +164,7 @@ function effects(m: Mind, id: string, kind: FormationOrder['kind']) {
         '.'
       : ''
   if (m.afterTurn.active) releases.push('my gentle watch everywhere')
-  if (m.duties.plans[id]?.enabled && (kind !== 'completeBuild' || (row && row.owned)))
+  if (m.duties.plans[id]?.enabled && ((kind !== 'completeBuild' && kind !== 'infuse') || (row && row.owned)))
     releases.push('this hand’s production duty')
   if (m.campaign.fleets[id]?.enabled && (kind === 'explore' || (row && row.owned && row.phase === 'patrol')))
     releases.push('this hand’s patrol')
@@ -192,7 +211,7 @@ export function formation(
   order: FormationOrder,
   types: Designs,
   recorded: readonly Pledge[],
-  { now = Date.now(), sent, background, directed, minimum = 0, preserve, firstRig }: Review = {},
+  { now = Date.now(), sent, background, directed, minimum = 0, preserve, firstRig, supply }: Review = {},
 ): Forecast {
   const result: Forecast = { hold: '', effect: '', reserve: 0, promised: 0, pending: 0 }
   const stop = (hold: string, retry = false): Forecast => ({ ...result, hold, retry })
@@ -257,6 +276,29 @@ export function formation(
   const charge = kind === 'build' ? c.build : kind === 'activate' ? c.activate : 0
   if (!integer(charge)) return stop(unavailable)
   const during = kind === 'build' ? c.frame : 0
+  // The load includes the draw. Capacity includes every active infusion.
+  // Taking away just the former could authorize a power cut.
+  let lost = 0
+  if (kind === 'deactivate' && unit && [20, 21, 22].includes(type)) {
+    const rate = generatorRate(types, type)
+    if (!rate) return stop('I can’t verify how this generator converts Alpha.', true)
+    if (supply === undefined) return stop('Listening for this generator’s share of my supply…')
+    if (
+      !supply ||
+      supply.source !== generatorSource(p, unit) ||
+      supply.rate !== rate ||
+      !integer(supply.fuel) ||
+      !integer(supply.output) ||
+      supply.output !== supply.fuel * rate ||
+      !(supply.output <= mw(p.personalCapacity ?? NaN)) ||
+      !integer(supply.observedAt) ||
+      now < supply.observedAt ||
+      now - supply.observedAt > 30_000
+    )
+      return stop('I can’t tell how much power I would lose. I’ll keep it running.', true)
+    lost = supply.output
+    result.lostSupply = lost / 1000
+  }
   const delta =
     kind === 'build' || kind === 'explore'
       ? c.complete
@@ -275,12 +317,12 @@ export function formation(
     charge,
     draw: (kind === 'build' ? during : delta) / 1000,
     during: kind === 'build' ? (free - during) / 1000 : undefined,
-    after: (free - delta) / 1000,
+    after: (free - delta - lost) / 1000,
     awake:
       producer(type) && (kind === 'build' || kind === 'completeBuild')
         ? (free - delta - c.awake) / 1000
         : undefined,
-    effect: effects(m, id, kind),
+    effect: commandEffects(m, id, kind),
   })
   const capture: Consent = {
     id,
@@ -434,6 +476,8 @@ export function formation(
     const left = charge - p.charge
     return stop('I need ' + left + (left === 1 ? ' more cycle' : ' more cycles') + ' of charge.')
   }
+  if (lost > 0 && lost >= c.awake && free - delta - lost < 0)
+    return stop('I need that generator to keep enough power.')
   if (kind !== 'deactivate' && (free - delta < 0 || (kind === 'build' && free - during < 0)))
     return stop('This would take power I cannot spare.')
   result.consent = capture
@@ -447,9 +491,10 @@ export function issueFormation(
   types: Designs,
   recorded: readonly Pledge[],
   directed?: { id: string; terms: Terms; after?: Parameters<Mind['issue']>[3] },
+  supply?: GeneratorSupply | null,
 ) {
   const id = directed?.id ?? m.state.player.id
-  const view = formation(m, id, order, types, recorded, { ...directed?.terms, directed: !!directed })
+  const view = formation(m, id, order, types, recorded, { ...directed?.terms, directed: !!directed, supply })
   const sent = view.consent
   if (!sent) {
     directed?.after?.('busy')
@@ -458,12 +503,40 @@ export function issueFormation(
     return
   }
   sent.job = description
+  let outgoing: Order = order
+  let verified = supply
+  let after = directed?.after
+  if (view.lostSupply != null) {
+    const p = m.state.bodies[id]
+    const unit = p.structs.find((u) => 'structId' in order && u.id === order.structId)
+    if (order.kind !== 'deactivate' || !unit || !supply) return
+    outgoing = {
+      kind: 'deactivate',
+      structId: unit.id,
+      verifySupply: async () => {
+        verified = null
+        const next = await readGeneratorSupply(p, unit, supply.rate, true).catch(() => null)
+        if (!next || next.source !== supply.source || next.output !== supply.output || next.fuel !== supply.fuel)
+          return false
+        verified = next
+        return true
+      },
+    }
+    after = (status) => {
+      if (status === 'rejected' && verified === null) {
+        m.notify('I lost a clear reading of my supply. I held the order to rest.')
+        m.refresh(id)
+      }
+      directed?.after?.(status)
+    }
+  }
   m.issue(
-    order,
+    outgoing,
     description,
     id,
-    directed?.after,
-    (latest) => !!formation(latest, id, order, types, recorded, { ...directed?.terms, sent }).consent,
+    after,
+    (latest) =>
+      !!formation(latest, id, order, types, recorded, { ...directed?.terms, sent, supply: verified }).consent,
   )
 }
 

@@ -156,7 +156,15 @@ interface PlayerData {
   playerInventory: { rocks?: { amount: Value } }
 }
 interface StructData {
-  Struct: { id: string; owner?: string; type: string; operatingAmbit: string; slot: Value; locationId: string }
+  Struct: {
+    id: string
+    owner?: string
+    type: string
+    operatingAmbit: string
+    slot: Value
+    locationId: string
+    locationType?: string
+  }
   structAttributes: { health: Value; isOnline: boolean; isBuilt: boolean; isDestroyed: boolean }
 }
 export interface TypeData {
@@ -275,6 +283,190 @@ export function readTypes() {
       catalogue = undefined
       throw error
     }))
+}
+
+export type GeneratorSupply = {
+  observedAt: number
+  source: string
+  rate: number
+  fuel: number // micrograms
+  output: number // mW credited to this hand
+}
+
+// Changing even the shared part of the margin requires a fresh forecast.
+export function generatorSource(p: Player, u: Struct) {
+  return JSON.stringify([
+    p.id,
+    p.guildId,
+    p.planetId,
+    p.fleetId,
+    p.substationId,
+    p.personalCapacity,
+    p.supplyShare,
+    p.capacity,
+    p.load,
+    u.id,
+    u.type,
+    u.locationId,
+    u.ambit,
+    u.slot,
+    u.draw,
+  ])
+}
+
+type FuelPage = {
+  Infusion: Array<{
+    address: string
+    destinationId: string
+    destinationType: string
+    ownerId: string
+    playerId: string
+    generatorDisabled: boolean
+    fuel: Value
+    power: Value
+    ratio: Value
+    commission: Value
+    defusing: Value
+  }>
+  pagination: { next_key: string | null; total?: Value }
+}
+
+// Read just the generator being inspected. Infusions are per address, so
+// neither the first row nor the player's entire personal capacity suffices.
+// Never combine a partial page with a later reading to authorize shutdown.
+export async function readGeneratorSupply(
+  p: Player,
+  u: Struct,
+  rate: number,
+  dispatch = false,
+): Promise<GeneratorSupply> {
+  const observedAt = Date.now()
+  const source = generatorSource(p, u)
+  const hold = Error('Generator supply changed.')
+  function whole(value: unknown) {
+    if (
+      (typeof value !== 'number' && typeof value !== 'string') ||
+      !/^\d+$/.test(String(value)) ||
+      !Number.isSafeInteger(Number(value))
+    )
+      throw hold
+    return Number(value)
+  }
+  const mw = (w?: number) => whole(typeof w === 'number' ? Math.round(w * 1000) : NaN)
+  if (
+    !p.powerVerified ||
+    !u.built ||
+    !u.online ||
+    !(u.hp > 0) ||
+    !/^5-[1-9]\d{0,18}$/.test(u.id) ||
+    u.locationId !== p.planetId ||
+    (u.ambit !== 'land' && u.ambit !== 'water') ||
+    ![0, 1, 2, 3].includes(u.slot) ||
+    ![20, 21, 22].includes(u.type) ||
+    rate !== [2, 5, 10][u.type - 20] ||
+    mw(p.personalCapacity) + mw(p.supplyShare) !== mw(p.capacity) ||
+    mw(u.draw) > mw(p.load)
+  )
+    throw hold
+  requireId(p.id, 'player')
+  requireId(p.planetId, 'planet')
+  if (!/^9-[1-9]\d{0,18}$/.test(p.fleetId) || (p.substationId && !/^4-[1-9]\d{0,18}$/.test(p.substationId)))
+    throw hold
+
+  const home = LCD + '/structs/'
+  const [page, machine, owner, station, planet, fleet] = await Promise.all([
+    request<FuelPage>(home + 'infusion_by_destination/' + u.id + '?pagination.limit=1000'),
+    request<StructData>(home + 'struct/' + u.id),
+    dispatch ? request<PlayerData>(home + 'player/' + p.id) : undefined,
+    dispatch && p.substationId
+      ? request<{ Substation: { id: string }; gridAttributes: Grid }>(home + 'substation/' + p.substationId)
+      : undefined,
+    dispatch ? request<PlanetData>(home + 'planet/' + p.planetId) : undefined,
+    dispatch ? request<FleetData>(home + 'fleet/' + p.fleetId) : undefined,
+  ])
+  const { Struct: row, structAttributes: a } = machine
+  if (
+    row.id !== u.id ||
+    row.owner !== p.id ||
+    row.locationType !== 'planet' ||
+    row.locationId !== p.planetId ||
+    row.type !== String(u.type) ||
+    row.operatingAmbit !== u.ambit ||
+    whole(row.slot) !== u.slot ||
+    a.isDestroyed !== false ||
+    a.isBuilt !== true ||
+    a.isOnline !== true ||
+    !whole(a.health) ||
+    !Array.isArray(page.Infusion) ||
+    page.pagination?.next_key !== null ||
+    page.Infusion.length > 1000
+  )
+    throw hold
+  const total = whole(page.pagination.total ?? 0)
+  if (total && total !== page.Infusion.length) throw hold
+  let fuel = 0,
+    output = 0
+  const seen = new Set<string>()
+  for (const r of page.Infusion) {
+    if (
+      r.destinationType !== 'struct' ||
+      r.destinationId !== u.id ||
+      typeof r.address !== 'string' ||
+      !r.address.trim() ||
+      seen.has(r.address) ||
+      (r.ownerId || r.playerId) !== p.id ||
+      (r.playerId && r.playerId !== p.id) ||
+      r.generatorDisabled !== false ||
+      !/^0(?:\.0+)?$/.test(String(r.commission)) ||
+      whole(r.defusing) !== 0 ||
+      whole(r.ratio) !== rate ||
+      whole(r.power) !== whole(r.fuel) * rate
+    )
+      throw hold
+    seen.add(r.address)
+    fuel += whole(r.fuel)
+    output += whole(r.power)
+  }
+  if (whole(output) > mw(p.personalCapacity) || generatorSource(p, u) !== source) throw hold
+  // After preparation also verify the home and every live contribution to
+  // the forecast independently of the UI's background refresh cadence.
+  if (dispatch) {
+    const hand = owner?.Player,
+      grid = owner?.gridAttributes,
+      world = planet?.Planet,
+      ship = fleet?.Fleet
+    if (
+      !hand ||
+      !grid ||
+      !world ||
+      !ship ||
+      hand.id !== p.id ||
+      hand.guildId !== p.guildId ||
+      hand.planetId !== p.planetId ||
+      hand.fleetId !== p.fleetId ||
+      hand.substationId !== p.substationId ||
+      whole(grid.capacity) !== mw(p.personalCapacity) ||
+      whole(grid.structsLoad) < mw(u.draw) ||
+      whole(grid.load) + whole(grid.structsLoad) !== mw(p.load) ||
+      (p.substationId
+        ? station?.Substation.id !== p.substationId ||
+          whole(station.gridAttributes.connectionCapacity) !== mw(p.supplyShare)
+        : mw(p.supplyShare) !== 0) ||
+      world.id !== p.planetId ||
+      world.owner !== p.id ||
+      world.status !== 'active' ||
+      world.locationListStart !== '' ||
+      world.locationListLast ||
+      whole(world.locationListCount) !== 0 ||
+      world[u.ambit]?.[u.slot] !== u.id ||
+      ship.id !== p.fleetId ||
+      ship.owner !== p.id ||
+      ship.status !== 'onStation' ||
+      ship.locationId !== p.planetId
+    )
+      throw hold
+  }
+  return { observedAt, source, rate, fuel, output }
 }
 
 function slots(row?: Slots) {

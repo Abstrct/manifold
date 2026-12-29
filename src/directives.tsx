@@ -1,12 +1,15 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Box, Cpu, Hammer, Orbit, Power, Ship, Shield, Crosshair, Eye, Flag, Waypoints } from 'lucide-react'
-import { type Struct } from './network'
+import { generatorSource, readGeneratorSupply, type GeneratorSupply, type Player, type Struct } from './network'
+import { checkPermission } from './orders/messages'
 import { Label, Row, Readout, NeedIdentity, status, useMind, num } from './model'
 import { usePledges } from './collective'
 import {
   berth,
+  commandEffects,
   designs,
   formation,
+  generatorRate,
   issueFormation,
   useDesigns,
   type Forecast,
@@ -22,12 +25,12 @@ function useWorkshop() {
   const p = m.state.player
   const pledges = usePledges()
   const { types, retry: reload } = useDesigns(m.own && !m.preview)
-  function plan(order: FormationOrder) {
-    const forecast = formation(m, p.id, order, types, pledges)
+  function plan(order: FormationOrder, supply?: GeneratorSupply | null) {
+    const forecast = formation(m, p.id, order, types, pledges, { supply })
     return {
       forecast,
       disabled: !forecast.consent,
-      issue: (description: string) => issueFormation(m, order, description, types, pledges),
+      issue: (description: string) => issueFormation(m, order, description, types, pledges, undefined, supply),
     }
   }
   return {
@@ -39,6 +42,38 @@ function useWorkshop() {
       m.refresh(p.id)
     },
   }
+}
+
+// Only the open inspector needs these readings. A new hand, hull or load
+// cannot briefly inherit the last forecast while waiting for its own.
+function useGeneratorSupply(p: Player, u: Struct | undefined, rate?: number) {
+  const [attempt, restart] = useState(0)
+  const [last, setLast] = useState<{ key: string; value: GeneratorSupply | null }>()
+  const key = u && rate ? JSON.stringify([generatorSource(p, u), rate, attempt]) : ''
+  useEffect(() => {
+    if (!key || !u || !rate) return
+    let current = true,
+      busy = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const read = async () => {
+      clearTimeout(timer)
+      if (busy || document.hidden) return
+      busy = true
+      const value = await readGeneratorSupply(p, u, rate).catch(() => null)
+      busy = false
+      if (!current) return
+      setLast({ key, value })
+      if (value) timer = setTimeout(read, 15_000)
+    }
+    document.addEventListener('visibilitychange', read)
+    void read()
+    return () => {
+      current = false
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', read)
+    }
+  }, [key])
+  return { supply: key === last?.key ? last.value : undefined, listen: () => restart((n) => n + 1) }
 }
 
 function FormationPreview({
@@ -85,7 +120,15 @@ function FormationPreview({
             </small>
           )}
           {f.during != null && <Margin label="While forming" value={f.during} scale={f.available} />}
+          {f.lostSupply != null && f.draw != null && (
+            <small aria-live="polite">
+              Resting frees {watts(-f.draw)} of load and removes {watts(f.lostSupply)} from my supply.
+            </small>
+          )}
           <Margin label={action} value={f.after} scale={f.available} />
+          {!f.hold && f.lostSupply != null && f.draw != null && f.after < -f.draw && (
+            <small>I would need another {watts(-f.draw - f.after)} to wake it again.</small>
+          )}
           {f.awake != null && <Margin label="If I wake it" value={f.awake} scale={f.available} />}
         </div>
       )}
@@ -235,6 +278,12 @@ export function Build({ initial = 14 }: { initial?: number }) {
       ) : (
         <>
           <FormationPreview forecast={build.forecast} retry={retry} action="When finished" />
+          {[20, 21, 22].includes(typeId) && (
+            <p className="notice">
+              Starting resets my charge. The generator wakes as it finishes and keeps drawing power. It makes none
+              until I choose to burn Alpha.
+            </p>
+          )}
           {missing &&
             (guard ? (
               <Row title="Inspect Command Ship" icon={Ship} action={() => open({ unit: guard })} />
@@ -258,7 +307,7 @@ export function Build({ initial = 14 }: { initial?: number }) {
 }
 
 export function UnitOrders({ unit }: { unit: Struct }) {
-  const { m, plan, retry } = useWorkshop()
+  const { m, types, plan, retry } = useWorkshop()
   const {
     state: { player: p },
     own,
@@ -279,7 +328,14 @@ export function UnitOrders({ unit }: { unit: Struct }) {
   const [layer, shift] = useState<Ambit>('space')
   const powered = s.online
   const producer = s.type === 14 || s.type === 15
-  const power = plan({ kind: !s.built ? 'completeBuild' : powered ? 'deactivate' : 'activate', structId })
+  const generator = [20, 21, 22].includes(s.type)
+  const rate = generatorRate(types, s.type)
+  const { supply, listen } = useGeneratorSupply(
+    p,
+    own && !m.preview && generator && s.built && powered ? current : undefined,
+    rate,
+  )
+  const power = plan({ kind: !s.built ? 'completeBuild' : powered ? 'deactivate' : 'activate', structId }, supply)
   const work =
     s.built && producer && powered ? plan({ kind: s.type === 14 ? 'mine' : 'refine', structId }) : undefined
   return (
@@ -303,8 +359,19 @@ export function UnitOrders({ unit }: { unit: Struct }) {
           <Label>Directives</Label>
           <FormationPreview
             forecast={power.forecast}
-            retry={retry}
-            action={!s.built ? 'When finished' : powered ? 'If I rest it' : 'If I wake it'}
+            retry={() => {
+              listen()
+              retry()
+            }}
+            action={
+              !s.built
+                ? 'When finished'
+                : powered
+                  ? 'If I rest it'
+                  : generator
+                    ? 'Before fuel returns'
+                    : 'If I wake it'
+            }
           />
           {frame ? (
             <Row
@@ -331,17 +398,28 @@ export function UnitOrders({ unit }: { unit: Struct }) {
                 disabled={power.disabled}
                 title={powered ? 'Deactivate' : 'Activate'}
                 detail={
-                  powered
-                    ? producer
-                      ? 'Release this booking. I’ll need a new one to work.'
-                      : 'Release its power draw'
-                    : power.forecast.draw != null
-                      ? (producer ? 'Book ' : 'Draw ') + watts(power.forecast.draw)
-                      : 'Draw power from my grid'
+                  generator
+                    ? powered
+                      ? 'Stored fuel stays here. It makes no power while resting.'
+                      : 'Waking resets my charge. I need room for its draw before fuel can help.'
+                    : powered
+                      ? producer
+                        ? 'Release this booking. I’ll need a new one to work.'
+                        : 'Release its power draw'
+                      : power.forecast.draw != null
+                        ? (producer ? 'Book ' : 'Draw ') + watts(power.forecast.draw)
+                        : 'Draw power from my grid'
                 }
                 action={() => power.issue((powered ? 'Deactivating ' : 'Activating ') + s.name)}
               />
-              {powered && [20, 21, 22].includes(s.type) && <Fuel unit={s} />}
+              {powered && generator && (
+                <Fuel
+                  key={s.id}
+                  unit={s}
+                  rate={rate}
+                  fuel={power.forecast.lostSupply != null ? supply?.fuel : undefined}
+                />
+              )}
               {work && (
                 <Row
                   icon={Cpu}
@@ -576,24 +654,50 @@ export function Route() {
   )
 }
 
-export function Fuel({ unit }: { unit: Struct }) {
+export function Fuel({ unit, rate, fuel }: { unit: Struct; rate?: number; fuel?: number }) {
+  const m = useMind()
   const {
     task,
     issue,
     state: { player },
-  } = useMind()
+  } = m
   const [amount, set] = useState('')
-  const rate = [2000, 5000, 10000][unit.type - 20]
   const valid = /^(0|[1-9]\d{0,12})(\.\d{1,6})?$/.test(amount)
   const [grams, remainder = ''] = valid ? amount.split('.') : ['0']
   const microAlpha = BigInt(grams) * 1000000n + BigInt(remainder.padEnd(6, '0'))
-  const enough = microAlpha > 0n && microAlpha <= BigInt(Math.round(player.alpha * 1e6))
+  const available = Math.round(player.alpha * 1e6)
+  const enough = Number.isSafeInteger(available) && microAlpha > 0n && microAlpha <= BigInt(available)
+  const order = { kind: 'infuse' as const, structId: unit.id, microAlpha: microAlpha.toString() }
+  const owner = m.identities.find((i) => i.playerId === player.id)
+  const effect = commandEffects(m, player.id, 'infuse')
+  let hold = ''
+  if (!rate) return null
+  if (
+    m.preview ||
+    !m.own ||
+    !owner?.address ||
+    m.identity?.playerId !== player.id ||
+    m.identity.address !== owner.address ||
+    (m.distributed && m.scoped !== player.id) ||
+    m.state.bodyStatus[player.id] !== 'live' ||
+    !player.planetId ||
+    unit.locationId !== player.planetId
+  )
+    hold = 'I need a clear reading of this hand at home.'
+  else {
+    try {
+      checkPermission(owner, order)
+    } catch {
+      hold = 'I can’t use this hand’s Alpha.'
+    }
+  }
   return (
     <>
       <Label>Generate power</Label>
+      {fuel != null && <Readout name="Fuel inside" value={num(fuel / 1e6, 6) + ' g'} />}
       <p className="notice">
-        I have {num(player.alpha, 6)} g of Alpha. This generator converts each gram into {num(rate)} W. Burning
-        Alpha consumes it permanently. Losing the generator ends its supply.
+        I have {num(player.alpha, 6)} g of Alpha. Each gram adds {watts(rate * 1000)} to this hand. The draw is
+        already paid. Burning takes no charge. The Alpha is spent forever. Losing the generator ends its supply.
       </p>
       <label>
         Alpha to burn in grams
@@ -605,16 +709,16 @@ export function Fuel({ unit }: { unit: Struct }) {
           onChange={(e) => set(e.target.value.trim())}
         />
       </label>
-      {enough && <Readout name="Added generation" value={num((rate * Number(microAlpha)) / 1e6, 3) + ' W'} />}
+      {enough && <Readout name="Added generation" value={watts((rate * Number(microAlpha)) / 1000)} />}
+      {hold ? (
+        <p className="notice problem">{hold}</p>
+      ) : (
+        effect && <p className="notice formation-effect">{effect}</p>
+      )}
       <button
         className="primary"
-        disabled={!enough || !!task}
-        onClick={() =>
-          issue(
-            { kind: 'infuse', structId: unit.id, microAlpha: microAlpha.toString() },
-            'Burning ' + amount + ' g of Alpha',
-          )
-        }
+        disabled={!enough || !!task || !!hold}
+        onClick={() => issue(order, 'Burning ' + amount + ' g of Alpha', player.id)}
       >
         {enough ? 'Burn ' + amount + ' g of Alpha' : 'Enter available Alpha'}
       </button>

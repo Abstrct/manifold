@@ -5,16 +5,19 @@ import { createRequire } from 'node:module'
 import { readFileSync } from 'node:fs'
 import ts from 'typescript'
 import { catalogue, scenario } from './formation-fixture.mjs'
+import { generator, generators } from './formation-generator.mjs'
 
-const types = new Map(catalogue.map((t) => [t.id, t]))
+const types = new Map([...catalogue, ...generators].map((t) => [t.id, t]))
+let answer
 const game = {
-  './network': { readTypes: async () => types },
+  './observer.json': { player: scenario().p, time: new Date().toISOString() },
   './model': { read: () => 'linked' },
   'cosmjs-types/binary': createRequire(import.meta.url)('cosmjs-types/binary'),
   react: {},
 }
 const store = new Map()
 for (const name of [
+  'network',
   'orders/protocol',
   'orders/messages',
   'collective',
@@ -29,9 +32,15 @@ for (const name of [
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   })
   const api = {}
-  compileFunction(outputText, ['exports', 'require', 'localStorage'])(api, (path) => game[path], {
-    getItem: (k) => store.get(k) ?? null,
-  })
+  compileFunction(outputText, ['exports', 'require', 'localStorage', 'fetch'])(
+    api,
+    (path) => game[path],
+    {
+      getItem: (k) => store.get(k) ?? null,
+    },
+    async (url) => answer(url),
+  )
+  if (name === 'network') api.readTypes = async () => types
   if (name === 'orders/protocol') {
     api.CHAIN = 'inert'
     game['./protocol'] = api
@@ -48,6 +57,157 @@ const example = (patch = {}) => {
   Object.assign(s.p, patch)
   return s
 }
+function engine(opts) {
+  const sim = example()
+  const records = generator(sim, opts)
+  answer = records.answer
+  const supply = (final = false) => game['./network'].readGeneratorSupply(sim.p, sim.rig, records.rate, final)
+  return { ...sim, records, supply, rest: { kind: 'deactivate', structId: sim.rig.id } }
+}
+
+test('three generator designs draw power once through assembly and start with no free generation', () => {
+  for (const [typeId, watts] of [
+    [20, 500],
+    [21, 10000],
+    [22, 100000],
+  ]) {
+    const { m, p, rig } = example({ capacity: 75 + watts, charge: 1 })
+    const order = { ...ore, typeId, ambit: 'water' }
+    const frame = shot(m, order)
+    assert.ok(frame.consent)
+    assert.deepEqual([frame.charge, frame.during, frame.after, frame.awake], [1, 0, 0, undefined])
+    p.charge = 0
+    assert.ok(!shot(m, order).consent)
+    Object.assign(rig, { type: typeId, draw: watts, ambit: 'water' })
+    p.structs.push(rig)
+    p.load += watts
+    assert.match(shot(m, { ...order, ambit: 'land' }).hold, /limit/)
+    const done = shot(m, { kind: 'completeBuild', structId: rig.id })
+    assert.ok(done.consent)
+    assert.equal(done.after, 0)
+    Object.assign(rig, { built: true, draw: 0 })
+    p.load -= watts
+    const wake = () => shot(m, { kind: 'activate', structId: rig.id })
+    assert.match(wake().hold, /2 more cycles/)
+    p.charge = 2
+    assert.ok(wake().consent)
+    assert.equal(wake().after, 0)
+  }
+})
+
+test('resting removes only the selected supply, counts each address and preserves obligations to the milliwatt', async () => {
+  for (const [type, watts, expected] of [
+    [20, 500, 2000],
+    [21, 10000, 5000],
+    [22, 100000, 10000],
+  ]) {
+    const { m, rest, supply } = engine({ type, other: 100100, share: 575 })
+    const output = await supply(true)
+    const plan = shot(m, rest, [], { supply: output })
+    assert.ok(plan.consent)
+    assert.deepEqual([plan.lostSupply, plan.available, plan.after], [expected, 100600 + expected - watts, 100600])
+  }
+  const { m, p, rest, supply, pledge } = engine({ share: 144.999 })
+  const paid = await supply()
+  assert.equal(paid.fuel, 1000000)
+  const view = shot(m, rest, [pledge], { supply: paid })
+  assert.deepEqual([view.available, view.after, view.charge, view.consent], [1499.999, -0.001, 0, undefined])
+  const enough = shot(m, rest, [{ ...pledge, watts: 44 }], { supply: paid })
+  assert.ok(enough.consent)
+  assert.equal(enough.after, 0.999)
+  for (const replacement of [
+    null,
+    undefined,
+    { ...paid, observedAt: Date.now() - 31000 },
+    { ...paid, rate: 5 },
+    { ...paid, output: 0 },
+  ]) {
+    const held = shot(m, rest, [], { supply: replacement })
+    assert.ok(!held.consent)
+    assert.equal(held.after, undefined)
+  }
+  p.load++
+  assert.ok(!shot(m, rest, [], { supply: paid }).consent)
+})
+
+test('a verified unfueled generator releases its whole load even in a shortage', async () => {
+  const { m, rest, supply } = engine({ fuels: [], share: 500 })
+  const view = shot(m, rest, [], { supply: await supply(true) })
+  assert.deepEqual([view.available, view.after, view.lostSupply], [-75, 425, 0])
+  assert.ok(view.consent)
+})
+
+test('incomplete, inconsistent or foreign readings can never stand in for a quiet generator', async () => {
+  for (const alter of [
+    (r) => delete r.page.pagination,
+    (r) => (r.page.pagination.next_key = 'more'),
+    (r) => (r.page.pagination.total = '3'),
+    (r) => r.page.Infusion.push(r.page.Infusion[0]),
+    (r) => (r.page.Infusion[0].ownerId = '1-8'),
+    (r) => (r.page.Infusion[0].playerId = '1-8'),
+    (r) => (r.page.Infusion[0].destinationId = '5-1'),
+    (r) => (r.page.Infusion[0].destinationType = 'reactor'),
+    (r) => (r.page.Infusion[0].generatorDisabled = true),
+    (r) => (r.page.Infusion[0].power = '499999'),
+    (r) => (r.page.Infusion[0].ratio = 1),
+    (r) => (r.page.Infusion[0].commission = '0.1'),
+    (r) => (r.page.Infusion[0].fuel = 'NaN'),
+    (r) => (r.page.Infusion[0].defusing = '1'),
+    (r) => (r.machine.Struct.owner = '1-5'),
+    (r) => (r.machine.Struct.locationType = 'fleet'),
+    (r) => (r.machine.structAttributes.isOnline = false),
+    (r) => (r.machine.Struct.slot = '2'),
+    (r) => (r.machine.Struct.type = '21'),
+  ]) {
+    const { records, supply } = engine()
+    alter(records)
+    await assert.rejects(supply(), String(alter))
+  }
+})
+
+test('late output, grid, orbit and authority changes hold a rest in the original hand', async () => {
+  for (const alter of [
+    (r) => r.page.Infusion.pop(),
+    (r) => (r.owner.gridAttributes.load = '26000'),
+    (r) => (r.owner.gridAttributes.capacity = '2000001'),
+    (r) => (r.station.gridAttributes.connectionCapacity = '574999'),
+    (r) => (r.planet.Planet.locationListCount = '1'),
+    (r) => (r.fleet.Fleet.status = 'moving'),
+    (r) => (r.owner.Player.planetId = '2-8'),
+    (r) => (r.planet.Planet.land[0] = '5-20'),
+    (r) => (r.machine.structAttributes.isDestroyed = true),
+  ]) {
+    const { m, rest, records, supply, owner } = engine()
+    let order, allowed
+    m.issue = (o, _, id, after, check) => {
+      assert.equal(id, '1-7')
+      order = o
+      allowed = check
+    }
+    issueFormation(m, rest, 'Rest', types, [], undefined, await supply())
+    assert.ok(allowed(m))
+    assert.ok(await order.verifySupply())
+    owner.permissions = '0'
+    assert.ok(!allowed(m))
+    owner.permissions = '33554431'
+    assert.ok(allowed(m))
+    alter(records)
+    assert.equal(await order.verifySupply(), false, String(alter))
+    assert.ok(!allowed(m))
+  }
+})
+
+test('ordinary duties and watch releases have different effects on a fuel order', () => {
+  const { m, p } = example()
+  const { commandEffects } = game['./formation']
+  m.duties.plans[p.id] = { enabled: true, session: 1, reserve: 25 }
+  assert.equal(commandEffects(m, p.id, 'infuse'), '')
+  assert.match(commandEffects(m, p.id, 'deactivate'), /production duty/)
+  m.conductor.active = true
+  m.conductor.instinct = true
+  m.conductor.rows[0].owned = true
+  assert.match(commandEffects(m, p.id, 'infuse'), /leaves Instinct.*production duty/)
+})
 
 test('a 500 W frame is affordable at exactly 575 W with no obligations, never using promised watts', () => {
   const { m, p, pledge } = example({ capacity: 575 })

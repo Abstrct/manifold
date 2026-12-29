@@ -15,6 +15,20 @@ With 575 W of supply, 75 W of load and no other obligations, a 500 W extractor f
 
 If the guard is missing, the workshop offers a Command Ship first. **Mending** can rebuild that ship, resume its paid frame or wake a dormant guard. A frame already drawing 50 W that becomes a 50 W hull needs no second 50 W. Mending still protects the chosen reserve and a minimum of 25 W.
 
+## What happens if I rest a generator?
+
+Open **Metabolism** and choose a hand. **Plan generator** starts with the Field Generator. Choose an open land or water position on the home world with the fleet home and the Command Ship online. The hand can have one of each generator design. Starting takes one cycle of charge and resets the bar. Keep Manifold open through assembly. A completed generator wakes immediately. Its draw continues even when empty.
+
+| Design                  | Draw during assembly and while awake | Added power per gram burned |
+| ----------------------- | -----------------------------------: | --------------------------: |
+| Field Generator         |                                500 W |                     2,000 W |
+| Continental Power Plant |                             10,000 W |                     5,000 W |
+| World Engine            |                            100,000 W |                    10,000 W |
+
+**Inspect generator** shows the actual trade. A running Field Generator already draws 500 W. Giving it 1 g adds 2,000 W to that hand. Resting it would remove all 2,000 W and free the 500 W of draw, leaving 1,500 W less spare power. The forecast protects reserves, pledges and other frames. When the hand could safely rest but would lack enough power to restart, the forecast names the shortfall. Waking takes two cycles of charge and enough spare power for the full draw before the stored fuel helps.
+
+Resting takes no charge. Fuel stays inside and makes no power until the machine wakes. Burning also takes no charge, spends Alpha permanently and may release this hand from a watch. Destruction loses the fuel. Entering a quantity previews the increase. Only **Burn** gives the order.
+
 ## Choosing what to interrupt
 
 An individual command shows whether it will release the hand from an active watch or end its production duty. Taking over a hand on a gentle watch ends that watch everywhere. A group command, a first-life suggestion or a recovery step leaves earlier instructions alone. A held group member and the reason appear in Memory. A hand with an unresolved result, a visitor, a fleet away or an outstanding commitment to serve another mind waits.
@@ -27,4 +41,8 @@ The workshop, body views, command palette, first landing and recovery controls s
 
 The forecast uses the latest readings in this view, including a cycle reading at most 20 seconds old and a body reading at most 105 seconds old. It cannot reserve future supply against other players. A stale reading or failed price lookup can be refreshed from the workshop. A visible receipt and the later change in the world can arrive at different times.
 
+The open inspector reads the selected generator and its infusion records. It counts every contributing address once. A complete empty list means zero output. An incomplete page, mixed ownership, inconsistent amounts or a reading older than 30 seconds holds **Deactivate**. Use **Listen again** to retry. Before sending, Manifold reads the generator and fuel again alongside the hand's own capacity, shared supply, load, home, fleet and position. A change can still hold the order. These readings cannot prevent a change after the final check.
+
 The isolated checks in `tests/formation.spec.mjs`, `tests/formation-view.spec.mjs` and `tests/first-life.spec.mjs` use synthetic bodies. They cover exact margins, extra obligations, late changes, a paid frame, interrupted work, a group command and a second hand reaching while the first keeps working. The phone view uses the real workshop and activity controller with an inert order transport. These checks do not establish a live result.
+
+Generator checks include multiple fuel records, a sparse or missing reading, the final milliwatt across a promise, all three designs and an interrupted switch after the inspector closes. `tests/orders.spec.mjs` checks a late refusal and ordinary authorization before release in an isolated browser.

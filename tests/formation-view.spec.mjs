@@ -16,6 +16,7 @@ const fixture = `
   import {Guard} from './mending-view'
   import {CHAIN} from './orders/protocol'
   import {scenario,catalogue} from '../tests/formation-fixture.mjs'
+  import {generator,generators} from '../tests/formation-generator.mjs'
   import './style.css'
   import './world.css'
   const root=createRoot(document.querySelector('#app'))
@@ -24,10 +25,11 @@ const fixture = `
   window.issued=[]
   window.prices=0
   window.fetch=async url=>{
+    if(window.engine && !url.includes('/struct_type?'))return engine.answer(url)
     if(!url.endsWith('/structs/struct_type?pagination.limit=100'))throw Error('Unexpected read')
     prices++
     if(window.unavailable){window.unavailable=false;return new Response('',{status:503})}
-    return Response.json({StructType:catalogue.map(t=>window.oneCycle && t.id==='14'?{...t,buildCharge:'1'}:t)})
+    return Response.json({StructType:[...catalogue,...generators].map(t=>window.oneCycle && t.id==='14'?{...t,buildCharge:'1'}:t)})
   }
   window.transport=async(id,order,o)=>{
     if(!o.stillAuthorized?.())throw Error('Initial hold')
@@ -35,8 +37,10 @@ const fixture = `
       await new Promise(resolve=>window.resume=resolve)
       window.resume=null
     }
+    const {verifySupply,...message}=order
+    if(verifySupply && !await verifySupply())throw Error('Supply hold')
     if (!o.stillAuthorized() || o.signal.aborted) throw Error('Final hold')
-    issued.push({id,order})
+    issued.push({id,order:message})
     return {status:'confirmed',height:231}
   }
   window.promise = n=>localStorage.setItem('echo.collective.pledges',JSON.stringify([{...pledge,watts:n}]))
@@ -45,6 +49,7 @@ const fixture = `
     const activity=useActivities(m,frame=>assemblyGuard(frame,()=>window.live))
     const actor={...m,task:activity.task,tasks:{...m.tasks,...activity.tasks}}
     actor.issue=(order,description,id,after,scope)=>{
+      if(order.kind==='infuse') scope=()=>true
       if(!scope?.(window.live)) throw Error('Unscoped order')
       events.push('directed '+id)
       if(m.duties.plans[id])m.duties.plans[id].enabled=false
@@ -96,7 +101,12 @@ const fixture = `
       m.duties.plans[p.id]={enabled:true,reserve:110,session:1}
     }
     if(opts.held)promise(opts.held)
-    if(opts.unit){
+    if(opts.generator) {
+      window.engine=generator(s,opts.generator)
+      if(opts.gap)engine.page.pagination.next_key='more'
+      if(opts.restricted)owner.permissions='1'
+      if(opts.dream)Object.assign(m.conductor,{active:true,dreaming:true})
+    }else if(opts.unit){
       if(opts.dormant) Object.assign(rig,{built:true,draw:0})
       if(opts.gun) Object.assign(rig,{type:8,name:'Mobile Artillery',locationId:p.fleetId,draw:60})
       p.structs.push(rig)
@@ -363,6 +373,83 @@ test('forming a machine or hull on one hand while others work', async (t) => {
       resume()
     })
     await event(p, 'Final hold')
+    assert.deepEqual(await commands(p), [])
+  })
+  await t.test('a Field Generator stays online and paid when its frame finishes', async (t) => {
+    const p = await open(t, { peer: true })
+    await p.getByLabel('Design').selectOption('20')
+    await wait(p, /Starting resets my charge/)
+    assert.deepEqual(await p.locator('.formation-line b').allTextContents(), ['745 W', '245 W', '245 W'])
+    await fits(p)
+    await click(p, 'Build Field Generator')
+    await event(p, 'tracked')
+    assert.deepEqual(await commands(p), [
+      { id: '1-7', order: { kind: 'build', typeId: 20, slot: 0, ambit: 'land' } },
+    ])
+  })
+  await t.test(
+    'a terminal empty reading enables rest for the intended hand, a partial page never does',
+    async (t) => {
+      const p = await open(t, { unit: true, peer: true, generator: { fuels: [] }, gap: true })
+      await wait(p, /can’t tell how much power/)
+      assert.ok(await button(p, /^Deactivate/).isDisabled())
+      assert.equal(await p.locator('.formation-line').count(), 0)
+      await p.evaluate(() => {
+        engine.page.pagination.next_key = null
+      })
+      await click(p, 'Listen again')
+      await wait(p, /frees 500 W.*removes 0 W/)
+      assert.deepEqual(await p.locator('.formation-line b').allTextContents(), ['0 W', '500 W'])
+      await fits(p)
+      await click(p, /^Deactivate/)
+      await event(p, 'Order · Complete')
+      assert.deepEqual(await commands(p), [{ id: '1-7', order: { kind: 'deactivate', structId: '5-19' } }])
+    },
+  )
+  await t.test(
+    'an active generator cannot strand a promise or override its hand’s Alpha permission',
+    async (t) => {
+      const p = await open(t, { unit: true, generator: { share: 144.999 }, held: 45, restricted: true })
+      await wait(p, /I need that generator/)
+      await wait(p, /can’t use this hand’s Alpha/)
+      assert.equal(await p.locator('.formation-line b').last().textContent(), '-0.001 W')
+      assert.ok(await button(p, /^Deactivate/).isDisabled())
+      await p.getByLabel('Alpha to burn in grams').fill('0.25')
+      assert.ok(await button(p, /Burn 0.25 g/).isDisabled())
+      await fits(p)
+      assert.deepEqual(await commands(p), [])
+    },
+  )
+  await t.test(
+    'fuel previews only additional output and discloses the watch before a deliberate burn',
+    async (t) => {
+      const p = await open(t, { unit: true, peer: true, generator: { share: 200 }, dream: true })
+      await wait(p, /frees 500 W.*removes 2,000 W/)
+      await wait(p, /need another 400 W to wake/)
+      await p.getByLabel('Alpha to burn in grams').fill('0.000001')
+      await wait(p, '0.002 W')
+      await p.getByLabel('Alpha to burn in grams').fill('0.25')
+      await wait(p, '500 W')
+      assert.match(await p.locator('.formation-effect').last().textContent(), /leaves Dream/)
+      assert.deepEqual(await commands(p), [])
+      await click(p, /Burn 0.25 g/)
+      await event(p, 'Order · Complete')
+      assert.deepEqual(await commands(p), [
+        { id: '1-7', order: { kind: 'infuse', structId: '5-19', microAlpha: '250000' } },
+      ])
+    },
+  )
+  await t.test('a change after closing the inspector can veto the prepared instruction', async (t) => {
+    const p = await open(t, { unit: true, generator: {}, suspend: true })
+    await wait(p, /frees 500 W.*removes 2,000 W/)
+    await click(p, /^Deactivate/)
+    await p.waitForFunction(() => !!window.resume)
+    await p.evaluate(() => {
+      engine.station.gridAttributes.connectionCapacity = '0'
+      resume()
+    })
+    await event(p, 'Supply hold')
+    await event(p, 'I lost a clear reading of my supply. I held the order to rest.')
     assert.deepEqual(await commands(p), [])
   })
 })

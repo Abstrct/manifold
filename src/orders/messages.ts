@@ -19,7 +19,8 @@ export type Order =
   | { kind: 'shift'; structId: string; ambit: keyof typeof ambits }
   | { kind: 'build'; typeId: number; ambit: keyof typeof ambits; slot: number }
   | { kind: 'infuse'; structId: string; microAlpha: string }
-  | { kind: 'activate' | 'deactivate' | 'cloak' | 'uncloak' | 'clearDefense'; structId: string }
+  | { kind: 'deactivate'; structId: string; verifySupply?: () => Promise<boolean> }
+  | { kind: 'activate' | 'cloak' | 'uncloak' | 'clearDefense'; structId: string }
   | { kind: 'defend'; structId: string; targetId: string }
   | { kind: 'attack'; structId: string; targetId: string; weapon?: 'primary' | 'secondary' }
   | { kind: 'guildRequest'; guildId: string }

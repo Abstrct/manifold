@@ -540,6 +540,51 @@ test('guest recovery, replicants, authenticated reads and verified order settlem
   assert.equal(sends, 9)
   assert.equal(messages.at(-1).typeUrl, initial.typeUrl)
   assert.deepEqual(messages.at(-1).value, initial.value)
+  // An infused generator needs its own fresh supply reading after preparation.
+  // An unrelated recheck must never substitute for it or for the final veto.
+  const rest = (mode) =>
+    page.evaluate(
+      async ([id, mode]) => {
+        window.supplyChecks = 0
+        let live = true
+        return api.submitOrderFor(
+          id,
+          {
+            kind: 'deactivate',
+            structId: '5-20',
+            verifySupply: async () => {
+              window.supplyChecks++
+              if (mode === 'revoked') live = false
+              return mode !== 'changed'
+            },
+          },
+          {
+            stillAuthorized: mode === 'missing' ? undefined : () => live,
+            recheckPosition: mode === 'override' ? async () => true : undefined,
+          },
+        )
+      },
+      [first.playerId, mode],
+    )
+  for (const mode of ['missing', 'override', 'changed', 'revoked']) {
+    await assert.rejects(rest(mode), /supply changed|Position changed|order expired/)
+    assert.equal(await page.evaluate(() => supplyChecks), mode === 'missing' || mode === 'override' ? 0 : 1)
+    assert.equal(
+      await page.evaluate((a) => localStorage.getItem('structs.echo.pending.' + a), first.address),
+      null,
+    )
+    assert.equal(sends, 9)
+  }
+  assert.equal((await rest('ok')).status, 'confirmed')
+  assert.equal(await page.evaluate(() => supplyChecks), 1)
+  assert.equal(sends, 10)
+  assert.equal(messages.at(-1).typeUrl, '/structs.structs.MsgStructDeactivate')
+  const deactivate = new BinaryReader(messages.at(-1).value)
+  assert.deepEqual(
+    [deactivate.uint32(), deactivate.string(), deactivate.uint32(), deactivate.string()],
+    [10, first.address, 18, '5-20'],
+  )
+  assert.equal(deactivate.pos, deactivate.len)
   await assert.rejects(issue({ kind: 'explore' }, second.playerId), /identity mismatch/)
   await page.evaluate(() => api.disconnectWallet())
   await assert.rejects(direct(first.playerId), /Connection closed/)

@@ -189,6 +189,13 @@ function dispatch(session: Signer, order: Order, options: Progress): Promise<Rec
     intent.origin = { ...intent.origin }
     position = intent.origin.survey
   }
+  // A generator's output can change after the hand has chosen to rest it.
+  // Keep the local check in addition to the ordinary final authorization.
+  if (intent.kind === 'deactivate' && intent.verifySupply !== undefined) {
+    if (!stillAuthorized || position || typeof intent.verifySupply !== 'function')
+      throw Error('Generator supply changed.')
+    position = intent.verifySupply
+  }
   return navigator.locks.request(key, { ifAvailable: true }, (lock) => {
     if (!lock) throw new Error('Another order is in progress.')
     return submit(session.device, session.identity, intent, signal, onProgress, stillAuthorized, position)
