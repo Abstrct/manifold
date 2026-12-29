@@ -22,7 +22,7 @@ The recording came from a separate witness looking at the 33 live testnet hands 
 
 ## Reach in
 
-From Other, Reach, Mind, Desire or Instinct, press **I**. Choose **Inhabit** in Desire on a phone. Once inside, use **?** for controls.
+From Other, Reach, Mind or any room in Becoming, press **I**. Choose **Inhabit** in Desire on a phone. Once inside, use **?** for controls.
 
 - Touch a point or press **↑** and **↓** to move around the rim. Touch the same one twice to release it. Attention changes the foreground and leaves the others in place.
 - Choose a sense by name, **1–5**, **←** or **→**. Each keeps the same bearings. A hollow, dotted seat is a possible life. A broken connection belongs to an existing one.

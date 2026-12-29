@@ -165,3 +165,19 @@ test('A score arriving after departure stays silent', async (t) => {
   assert.equal(await p.evaluate(() => window.scoreStarts.length), 0)
   assert.deepEqual(errors, [])
 })
+
+test('I returns to the whole mind from the working rooms, including Metabolism', async (t) => {
+  const { p, errors, key, button, field } = await enter(t)
+  for (const section of ['Metabolism', 'Instinct', 'Accord']) {
+    await key('Escape')
+    await p
+      .getByRole('navigation', { name: 'Becoming' })
+      .getByRole('button', { name: section, exact: true })
+      .click()
+    await p.locator('.be-scroll').focus()
+    await key('i')
+    await field.waitFor()
+    await button('Sound').waitFor()
+  }
+  assert.deepEqual(errors, [])
+})

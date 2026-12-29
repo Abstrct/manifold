@@ -258,15 +258,7 @@ function App({ replay, listen, muted }: { replay: () => void; listen: boolean; m
       )
         return
       const key = e.key.toLowerCase()
-      if (
-        key === 'i' &&
-        (!panel ||
-          panel === 'other' ||
-          panel === 'reach' ||
-          panel === 'become' ||
-          panel === 'autonomy' ||
-          panel === 'inhabit')
-      )
+      if (key === 'i' && (!panel || panel === 'other' || panel === 'reach' || isBecoming(panel)))
         return open(panel === 'inhabit' ? 'become' : 'inhabit')
       if (key === 'y' && (!panel || extended || panel === 'reach' || inner || isBecoming(panel)))
         return open(panel === 'become' ? null : 'become')
