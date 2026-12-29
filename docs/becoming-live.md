@@ -186,6 +186,10 @@ At 20:06:06 Kite sent the completion. The independent world reading at cycle 5,1
 
 On reopening Find a gram, only Quill lacked a refinery. The next opportunity for Kite was the cut on 30 December. The earliest projected gram stayed on 5 January. Skipping that cut put it on 7 January, two days later because the extraction streak would have to start again. Neither hand held ore at the last reading.
 
+![First light remembers Kite’s path to one gram](kite-at-light.jpg)
+
+At 20:21:01 Quill and Kite took a one-minute Dream together. Both were in the work rotation. Both stayed at rest. At 20:22:03 First light remembered Kite's path to one gram, the one credited cut and the next opening at midnight UTC. This hand’s night isolated Kite’s two readings. There was no extra credit for listening.
+
 ## A single answer
 
 [Hear Morrow make the call](one-call.mp3) · [Hear it reach Cinder](one-answer.mp3) · [Try One Answer](accord-reply.md)
