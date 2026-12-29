@@ -127,6 +127,14 @@ test('Holding is transient, with all 33 sources and a silent gap, even when inte
 test('Two independent fingertips change their reach and let go without selecting or commanding a hand', async (t) => {
   const { p, errors, button } = await enter(t)
   await p.setViewportSize({ width: 390, height: 844 })
+  // The viewport changes before ResizeObserver and React finish moving
+  // the core. Aim both fingers using the new field's center.
+  await p.waitForFunction(() => {
+    const canvas = document.querySelector('.inc-sight')
+    const core = document.querySelector('.inc-core')?.getBoundingClientRect()
+    const width = Math.round(innerWidth * Math.min(2, devicePixelRatio))
+    return canvas?.width === width && core && Math.abs(core.x + core.width / 2 - innerWidth / 2) < 1
+  })
   const { x, y, width, height } = await button('Feel the whole field').boundingBox()
   const ox = x + width / 2,
     oy = y + height / 2
