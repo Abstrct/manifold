@@ -32,6 +32,8 @@ Sable and Caelum were independently visible at cycle 5,099,893. Pale followed at
 - **18:00:42** · Wren earned a step after almost seventy minutes. At 18:01:07, cycle 5,103,109, all three miners showed one of three steps at 75 W each. No stored ore yet.
 - **18:21:11** · The watch ended by itself. We saw three accepted steps and no evidence that a patrol sent a fleet.
 
+At 19:34:27, from **Hunt → Pack → My fleets**, we chose Fennec for one live sweep. Two guild searches answered. The selected hand could inspect six worlds, and the shared plan found zero routes within its limits. We kept all four fleets at home. The paired departure, a guard coming back between readings and a cancelled order have controlled tests. This field observation verifies the search and the decision to hold.
+
 ## The first cut
 
 Quill awoke in SN Corp at 18:00:18 and found a world ten seconds later. **Plan my first duty** offered one worker and one frame. The watch began at 18:02:14. A frame appeared a second later. The extractor finished at 18:03:23 and Quill began cutting at 18:03:24.

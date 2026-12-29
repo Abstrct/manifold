@@ -107,7 +107,9 @@ test('offline interface', async (t) => {
       const field = page.getByRole('searchbox', { name: 'Find command' })
       await field.fill('awake')
       await field.press('Enter')
-      await page.getByRole('heading', { name: 'Awaken a mind' }).waitFor()
+      await page.getByRole('heading', { name: 'My first choice.' }).waitFor()
+      assert.equal(new URL(page.url()).hash, '#life')
+      await page.getByLabel('Designation').waitFor()
       await page.keyboard.press('Escape')
       await page.getByRole('dialog').waitFor({ state: 'hidden' })
 

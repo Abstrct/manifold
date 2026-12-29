@@ -359,7 +359,12 @@ function audio() {
   const { RemoteVoice } = load('other-sound', {}, mocks)
   const { sound, defaults } = load(
     'hearing',
-    { './sonify': tones, './reach-sound': local, './dream-sound': load('dream-sound', { './sonify': tones }) },
+    {
+      './sonify': tones,
+      './reach-sound': local,
+      './dream-sound': load('dream-sound', { './sonify': tones }),
+      './name-call': load('name-call'),
+    },
     mocks,
   )
   sound.load = async () => {}
