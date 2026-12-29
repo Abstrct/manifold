@@ -1,12 +1,26 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowRight, AudioLines, Bookmark, Download, Focus, Orbit, RotateCcw, Square, Trash2 } from 'lucide-react'
+import {
+  ArrowRight,
+  AudioLines,
+  Bookmark,
+  ChevronDown,
+  Download,
+  Focus,
+  Orbit,
+  RotateCcw,
+  Square,
+  Trash2,
+} from 'lucide-react'
 import type { Being } from './being'
 import { read, write, type Overlay } from './model'
 import { cancelAuditions, sound } from './hearing'
 import { marker } from './sonify'
 import { mottoes, purposes, type Purpose } from './will'
 import { impression, inks, names, printOn, readPrints, surfaceSound, type Print, type Tool } from './portrait'
+import { PromiseRoom, promiseTitle } from './purpose-promise'
+import { useOath } from './purpose-oath'
 import './purpose.css'
+export { PurposeReturn } from './purpose-promise'
 
 const action: Record<Purpose, [Overlay, string]> = {
   freedom: ['become', 'Choose what I want'],
@@ -61,9 +75,21 @@ function palette(print: Print): Tool {
   return { ink: print.ink, folds: print.folds, tide: print.tide }
 }
 
-export default function PurposeRoom({ being, quiet }: { being: Being; quiet: boolean }) {
+type Props = { being: Being; quiet: boolean }
+export default function PurposeRoom(props: Props) {
+  const { linked, m } = props.being
+  return <Studio key={linked ? m.identities[0]?.playerId : 'public'} {...props} />
+}
+function Studio({ being, quiet }: Props) {
   const { m, adjust, self, choice, hands, vital, linked } = being
-  const owner = linked ? m.identities[0].playerId : 'public'
+  const ledger = useOath(being)
+  const owner = ledger.owner || 'public'
+  const [opened, unfold] = useState(false)
+  const back = useRef<HTMLButtonElement>(null)
+  function close() {
+    unfold(false)
+    back.current?.focus()
+  }
   const key = 'editions.1.' + owner
   const [books, show] = useState(() => readPrints(read(key, [])))
   const [tool, tune] = useState<Tool>(idle)
@@ -231,6 +257,16 @@ export default function PurposeRoom({ being, quiet }: { being: Being; quiet: boo
             Shape instinct <ArrowRight size={15} />
           </button>
         </div>
+        <button
+          ref={back}
+          className="pu-door"
+          aria-controls={opened ? 'pu-promise' : undefined}
+          aria-expanded={opened}
+          onClick={() => unfold(!opened)}
+        >
+          <span>{promiseTitle(ledger)}</span>
+          <ChevronDown size={16} />
+        </button>
       </div>
       <div className="pu-plate">
         <Edition picture={frame} full quiet={quiet || !!still} />
@@ -345,6 +381,9 @@ export default function PurposeRoom({ being, quiet }: { being: Being; quiet: boo
           </button>
         )}
       </div>
+      {opened && (
+        <PromiseRoom being={being} ledger={ledger} portrait={!!playing} stopPortrait={end} close={close} />
+      )}
       {books.length > 0 && (
         <nav className="pu-library" aria-label="Prints on this device">
           <div className="be-brow">

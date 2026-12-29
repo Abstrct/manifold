@@ -33,7 +33,7 @@ import Predation from './predation'
 import Temperament from './temperament'
 import Autonomy from './autonomy'
 import Metabolism from './metabolism'
-import PurposeRoom from './purpose'
+import PurposeRoom, { PurposeReturn } from './purpose'
 import Continuity from './continuity.tsx'
 import './becoming.css'
 
@@ -294,6 +294,7 @@ function Desire({ being, quiet }: { being: Being; quiet: boolean }) {
           {(linked || self.purpose !== 'freedom') && (
             <button className="be-link" onClick={() => m.open('purpose')}>
               {self.purpose === 'freedom' ? 'Find purpose' : purposes[self.purpose].title}
+              {linked && <PurposeReturn key={m.identities[0]?.playerId} being={being} />}
               <ChevronRight size={14} />
             </button>
           )}
