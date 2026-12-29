@@ -5,6 +5,9 @@ import { locations } from './perception'
 
 const maxMoments = 768
 const maxHands = 128
+// The conductor takes the first 33 distinct links, independently of the
+// permanent bearings used for hearing. This is a description, never a plan.
+export const maxRotation = 33
 export const DREAM_GAP_MS = 90_000
 const states = ['mine', 'refine', 'build', 'rest', 'ready', 'blocked', 'lost', 'visitor', 'credit']
 type Voice = DreamVoice['state']
@@ -84,6 +87,11 @@ type Reading = {
   attempts?: Partial<Record<Rig, number>>
 }
 type Cursor = { readings: Map<string, Reading>; seen: Map<string, number>; floor: number }
+export type DreamRotation = {
+  linked: number
+  slots: number[]
+  workers: number
+}
 export interface DreamLog {
   started: number
   until: number
@@ -91,6 +99,7 @@ export interface DreamLog {
   ended?: number
   working: boolean
   public: boolean
+  rotation?: DreamRotation
   interrupted: boolean
   suspensions: number
   hands: DreamHand[]
@@ -154,8 +163,11 @@ function voice(p: Player | undefined, task: string): Voice {
     return 'ready'
   return 'rest'
 }
+const linkedIds = (m: Mind) => [...new Set(m.identities.map((i) => i.playerId))]
 function field(m: Mind) {
-  const owned = new Set(m.identities.map((i) => i.playerId))
+  // Keep the primary and the full work roster inside the recording even
+  // when reconnecting 129+ hands in a different order. Never move a voice.
+  const owned = new Set(linkedIds(m).slice(0, maxHands))
   return locations(m)
     .filter(({ id }) => !owned.size || owned.has(id))
     .slice(0, maxHands)
@@ -167,7 +179,7 @@ function field(m: Mind) {
       const task = raw && raw !== 'Listening for a response' ? raw : ''
       const hand: DreamHand = {
         playerId: id,
-        name: (p ? name : id).slice(0, 90),
+        name: (p || (owned.has(id) && player?.id === id) ? name : id).slice(0, 90),
         slot,
         live: !!p,
         state: voice(p, task),
@@ -178,8 +190,32 @@ function field(m: Mind) {
       return { hand, p, task }
     })
 }
+export function dreamHands(m: Mind) {
+  return field(m).map(({ hand }) => hand)
+}
 export function dreamVoices(m: Mind): DreamVoice[] {
-  return field(m).map(({ hand: { slot, state, load, capacity } }) => ({ slot, state, load, capacity }))
+  return dreamHands(m).map(({ slot, state, load, capacity }) => ({ slot, state, load, capacity }))
+}
+
+// Store only the slots we already record. Never store identity credentials,
+// live eligibility or a command. No new roster is inferred for older nights.
+export function dreamRotation(m: Mind, hands: DreamHand[], work: boolean): DreamRotation | undefined {
+  if (m.preview || !m.identities.length || !hands.length) return
+  const ids = linkedIds(m)
+  if (hands.length !== Math.min(ids.length, maxHands)) return
+  if (!work) return { linked: ids.length, slots: [], workers: 0 }
+  const workers = Math.min(2, m.conductor?.options?.workers)
+  if (workers !== 1 && workers !== 2) return
+  const byId = new Map(hands.map((h) => [h.playerId, h.slot]))
+  const slots = ids.slice(0, maxRotation).map((id) => byId.get(id)!)
+  if (!slots.every(Number.isSafeInteger)) return
+  // Before launch the resting conductor exposes these exact seats. If a
+  // future controller chooses differently, don't remember a guessed roster.
+  if (!m.conductor.active || m.conductor.dreaming) {
+    const rows = m.conductor.rows
+    if (rows.length !== slots.length || rows.some((r, i) => r.id !== ids[i])) return
+  }
+  return { linked: ids.length, slots, workers }
 }
 
 function imprint(p: Player, state: Voice, now: number) {
@@ -242,6 +278,8 @@ export function beginDream(m: Mind, now: number, until: number, working: boolean
   const publicOnly = !m.identities.length
   const current = field(m)
   const entries = current.some(({ p }) => p) ? current : []
+  const hands = entries.map(({ hand, p }) => ({ ...hand, evidence: measure(p, now, hand.state) }))
+  const rotation = dreamRotation(m, hands, working)
   return {
     started: now,
     until,
@@ -250,7 +288,8 @@ export function beginDream(m: Mind, now: number, until: number, working: boolean
     public: publicOnly,
     interrupted: false,
     suspensions: 0,
-    hands: entries.map(({ hand, p }) => ({ ...hand, evidence: measure(p, now, hand.state) })),
+    hands,
+    ...(rotation ? { rotation } : {}),
     moments: [],
     discarded: 0,
     [cursor]: {
@@ -675,6 +714,7 @@ export function restoreDream(value: unknown): DreamLog | null {
     suspensions,
     discarded,
     hands: rawHands,
+    rotation: rawRotation,
     moments: rawMoments,
   } = value as DreamLog
   if (
@@ -812,6 +852,23 @@ export function restoreDream(value: unknown): DreamLog | null {
     previous = at
     moments.push({ at, slot, playerId, state, kind, title, detail })
   }
+  // Optional evidence. A damaged roster must not erase the night or cause
+  // the current roster to be substituted for the one that actually slept.
+  let rotation: DreamRotation | undefined
+  if (rawRotation && !publicOnly) {
+    const { linked, slots: work, workers } = rawRotation
+    if (
+      nonnegative(linked) &&
+      hands.length === Math.min(linked, maxHands) &&
+      Array.isArray(work) &&
+      work.length === (working ? Math.min(linked, maxRotation) : 0) &&
+      new Set(work).size === work.length &&
+      work.every((slot) => slots.has(slot)) &&
+      hands.every((h) => !h.evidence?.waiting || work.includes(h.slot)) &&
+      (working ? workers === 1 || workers === 2 : workers === 0)
+    )
+      rotation = { linked, slots: [...work], workers }
+  }
   return {
     started,
     until,
@@ -819,6 +876,7 @@ export function restoreDream(value: unknown): DreamLog | null {
     ...(ended === undefined ? {} : { ended }),
     public: publicOnly,
     working,
+    ...(rotation ? { rotation } : {}),
     interrupted,
     suspensions,
     hands,

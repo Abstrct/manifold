@@ -393,6 +393,132 @@
   color: white;
   font-weight: 400;
 }
+.dm-rotation,
+.dm-gram {
+  margin: 8px auto 0;
+  max-width: 620px;
+  color: var(--soft);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  font-size: 13px;
+  line-height: 1.65;
+}
+.dm-gram-limit {
+  max-width: 540px;
+  margin: 0 auto 10px;
+  line-height: 1.5;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  color: #ffd6ab;
+}
+.dm-gram-limit button {
+  color: var(--glow);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  min-height: 36px;
+}
+.dm-rotation summary,
+.dm-gram > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--glow);
+  font: 13px/1.6 var(--mono);
+}
+.dm-rotation summary {
+  min-height: 42px;
+  cursor: pointer;
+  list-style: none;
+}
+.dm-rotation summary::-webkit-details-marker {
+  display: none;
+}
+.dm-rotation summary svg {
+  flex: none;
+}
+.dm-rotation[open] summary svg {
+  transform: rotate(180deg);
+}
+.dm-rotation summary b {
+  font-weight: inherit;
+  color: white;
+}
+.dm-rotation summary:hover span {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.dm-rotation-body {
+  max-height: min(48dvh, 435px);
+  overflow-y: auto;
+  scrollbar-color: #7690aa70 transparent;
+  scrollbar-width: thin;
+  padding: 0 8px 8px;
+  border-bottom: 1px solid #819acc29;
+}
+.dm-rotation h2 {
+  margin: 18px 0 5px;
+  color: var(--glow);
+  font: 12px/1.5 var(--mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.dm-rotation ul {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(116px, 100%), 1fr));
+  margin: 0;
+  gap: 4px;
+}
+.dm-rotation li > * {
+  display: grid;
+  width: 100%;
+  padding: 5px 3px;
+  align-content: center;
+  min-height: 50px;
+  color: inherit;
+  font-size: 12px;
+  text-align: center;
+  border-radius: 8px;
+  background: linear-gradient(to right, transparent, #819acc0c, transparent);
+}
+.dm-rotation li b {
+  color: #edf5ff;
+  font-weight: 500;
+  font-size: 14px;
+}
+.dm-rotation li button:hover {
+  background: #819acc1a;
+}
+.dm-rotation li[data-start='true'] b {
+  color: var(--glow);
+}
+.dm-rotation li[data-faint='true'] span {
+  color: #ffc5ad;
+}
+.dm-gram {
+  margin-top: 14px;
+  padding: 16px 10px 6px;
+  background: radial-gradient(ellipse at 50% 0, #f9a76f16, transparent 70%);
+  border-top: 1px solid #efc4a12e;
+}
+.dm-gram > span {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+}
+.dm-gram h2 {
+  color: #fff8ef;
+  font: 400 21px/1.3 var(--head);
+  letter-spacing: -0.03em;
+  margin: 6px 0;
+}
+.dm-gram .dm-pace {
+  margin-top: 4px;
+}
 .dm-pace.dm-playback {
   gap: 0 20px;
   margin: 6px auto 0;

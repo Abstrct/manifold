@@ -1,6 +1,6 @@
 import { ArrowRight, ChevronDown, X } from 'lucide-react'
 import { marker } from './sonify'
-import { describe, names, pressure, sameHome, type Answer } from './dream-bearing'
+import { describe, names, pressure, placeAtNight, sameHome, type Answer } from './dream-bearing'
 import { margin } from './dream-memory'
 import type { DreamLog, DreamReading } from './dream-log'
 
@@ -69,6 +69,7 @@ export function DreamTrace({ selected, answers, choose, next, dismiss, log, nigh
       <p>
         {marker(h.slot)} · {pressure[emphasis]}
       </p>
+      {log.working && log.rotation && <p className="dm-small">{placeAtNight(log, h)}</p>}
       {a && b && a.at < b.at ? (
         <table aria-label={name + ' first and last readings'}>
           <thead>

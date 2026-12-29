@@ -34,7 +34,7 @@ export type Answer = {
   at?: number
 }
 const number = (n: number, unit: string) => n + ' ' + unit + (n === 1 ? '' : 's')
-function byName(h: DreamHand) {
+export function byName(h: DreamHand) {
   if (h.name && !/^\d+-\d+$/.test(h.name)) return h.name
   const world = h.evidence?.closing?.world || h.name
   return isMira(h.playerId, world)
@@ -42,6 +42,12 @@ function byName(h: DreamHand) {
     : h.playerId === vela.id && world === vela.world
       ? vela.name
       : 'Hand ' + (h.slot + 1)
+}
+export function placeAtNight(log: DreamLog, hand: DreamHand) {
+  if (!log.working || !log.rotation) return ''
+  if (!log.rotation.slots.includes(hand.slot)) return 'Listening only · outside the work rotation'
+  const n = hand.totals.starts
+  return 'In rotation · ' + (n ? number(n, 'start') + ' heard' : 'no starts heard')
 }
 export const pressure = ['short taps only', 'one return', 'two returns', 'three returns']
 const speech = (name: string, slot: number) =>
@@ -314,5 +320,7 @@ export function handMemory(log: DreamLog, row: Answer): MemoryCue[] {
       detail: h.live ? 'No earlier reading was saved.' : 'No final signal.',
       spoken: speech(name, slot) + names[h.state] + '.',
     })
+  const role = placeAtNight(log, h)
+  if (role && cues.length) cues[0].spoken += ' ' + role.replace(' · ', '. ') + '.'
   return cues
 }

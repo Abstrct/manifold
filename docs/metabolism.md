@@ -32,7 +32,9 @@ An extractor takes three consecutive credits to draw one ore into storage. A ref
 
 **Mine one step** or **Refine one step** gives the hand one real duty on just the indicated rig for the current window. Check the reserve and remaining time below it. If a cut supplies the refinery, the next offered duty can change to refining. You decide whether to start it. Other duty lengths and **When this turn ends** are separate choices and can cover work beyond this goal.
 
-The path listens for fresh readings across rooms, including Dream. Return to Metabolism and the chosen hand comes forward. The opening hope stays fixed as the earliest possible date moves. Reopening the site restores observations. It cannot restore the worker or fill a gap in what you heard. **My readings** shows the original and latest balances, each window, lost progress and any matched yield. **Forget this path** clears that memory. An independent duty in progress keeps going.
+The path listens for fresh readings across rooms, including Dream. When you return to Metabolism, the hand you were following stays in focus. If your saved path belongs to another hand, choose **Return to** beside its name. The opening hope stays fixed as the earliest possible date moves. Reopening the site restores observations. It cannot restore the worker or fill a gap in what you heard. **My readings** shows the original and latest balances, each window, lost progress and any matched yield. **Forget this path** clears that memory. An independent duty in progress keeps going.
+
+Before [Dreaming](dreaming.md#before-sleep), check the work rotation. Only the first 33 linked hands can receive work from that watch. The latest private **First light** shows the current path under **Now**. Look there for the credit, the next cut or refining deadline, or the reason you need another reading. This update can include a later answer. The night itself ends at its last observation. Choose **This hand’s night** to hear the recorded hand and **Open Metabolism** to return to its saved goal.
 
 ### Close your eyes
 

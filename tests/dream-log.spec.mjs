@@ -50,6 +50,12 @@ function mind(players = [a], publicOnly = false) {
   }
 }
 const start = (m = mind()) => beginDream(m, 1000, 100_000_000, true)
+function largeMind(size, workers = 2) {
+  const hands = Array.from({ length: size }, (_, i) => ({ ...a, id: '1-' + (i + 71000), name: 'World ' + i }))
+  const m = mind(hands)
+  m.conductor = { rows: hands.slice(0, 33).map((p) => ({ id: p.id })), options: { workers } }
+  return m
+}
 const kinds = (log) => log.moments.map((e) => e.kind)
 const event = (id, label, detail, at = 1500) => ({
   id,
@@ -104,6 +110,79 @@ test('recorded public bodies cannot become readings or imply permission to work'
   assert.deepEqual(kinds(sensed), ['signal', 'stores'])
   assert.equal(dreamSummary(sensed).raids, 0)
   assert.equal(dreamSummary(sensed).ore, 2)
+})
+
+test('Dream records the linked work rotation independently of hearing order and signal loss', () => {
+  // Use a new copy so earlier seats do not set the order of the test.
+  const field = load('perception')
+  const record = load('dream-log', field)
+  const m = largeMind(34, 4)
+  const ids = m.identities.map((h) => h.playerId)
+  field.reserveSlots(ids.toReversed())
+  m.identities.splice(1, 0, m.identities[0])
+  m.state.bodyStatus[ids[32]] = 'stale'
+  const first = record.beginDream(m, 1000, 50000, true)
+  assert.equal(first.hands[0].playerId, ids[33])
+  assert.equal(first.hands[1].live, false)
+  assert.equal(first.hands[1].name, 'World 32')
+  assert.deepEqual(first.rotation, {
+    linked: 34,
+    workers: 2,
+    slots: Array.from({ length: 33 }, (_, i) => 33 - i),
+  })
+  const reversed = largeMind(34, 1)
+  reversed.identities.reverse()
+  reversed.conductor.rows = reversed.identities.slice(0, 33).map(({ playerId: id }) => ({ id }))
+  const later = record.observeDream(first, reversed, 2000)
+  const reopened = record.restoreDream(JSON.parse(JSON.stringify(record.endDream(later, 2000))))
+  assert.deepEqual(reopened.rotation, first.rotation)
+  assert.equal(reopened.hands[0].playerId, ids[33])
+  assert.equal(record.dreamRotation(reversed, later.hands, true).workers, 1)
+  assert.equal(record.dreamRotation(reversed, later.hands, true).slots[0], 0)
+  const listened = record.beginDream(m, 1000, 50000, false)
+  assert.deepEqual(listened.rotation, { linked: 34, workers: 0, slots: [] })
+  assert.deepEqual(record.restoreDream(listened).rotation, listened.rotation)
+  assert.equal(record.restoreDream({ ...listened, rotation: first.rotation }).rotation, undefined)
+  assert.equal(record.beginDream(mind([a], true), 1000, 50000, false).rotation, undefined)
+})
+
+test('128 heard hands include all 33 working seats and the original owner, even when linked last in bearing order', () => {
+  const field = load('perception')
+  const record = load('dream-log', field)
+  const m = largeMind(144)
+  const ids = m.identities.map((h) => h.playerId)
+  field.reserveSlots(ids.toReversed())
+  const log = record.beginDream(m, 1000, 50000, true)
+  assert.equal(log.hands.length, 128)
+  assert.equal(log.hands.at(-1).playerId, ids[0])
+  assert.equal(log.hands.at(-1).slot, 143)
+  assert.equal(log.hands[0].playerId, ids[127])
+  assert.equal(log.rotation.linked, 144)
+  assert.deepEqual(
+    log.rotation.slots,
+    Array.from({ length: 33 }, (_, i) => 143 - i),
+  )
+  assert.deepEqual(record.restoreDream(log).rotation, log.rotation)
+  m.conductor.rows.reverse()
+  assert.equal(record.beginDream(m, 1000, 50000, true).rotation, undefined)
+})
+
+test('an older or damaged rotation cannot invent coverage or erase the original recording', () => {
+  const fresh = endDream(start(largeMind(3)), 2000)
+  const { rotation, ...legacy } = fresh
+  assert.deepEqual(restoreDream(legacy), legacy)
+  assert.deepEqual(restoreDream({ ...fresh, rotation: { ...rotation, extra: 'unknown' } }), fresh)
+  for (const change of [
+    { linked: 4 },
+    { linked: -1 },
+    { slots: 0 },
+    { slots: [0] },
+    { slots: [0, 0, 0] },
+    { slots: [...rotation.slots.slice(0, 2), 99999] },
+    { workers: 3 },
+    { workers: 0 },
+  ])
+    assert.deepEqual(restoreDream({ ...fresh, rotation: { ...rotation, ...change } }), legacy)
 })
 
 test('a public hand sounds a real rig cycle without claiming a credit or replaying its recovered copy', () => {

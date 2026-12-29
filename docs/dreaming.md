@@ -8,6 +8,10 @@ Open [Dreaming](https://manifold.you/#dream) or press **Z**. Start with one minu
 
 **Work & dream** is available for linked hands with live readings and a free watch. Up to two workers take turns on eligible rigs and unfinished frames. The watch starts no raids or replication. Choose a length from one minute to twelve hours.
 
+Expand **in rotation** before sleeping to see which hands can get a turn. The first 33 distinct links have places in the work rotation. The first 128 have places in the recording. If you link one more hand after the first 33, you can hear it in Dream and the watch gives it no orders. A missing signal keeps its place. The work rotation follows link order even when your hands sound in a different order.
+
+If your [saved ore or Alpha path](metabolism.md#first-gram) falls outside this rotation, **Check Metabolism** takes you there before you commit to a watch. Keeping a path never assigns a worker.
+
 Keep this page open and the device awake. The Mac launcher can request that the Mac stay awake while its display sleeps. Leave the lid open. A browser screen wake lock can be released if the tab is hidden or the device needs power. Neither option can keep an absent browser working.
 
 ### Shape the sound
@@ -48,9 +52,15 @@ If the night reaches 768 saved changes, new recordings let go of the oldest rout
 
 Press **F** or choose **Follow a hand**. A hand in trouble comes first. Listen for its opening state, strongest change and last known reading. Use **F** again, the left and right arrows outside controls, or the selector to reach another hand. Choose **All hands** or press **Esc** to return.
 
+For a new work night, expand **in rotation** and choose a name to replay that hand. The list keeps the bearings and work rotation from that night, even if you reconnect your hands in a different order. A place in rotation allows a turn. A start means you heard a task begin. A credit means you observed a production step. Older nights without a saved rotation still play.
+
 The short taps at the beginning identify the hand’s bearing. Count the longer pulses that follow a change. One marks progress or a shift, two signal strain, and three signal danger or loss. They carry the same count in mono. Extra rings around the selected hand repeat that count. A broken circle with an empty center means lost contact. With vibration enabled in listening preferences, a supported device also carries these patterns into your hand. **Speak names and changes during replay** can add the hand’s name and measurements.
 
 The table shows the first and last distinct profiles actually heard, including sensor times. A first reading can predate the watch by up to 105 seconds. Demand and supply must be verified for a power margin. A single reading appears alone. If contact broke, the table can show a last known reading before that break. A missing endpoint stays missing, including on older recordings. An earlier watch of the same hand can provide a separate point of comparison.
+
+### The next cut
+
+On the latest private morning, **Now** shows your saved path to ore or Alpha. It can change after the watch ends. **This hand’s night** plays the recorded hand if present. With **Speak names and changes during replay** on, a dated update on your path follows its last sound. **Open Metabolism** returns you to that path without starting work.
 
 ### Sunrise
 
