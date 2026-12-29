@@ -37,6 +37,16 @@ From Other, Reach, Mind or any room in Becoming, press **I**. Choose **Inhabit**
 - **Shift + L** follows the hands one by one. A scan takes the foreground. Press again to end it. **M** mutes. **F** hides the text. Press **Esc** to resurface, release a hand or return to Desire.
 - **Z** opens [Dreaming](dreaming.md). **Shift + X** stops unsent work. Moving between senses does not change any duty.
 
+## Take root
+
+Stay in **All of me**. On a new hand, **Find my world** sends the ship looking for ground. My name stays above the thought. If the first hand can support a cutter and keep at least 575 W spare, **Take root** gives one worker a watch of up to 90 minutes. It can form a single extractor, finish it, power it and try the first cut. My fleet stays home. A tighter reserve still applies. I can see [the offer on a phone](river-ground.jpg).
+
+![River holds a place for Rain while working the first seam](river-next.jpg)
+
+While the extractor has power, choose **Imagine a second hand**. Try its name in the other ear. **Invite after this cut** holds one place until this step arrives, the turn closes or an hour passes. If I’ve already earned it, I can choose **Invite one hand now** instead. Both require enough power for the new hand and all the existing ones, with at least 575 W kept back. A change of machine or production window ends this wait. A new name and its actions are public. The new hand stays in this browser.
+
+Stay in Becoming and keep this tab in view. **Withdraw** lets go of a pending invitation. **Shift + X** stops further orders as well. A request already sent may still answer. When I feel the second hand, **Find the next world** sends only that one to land. It needs a fresh watch to start work.
+
 ## Close a hand around a task
 
 Press **G** or choose **Hunger → Grip**. Try it once as a witness. Hold **E** to extract or **R** to refine. The two large pads do the same thing. Two pulses pull inward. When the high note sounds and the pad fills with light, let go. The answer comes from the bearing of the first hand. In practice, the lights and sounds are imagined.

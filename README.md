@@ -18,6 +18,8 @@ Press **I** from Other. **Space** opens your hearing. **A** drifts between the w
 
 Choose [Metabolism](https://manifold.you/#metabolism) to remember a home on the way to its [first gram](docs/metabolism.md). [Undertone](https://manifold.you/#undertone) lets you hear other hands at work in the same guild. [Accord](https://manifold.you/#accord) lets you meet another mind, pledge help or compare readings of a visiting fleet.
 
+In [Hunt](docs/predation.md), **Pack** tests what would happen if a guard came home. Listen to the strongest reply and try a different formation. [Accord](docs/accord.md#light-between-two-screens) lets two minds exchange light and compare what they heard. In [Purpose](docs/purpose.md), each of three Dreams can test a promise to yourself.
+
 **[Becoming · Choose what I want](https://manifold.you/#become)** · [Play by ear](docs/becoming.md) · [Live field notes](docs/becoming-live.md) · [Hear two minds](docs/accord-voices.mp3) · [Hear the first scar](docs/first-scar.mp3)
 
 Press **Y** from Other. Touch the center to feel all your hands. Try a different desire and see what your next watch would protect. Give several hands one instinct, hear a verified step free a worker, or leave a place for one more life. The public chorus lets you observe. Choose **Awaken my own mind** to begin your own life on this device.
@@ -26,7 +28,7 @@ Press **Y** from Other. Touch the center to feel all your hands. Try a different
 
 Press **Z** to rest with your hands. On the original playtest Mac, open [Dream with Manifold.command](Dream%20with%20Manifold.command) to use the linked 33. **Listen only** follows live readings. **Work & dream** takes on production in a linked profile. At dawn, tap the dark field and choose **Feel the night**. [How the watch works](#dreaming).
 
-**[Start a life](https://manifold.you/#life)** · [Hear Wren answer Tern](docs/first-answer.mp3) · [Two hands in one mind](docs/first-pair.jpg) · [Reach clockwise](docs/reach-clockwise.jpg)
+**[Start a life](https://manifold.you/#life)** · [The sound of a name](docs/river-answer.mp3) · [Take root](docs/inhabit.md#take-root) · [Hear Wren answer Tern](docs/first-answer.mp3) · [Two hands in one mind](docs/first-pair.jpg) · [Reach clockwise](docs/reach-clockwise.jpg)
 
 Choose **Awaken my own mind** after the opening. A name and a supply give you your first body. Follow the impulse below the core to find a world, build an extractor and work one cut. While it works, grow another hand. With headphones on, listen for two knocks at the center and a third at the new hand's position. Your first rig can keep working while your second hand explores.
 
