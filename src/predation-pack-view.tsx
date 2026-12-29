@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowRight,
   AudioLines,
@@ -35,6 +35,7 @@ import {
   type Disruption,
 } from './predation-pack'
 import './predation-pack.css'
+const PairedVisit = lazy(() => import('./predation-visit'))
 
 type Arm = (orders: Orders, shown: string) => boolean
 type Launched = { board: Board; orders: Orders; pack: Pack }
@@ -969,38 +970,58 @@ function Practice({ m, quiet }: { m: Mind; quiet: boolean }) {
 export function PackRoom(props: Props) {
   const { b, quiet } = props,
     { m } = b
-  const [chosen, set] = useState(false)
+  const [chosen, set] = useState<'practice' | 'linked' | 'visit'>('practice')
   const mine = b.linked && m.own && !m.preview
-  const live = mine && chosen
+  const live = mine && chosen === 'linked'
+  const visit = mine && chosen === 'visit'
   return (
     <div className="pn-room">
       <div className="pn-head">
         <div>
-          <h2 className="be-heading">I hunt in parallel.</h2>
+          <h2 className="be-heading">{visit ? 'Two places at once.' : 'I hunt in parallel.'}</h2>
           <p className="be-small">
-            {live
-              ? 'My readings · up to two undefended worlds and one hand on guard.'
-              : 'Rehearsal · imagined worlds. I can move every line here without risking a ship.'}
+            {visit
+              ? 'Live visit · two guarded worlds, two visitors, one hand at home.'
+              : live
+                ? 'My readings · up to two undefended worlds and one hand on guard.'
+                : 'Rehearsal · imagined worlds. I can move every line here without risking a ship.'}
           </p>
         </div>
         {mine && (
           <div className="pn-switch">
             <button
-              aria-pressed={!live}
+              aria-pressed={!live && !visit}
               onClick={() => {
                 props.stop()
-                set(false)
+                set('practice')
               }}
             >
               Rehearsal
             </button>
-            <button aria-pressed={live} onClick={() => set(true)}>
+            <button aria-pressed={live} onClick={() => set('linked')}>
               My fleets
+            </button>
+            <button
+              aria-pressed={visit}
+              onClick={() => {
+                props.stop()
+                set('visit')
+              }}
+            >
+              Paired visit
             </button>
           </div>
         )}
       </div>
-      {live ? <Live {...props} /> : <Practice m={m} quiet={quiet} />}
+      {visit ? (
+        <Suspense fallback={<p role="status">Listening for the second shore…</p>}>
+          <PairedVisit b={b} quiet={quiet} />
+        </Suspense>
+      ) : live ? (
+        <Live {...props} />
+      ) : (
+        <Practice m={m} quiet={quiet} />
+      )}
     </div>
   )
 }

@@ -132,6 +132,7 @@ export interface Mind {
   refresh: (id?: string) => void
   save: (event: NetworkEvent) => void
   memories: NetworkEvent[]
+  protection?: () => NetworkEvent[] | undefined
   assembly: ReturnType<typeof useAssembly>
   tasks: Tasks
   task: Task | null

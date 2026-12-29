@@ -51,7 +51,7 @@ function unavailable(m: Source | Mind, p: Player, planet: string) {
   if (!p.powerVerified || !(p.capacity - p.load >= 25 + reserveFor(held, id)))
     return 'I need 25 W free after pledges.'
   if (!/^2-[1-9]\d{0,18}$/.test(planet)) return 'Enter the rival planet’s designation.'
-  const protectedHands = 'protection' in m ? m.protection() : m.memories
+  const protectedHands = 'protection' in m ? m.protection?.() : m.memories
   if (!protectedHands) return 'I cannot read my protections.'
   if (
     m.identities.some((i) => i.planetId === planet) ||

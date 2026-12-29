@@ -356,6 +356,7 @@ function App({ replay, listen, muted }: { replay: () => void; listen: boolean; m
       }
     },
     memories,
+    protection,
     task,
     tasks,
   }

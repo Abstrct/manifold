@@ -52,6 +52,7 @@ window.radar=async path=>{
 setup(false)
 `
 const mock = {
+  'predation-visit.tsx': 'export default function Visit(){}',
   'battle-view.tsx': 'export default function Battle(){}',
   'challenge-view.tsx': 'export default function Challenge(){}',
   'ambush-watch.ts': 'export function useAmbush(){return {stop(){}}}',
