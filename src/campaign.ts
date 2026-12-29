@@ -42,6 +42,8 @@ export interface CampaignFleet {
   expiresAt?: number
   reserved?: string
   tag?: string
+  // The underlying shared search can predate this listener.
+  searchedAt?: number
   retryAt?: number
 }
 export type PatrolScope = {
@@ -53,6 +55,7 @@ export type PatrolScope = {
   permits?: () => boolean
 }
 type Sweep = {
+  started: number
   small?: boolean
   page: number
   pass: number
@@ -63,6 +66,7 @@ type Sweep = {
   result: Promise<RaidTarget[]>
 }
 type Lesson = RaidLesson & { playerId: string }
+type ApproachSlot = { id: string; fleet: string; branch: string; planet: string }
 type Source = Pick<
   Mind,
   'state' | 'bodies' | 'identities' | 'memories' | 'tasks' | 'notify' | 'save' | 'refresh' | 'assembly'
@@ -174,6 +178,8 @@ export class CampaignController {
   private checking = 0
   private resolving = new Set<string>()
   private uncertain = new Map<string, number>()
+  private approach?: ApproachSlot
+  private missingVisits = new Map<string, ApproachSlot & { until: number }>()
   private searching = 0
   private holdsQueued = false
   private safeguards = readSafeguards(read<Partial<Safeguards>>('instinct', {}))
@@ -206,7 +212,8 @@ export class CampaignController {
       !p.structs.some((s) => s.locationId === p.fleetId && s.type === 1 && s.built && s.online && s.hp > 0)
     )
       return 'I need a powered Command Ship at home.'
-    if (this.sessions.has(p.id)) return 'Already following an order.'
+    if (this.sessions.has(p.id) || this.approach?.id === p.id) return 'Already following an order.'
+    if (this.missingVisits.has(p.id)) return 'I need a later home reading for the last visit.'
     if (this.records.some((r) => r.disposition === 'unknown' && r.actor.fleetId === p.fleetId))
       return 'An earlier return is unresolved.'
   }
@@ -229,6 +236,7 @@ export class CampaignController {
   }
   private armWar = (draft: WarDraft) => {
     if (
+      this.approach ||
       this.war?.active ||
       !navigator.locks ||
       !draft ||
@@ -420,6 +428,20 @@ export class CampaignController {
   sync(mind: Source, execute: Execute) {
     this.mind = mind
     this.execute = execute
+    // An uncertain departure still occupies its supply slot until a newer
+    // direct home reading clears it after the same 90-second quiet period.
+    for (const [id, visit] of this.missingVisits) {
+      const p = mind.state.bodies[id]
+      if (
+        p?.fleetId === visit.fleet &&
+        home(p) &&
+        mind.state.bodyStatus[id] === 'live' &&
+        p.observedAt &&
+        p.observedAt >= visit.until &&
+        p.observedAt <= Date.now()
+      )
+        this.missingVisits.delete(id)
+    }
     if (this.war?.active && !this.guardReady(this.war)) this.breakWar('My reserve lost contact.')
     if (!mind.identities.length) {
       this.catching = false
@@ -433,6 +455,7 @@ export class CampaignController {
     }
   }
   close() {
+    this.approach = undefined
     for (const s of this.sessions.values()) s.abort.abort()
     this.sessions.clear()
     this.resolving.clear()
@@ -476,6 +499,7 @@ export class CampaignController {
       stopAll: this.stopAll,
       scout: this.scout,
       scoutTagged: this.scoutTagged,
+      reserveApproach: this.reserveApproach,
     }
   }
   // These preferences may veto an outbound patrol. They never choose a
@@ -523,7 +547,7 @@ export class CampaignController {
     this.catching = armed === true && !!this.mind.identities.length
     this.render()
   }
-  private belief = (branch: string, limit: number, fresh?: Player) => {
+  private belief = (branch: string, limit: number, fresh?: Player, ownApproach = false) => {
     const now = Date.now(),
       { state, identities, bodies } = this.mind
     const linked = new Set(identities.map((i) => i.playerId))
@@ -544,6 +568,8 @@ export class CampaignController {
         fleet: p.fleetId,
         exposed: !home(p) || !!this.sessions.get(p.id)?.record,
       }))
+    if (this.approach && !ownApproach) intents.push({ ...this.approach, exposed: true })
+    for (const visit of this.missingVisits.values()) intents.push({ ...visit, exposed: true })
     for (const r of this.records) {
       if (!linked.has(r.actor.id) || !r.actor.fleetId || r.actor.substationId !== branch) continue
       // A stopped order with unknown settlement must not immediately
@@ -654,6 +680,8 @@ export class CampaignController {
   private context(id: string): RaidContext {
     const { bodies, identities, memories } = this.mind
     const avoid = [...this.sessions.values()].flatMap((s) => (s.id !== id && s.reserved ? [s.reserved] : []))
+    if (this.approach && this.approach.id !== id) avoid.push(this.approach.planet)
+    for (const visit of this.missingVisits.values()) avoid.push(visit.planet)
     for (const [planet, until] of this.uncertain) {
       if (Date.now() >= until) this.uncertain.delete(planet)
       else avoid.push(planet)
@@ -680,6 +708,131 @@ export class CampaignController {
       unavailable: owner && canPatrol(owner) ? undefined : 'I lack authority to direct this fleet.',
       now: Date.now(),
     }
+  }
+
+  // A tagged sweep can hand one reservation to the existing sortie runner.
+  // This controller never sends a guarded move. The reservation immediately
+  // counts against ordinary patrols while sortie acquires its own locks.
+  private reserveApproach = (
+    p: Player,
+    t: RaidTarget,
+    tag: string,
+    after: number,
+    terms: { risk: number; minOre: number; reserve: number },
+  ) => {
+    const { id } = p
+    const sweep = this.fleets[id]
+    const address = this.mind.identities.find((i) => i.playerId === id)?.address
+    const now = Date.now()
+    if (
+      !address ||
+      this.approach ||
+      this.war?.active ||
+      this.catching ||
+      !Number.isSafeInteger(after) ||
+      !Number.isSafeInteger(terms.reserve) ||
+      terms.reserve < 25 ||
+      !Number.isSafeInteger(terms.risk) ||
+      terms.risk < 0 ||
+      terms.risk > 100 ||
+      !Number.isSafeInteger(terms.minOre) ||
+      terms.minOre < 1 ||
+      terms.minOre > 1000000 ||
+      !tag.startsWith('ambush.') ||
+      sweep?.tag !== tag ||
+      sweep.phase !== 'idle' ||
+      sweep.enabled ||
+      !sweep.searchedAt ||
+      sweep.searchedAt < after ||
+      !t.observedAt ||
+      t.observedAt < sweep.searchedAt ||
+      t.observedAt > now ||
+      now - t.observedAt >= 90000 ||
+      this.warRow(id).hold ||
+      !t.guildId ||
+      this.mind.identities.some(
+        (i) => i.playerId === t.ownerId || i.guildId === t.guildId || i.planetId === t.planetId,
+      ) ||
+      !sweep.targets.some(
+        (v) =>
+          v.planetId === t.planetId &&
+          v.ownerId === t.ownerId &&
+          v.guildId === t.guildId &&
+          v.guarded &&
+          !v.away &&
+          !v.occupied &&
+          v.shield === 25 &&
+          v.cannons === 0 &&
+          v.escorts === 0 &&
+          v.guard?.layer === 'land' &&
+          v.guard.hp === 6 &&
+          v.observedAt === t.observedAt &&
+          v.guard &&
+          v.guard.ship === t.guard?.ship &&
+          v.guard.fleet === t.guard.fleet,
+      )
+    )
+      return
+    const claim = { id, fleet: p.fleetId, branch: p.substationId || '', planet: t.planetId }
+    this.approach = claim
+    this.update(id, { tag: undefined, searchedAt: undefined })
+    const release = (uncertain: boolean) => {
+      if (uncertain) this.missingVisits.set(id, { ...claim, until: Date.now() + 90000 })
+      if (this.approach === claim) this.approach = undefined
+    }
+    const check = (actor: Player, seen: RaidTarget, away: boolean) => {
+      if (
+        this.approach !== claim ||
+        this.sessions.has(id) ||
+        this.war?.active ||
+        this.catching ||
+        actor.id !== id ||
+        actor.fleetId !== claim.fleet ||
+        actor.guildId !== p.guildId ||
+        actor.planetId !== p.planetId ||
+        (actor.substationId || '') !== claim.branch ||
+        this.mind.state.bodyStatus[id] !== 'live' ||
+        !this.mind.identities.some(
+          (i) => i.playerId === id && i.address === address && i.guildId === p.guildId && canPatrol(i),
+        ) ||
+        seen.planetId !== claim.planet ||
+        seen.ownerId !== t.ownerId ||
+        seen.guildId !== t.guildId ||
+        this.records.some(
+          (r) =>
+            (r.disposition === 'unknown' || r.disposition === 'departed') &&
+            (r.actor.fleetId === claim.fleet || r.destination === claim.planet),
+        )
+      )
+        return
+      const ctx = this.context(id)
+      const local = limits(read<Record<string, RaidPolicy> | null>('raidPolicy', null)?.[id])
+      const memory = this.mind.protection ? this.mind.protection() : ctx.memories
+      const { limit } = this.safeguards
+      if (
+        !memory ||
+        terms.minOre < Math.max(local.minOre, ctx.policy.minOre) ||
+        terms.risk > Math.min(local.risk, ctx.policy.risk) ||
+        terms.reserve < Math.max(local.reserveWatts || 0, ctx.policy.reserveWatts || 0) ||
+        !(actor.capacity - actor.load >= terms.reserve + (ctx.obligations?.watts ?? 0)) ||
+        protectHome(actor, ctx.policy, ctx.obligations) ||
+        instinctHold(this.safeguards.rule, actor) ||
+        councilHold(actor) ||
+        (!away &&
+          (raidHold(actor, ctx.policy, ctx.obligations) ||
+            (limit !== null && this.belief(claim.branch, limit, actor, true).reason)))
+      )
+        return
+      const ranked = rankTargets(actor, [seen], { ...ctx, memories: memory })[0]
+      if (
+        ranked.blocked === 'Command Ship on station' &&
+        ranked.ore >= terms.minOre &&
+        ranked.risk >= 0 &&
+        ranked.risk <= terms.risk
+      )
+        return ranked.risk
+    }
+    return { check, release }
   }
 
   // Check the current link after each asynchronous observation. A stopped
@@ -748,6 +901,7 @@ export class CampaignController {
     })
   }
   private stopAll = () => {
+    this.approach = undefined
     if (this.war?.active) this.breakWar('Orders withdrawn.')
     if (this.catching) this.catchNext(false)
     for (const id of [...this.sessions.keys()]) this.stop(id)
@@ -762,7 +916,7 @@ export class CampaignController {
     this.begin(id, false, { tag, until: Date.now() + 90_000, reserve: 0 }, undefined, small)
   private begin(id: string, enabled: boolean, scope?: PatrolScope, line?: WarLine, small = false) {
     if (this.war?.active && this.war.reserve === id) return
-    if (this.sessions.has(id)) return
+    if (this.sessions.has(id) || this.approach?.id === id || this.missingVisits.has(id)) return
     if (
       scope !== undefined &&
       (!scope ||
@@ -816,6 +970,7 @@ export class CampaignController {
       target: undefined,
       since: undefined,
       tag: s.scope?.tag,
+      searchedAt: undefined,
       retryAt: undefined,
       expiresAt: enabled ? s.expiresAt : undefined,
     })
@@ -852,6 +1007,7 @@ export class CampaignController {
       this.searchStarts.push(now)
       const pass = (prior?.pass ?? -1) + 1
       const sweep: Sweep = {
+        started: now,
         small: s.small,
         pass,
         page: prior?.more ? prior.page + 1 : 1,
@@ -912,6 +1068,7 @@ export class CampaignController {
       s.abort.abort()
       this.update(id, {
         phase: 'idle',
+        searchedAt: s.sweep?.failed ? undefined : s.sweep?.started,
         targets,
         reason: s.sweep?.failed
           ? 'I could not verify the sweep.'

@@ -6,9 +6,10 @@ import { readFileSync, existsSync } from 'node:fs'
 import { build } from 'vite'
 import { chromium } from '@playwright/test'
 const mock = {
-  'hearing.ts': `export function cancelAuditions(){}; export const sound={play:(...args)=>window.chimes.push(args)}`,
+  'hearing.ts': `export function cancelAuditions(){}; export const sound={play:(...args)=>window.chimes.push(args),say:text=>window.words.push(text)}`,
   'orders.ts': `
     export async function guildRead(path,id){
+      if(window.trial && path.includes('category=raid_status'))return window.trial.returns()
       if(!path.startsWith('/player/raid/search?'))throw Error('Unexpected operation')
       window.looks.push([path,id])
       if(path.includes('count_only')){
@@ -17,11 +18,14 @@ const mock = {
       }
       if(path.includes('fleet_away_only'))return []
       return [51,52,53,54,55,56].map(n=>({id:'1-'+n,planet_id:'2-'+n,ore:n+2,under_attack:'0'}))
-    }`,
+    }
+    export async function followUnresolved(){return false}
+    export async function submitOrderFor(...args){return window.trial.issue(...args)}`,
   'network.ts': `
     export const LCD='https://isolated-hunt.invalid'
-    export async function readPlayer(){throw Error('No physical movement')}
+    export async function readPlayer(id){if(window.trial)return window.trial.read(id);throw Error('No physical movement')}
     export async function scoutPlanet(id){
+      if(window.trial)return window.trial.world(id)
       const n=Number(id.slice(2))
       return {id,owner:'1-'+n,name:['Erebus','Juno','Ara','Lea','Zeta','Moss'][n-51],status:'active',visitor:'',
         shield:25+(n-51)*26,ore:52,structs:n===52?[{type:19,online:true,built:true}]:[]}
@@ -35,7 +39,9 @@ const mock = {
       return value
     }
     export async function identify(){throw Error('No live identities')}
+    export async function delay(){}
     export async function lcd(path){
+      if(window.trial)return window.trial.lcd(path)
       const [,,type,id]=path.split('/'),i=Number(id.slice(2))
       if(type==='player')return {Player:{id,planetId:'2-'+i,guildId:'0-5',fleetId:'9-'+i},gridAttributes:{ore:i+2}}
       if(type==='fleet')return {Fleet:{id,owner:'1-'+i,commandStruct:'5-'+i,locationId:'2-'+(i===54?i:123),
@@ -47,6 +53,7 @@ const mock = {
 }
 const fixture = `
  import {createRoot} from 'react-dom/client'
+ import {useSortie} from './sortie-view'
  import {CampaignController} from './campaign'
  import {capture,review} from './raid-log'
  import {rankTargets,defaultRaidPolicy} from './strategy'
@@ -76,7 +83,7 @@ const fixture = `
  localStorage.setItem('echo.raidRecords',JSON.stringify([history(bodies[0],3,true),history(bodies[0],2,false),history(bodies[0],1,true)]))
  const identities=bodies.map(p=>({playerId:p.id,guildId:p.guildId,address:'temporary-'+p.id,wallet:'guest',permissions:'8388609'}))
  const hands=bodies.map((body,slot)=>({body,id:body.id,slot,name:body.name,reserved:0}))
- window.sent=[];window.notices=[];window.chimes=[];window.looks=[]
+ window.sent=[];window.notices=[];window.chimes=[];window.looks=[];window.words=[]
  const m={
    state:{player:bodies[0],time:new Date().toISOString(),height:16000,bodies:Object.fromEntries(bodies.map(p=>[p.id,p])),
      bodyStatus:Object.fromEntries(bodies.map(p=>[p.id,'live']))},
@@ -88,16 +95,89 @@ const fixture = `
  window.current=()=>c.view().fleets
  window.rules=()=>c.view().policy('1-1')
  let mounted=true
+ function Room(){
+   const flight=useSortie({...m,tasks:{},protection:()=>m.memories})
+   m.sortie=flight
+   m.tasks=flight.tasks
+   const choice=window.trial?{plan:{risk:35,minOre:1,reserve:100},observeOnly:window.silent}:undefined
+   const self={purpose:window.purpose,roles:{'1-1':window.calling}}
+   window.rethink=draw
+   return <Predation being={{m,hands,self,choice,linked:!m.preview,now:Date.now()}} quiet/>
+ }
  function draw(){
-   m.state.time=new Date().toISOString()
+   m.state.time=new Date(Date.now()).toISOString()
    m.campaign=c.view()
    root.render(mounted?<div className="becoming"><div className="be-top"><span>MANIFOLD</span></div>
-     <div className="be-scroll"><Predation being={{m,hands,linked:!m.preview,now:Date.now()}} quiet/></div></div>:null)
+     <div className="be-scroll"><Room/></div></div>:null)
  }
  window.leave=()=>{mounted=false;draw()}
  window.mirror=()=>{m.preview=true;m.own=false;draw()}
  window.setInterval(draw,2000)
+ if(location.search==='?ambush')setup()
  draw()
+`
+const approach = `
+ function setup(){
+   const h=bodies[0], gun={type:8,id:'5-701',locationId:h.fleetId,built:true,online:true,hp:3,ambit:'land'}
+   h.mine.online=false
+   h.structs[0].hp=h.structs[0].maxHp=6
+   h.structs.push(gun)
+   m.chronicle={records:[]}
+   m.identity=identities[0]
+   identities[1].guildId=bodies[1].guildId='0-2'
+   m.hearing.mix={voice:true}
+   let hull=6, destination='',height=h.height
+   const rival=i=>({...h,name:'Star '+i,planetName:'Star '+i,id:'1-'+i,planetId:'2-'+i,
+     guildId:i===56?'0-2':'0-5',fleetId:'9-'+i,fleetLocation:'2-'+i,shield:25,ore:i-50,height,
+     structs:hull?[{type:1,id:'5-'+i,locationId:'9-'+i,ambit:'land',built:true,online:true,hp:hull,maxHp:6}]:[]})
+   window.trial={
+     again(){ draw() },
+     after(ms){
+       const clock=Date.now
+       Date.now=()=>clock()+ms
+       h.observedAt=Date.now()
+       draw()
+     },
+     protect(){ m.memories.push({id:'recon',label:'World · Ally',playerId:'1-55',planetId:'2-55'});draw() },
+     update(patch){c.view().configure(h.id,patch);draw()},
+     read(id){
+       const p=id===h.id?{...h,height,fleetLocation:destination||h.planetId,fleetStatus:destination?'away':'onStation'}:rival(Number(id.slice(2)))
+       return structuredClone(p)
+     },
+     world(id){
+       const s=rival(Number(id.slice(2)))
+       return {id,name:s.name,owner:s.id,status:'active',shield:25,ore:30,visitor:destination?h.fleetId:'',structs:[]}
+     },
+     lcd(path){
+       const [,,type,id]=path.split('/'), n=Number(id.slice(2)), p=rival(n)
+       if(type==='work')return {objectId:h.fleetId,planetId:destination,category:'raid',status:'eligible',proofVersion:1,work:'125',height,firstLegalHeight:120}
+       if(type==='player')return {Player:p,gridAttributes:{ore:p.ore}}
+       if(type==='planet')return {Planet:{id,owner:p.id,name:p.name,status:'active',locationListStart:destination?h.fleetId:''},planetAttributes:{planetaryShield:'25'},gridAttributes:{ore:'30'}}
+       if(type==='fleet'){
+         const b=window.trial.read('1-'+n)
+         return {Fleet:{id,owner:b.id,commandStruct:'5-'+n,space:[],air:[],land:[],water:[],
+           status:b.fleetStatus,locationId:b.fleetLocation,locationListForward:''}}
+       }
+       if(type==='struct')return {Struct:{id,owner:p.id,type:'1',operatingAmbit:'land',locationId:p.fleetId},
+         structAttributes:{isBuilt:true,isOnline:true,isDestroyed:false,health:'6'}}
+       throw Error('Unexpected read')
+     },
+     returns(){return [{category:'raid_status',planet_id:'2-55',block_height:height,
+       detail_json:{planet_id:'2-55',fleet_id:h.fleetId,status:'raidSuccessful',seized_ore:'2'}}]},
+     async issue(id,cmd,g){
+       if(id!==h.id||g.signal.aborted||!g.stillAuthorized())throw Error('Not authorized')
+       if(window.freeze)await new Promise(resolve=>window.release=resolve)
+       if(cmd.kind==='completeRaid')await g.recheckPosition('afterWork')
+       await g.recheckPosition('afterSimulation')
+       if(g.signal.aborted||!g.stillAuthorized())throw Error('Stopped')
+       window.sent.push(cmd)
+       if(cmd.kind==='move')destination=cmd.planetId===h.planetId?'':cmd.planetId
+       if(cmd.kind==='attack')hull-=2
+       if(cmd.kind==='completeRaid')destination=''
+       return {status:'confirmed',height:++height}
+     },
+   }
+ }
 `
 async function bundle() {
   const entry = 'src/predation.tsx'
@@ -110,7 +190,7 @@ async function bundle() {
         enforce: 'pre',
         load(id) {
           for (const [file, value] of Object.entries(mock)) if (id.endsWith('/src/' + file)) return value
-          if (id.endsWith('/' + entry)) return readFileSync(id, 'utf8') + fixture
+          if (id.endsWith('/' + entry)) return readFileSync(id, 'utf8') + fixture + approach
         },
       },
     ],
@@ -119,7 +199,7 @@ async function bundle() {
   })
   return [output].flat().flatMap((r) => r.output)
 }
-test('Hunt shares scouts, cancels its own listeners, compares replies and adopts only the explicit tighter rule', async (t) => {
+async function open(t) {
   const files = await bundle()
   const css = files.find((f) => f.fileName.endsWith('.css')),
     script = files.find((f) => f.isEntry)
@@ -191,6 +271,10 @@ test('Hunt shares scouts, cancels its own listeners, compares replies and adopts
       name,
     )
   }
+  return { p, origin, button, click, screen, errors }
+}
+test('Hunt shares scouts, cancels its own listeners, compares replies and adopts only the explicit tighter rule', async (t) => {
+  const { p, origin, button, click, screen, errors } = await open(t)
   await p.goto(origin)
   await button('Sweep once').waitFor()
   await screen('hunt-empty')
@@ -243,5 +327,167 @@ test('Hunt shares scouts, cancels its own listeners, compares replies and adopts
   assert.equal(await button('Sweep once').count(), 0)
   assert.ok(await button('Lessons').isDisabled())
   await p.evaluate(() => window.leave())
+  assert.deepEqual(errors, [])
+})
+
+test('Ambush hears one choice, protects a sibling guild, and remembers a single measured visit on a phone', async (t) => {
+  const { p, origin, button, click, errors } = await open(t)
+  await p.setViewportSize({ width: 390, height: 844 })
+  const url = origin + '/?ambush#predation'
+  await p.goto(url)
+  const name = 'Ambush once with Vela'
+  await click('Challenge or ambush')
+  await button(name).waitFor()
+  await p.getByLabel('Ore floor').fill('0')
+  assert.ok(await button(name).isDisabled())
+  await p.getByLabel('Ore floor').fill('4')
+  if (process.env.AMBUSH_SCREENSHOTS === '1')
+    await p.locator('.am').screenshot({ path: '.private/accord-dist/ambush-empty.png' })
+  const within = () =>
+    p
+      .locator('.am')
+      .evaluate(
+        (el) =>
+          [...el.querySelectorAll('input,button')].every(
+            (n) => n.getBoundingClientRect().right <= innerWidth + 1 && n.getBoundingClientRect().left >= 0,
+          ) && el.scrollWidth <= el.clientWidth + 1,
+      )
+  assert.ok(await within())
+  assert.deepEqual(await p.evaluate(() => [window.sent.length, window.looks.length]), [0, 0])
+  await click(name)
+  await p.locator('.am-past').waitFor()
+  const evidence = await p.evaluate(() => ({
+    words: window.words,
+    orders: window.sent,
+    looks: window.looks,
+    stored: localStorage.getItem('echo.ambush.v1.1-1'),
+  }))
+  assert.deepEqual(
+    evidence.orders.map((v) => v.kind),
+    ['move', 'attack', 'attack', 'attack', 'completeRaid'],
+  )
+  assert.equal(evidence.orders[0].planetId, '2-55')
+  assert.equal(evidence.orders[1].targetId, '5-55')
+  assert.equal(evidence.looks.length, 2)
+  assert.match(evidence.words.join(' '), /Checking Star 55. 5 ore at exposure/)
+  assert.doesNotMatch(evidence.stored, /temporary|address|until|enabled|ship|gun/)
+  assert.equal(JSON.parse(evidence.stored)[0].ore, 2)
+  await p
+    .locator('.am-options')
+    .getByText(/hand in their guild/)
+    .waitFor()
+  await p
+    .locator('.am-options')
+    .getByText(/floor of 4/)
+    .first()
+    .waitFor()
+  await p.getByLabel('Ore floor').fill('6')
+  await p
+    .locator('.am-past')
+    .getByText(/floor would close/)
+    .waitFor()
+  if (process.env.AMBUSH_SCREENSHOTS === '1') {
+    await p.locator('.am').screenshot({ path: '.private/accord-dist/ambush-lesson.png' })
+    await p.setViewportSize({ width: 1360, height: 900 })
+    await p.locator('.am').screenshot({ path: '.private/accord-dist/ambush-desktop.png' })
+  }
+  assert.ok(await within())
+  await p.reload()
+  await p
+    .locator('.am-past')
+    .getByText(/returned with 2 ore/)
+    .waitFor()
+  assert.deepEqual(await p.evaluate(() => [window.sent.length, window.looks.length]), [0, 0])
+  assert.equal(await button('Stop ambush').count(), 0)
+  assert.deepEqual(errors, [])
+})
+test('an automatic ambush respects silence, a homebound purpose and an explicitly assigned guardian', async (t) => {
+  const { p, origin, button, click, errors } = await open(t)
+  await p.goto(origin + '/?ambush#predation')
+  await click('Challenge or ambush')
+  const ambush = button('Ambush once with Vela')
+  for (const [prop, value, match] of [
+    ['silent', true, /desire for silence/],
+    ['purpose', 'sanctuary', /purpose keeps/],
+    ['calling', 'guard', /quieter calling/],
+  ]) {
+    await p.evaluate(
+      ([key, value]) => {
+        window.silent = false
+        window.purpose = 'freedom'
+        window.calling = 'hunt'
+        window[key] = value
+        window.rethink()
+      },
+      [prop, value],
+    )
+    await p.locator('.am').getByText(match).waitFor()
+    assert.ok(await ambush.isDisabled())
+  }
+  assert.deepEqual(await p.evaluate(() => [window.looks, window.sent]), [[], []])
+  assert.deepEqual(errors, [])
+})
+test('a late protection, changed policy or hidden tab can each veto a pending ambush without substitutions', async (t) => {
+  const { p, origin, click, button, errors } = await open(t)
+  for (const mode of ['ally', 'policy', 'stop', 'hidden', 'leave']) {
+    await p.goto(origin + '/?ambush#predation')
+    await p.evaluate(() => {
+      localStorage.removeItem('echo.ambush.v1.1-1')
+      localStorage.removeItem('echo.raidPolicy')
+      window.freeze = true
+    })
+    await click('Ambush once with Vela')
+    await p.waitForFunction(() => !!window.release)
+    await p.evaluate((mode) => {
+      if (mode === 'stop') window.dispatchEvent(new Event('manifold-rest'))
+      if (mode === 'ally') window.trial.protect()
+      if (mode === 'policy') window.trial.update({ risk: 0 })
+      if (mode === 'hidden') {
+        Object.defineProperty(document, 'hidden', { value: true, configurable: true })
+        document.dispatchEvent(new Event('visibilitychange'))
+        delete document.hidden
+      }
+      if (mode === 'leave') window.leave()
+    }, mode)
+    if (mode === 'leave') await button('Stop ambush').waitFor({ state: 'detached' })
+    await p.evaluate(() => window.release())
+    await p.waitForFunction(() => JSON.parse(localStorage.getItem('echo.ambush.v1.1-1'))?.[0]?.outcome === 'held')
+    assert.deepEqual(await p.evaluate(() => [window.sent.length, window.looks.length]), [0, 2], mode)
+    await p.evaluate(() => localStorage.removeItem('echo.raidPolicy'))
+    await p.goto('about:blank')
+  }
+  assert.deepEqual(errors, [])
+})
+
+test('old observations, including a repeated guild search, cannot arm a move and four rounds really end', async (t) => {
+  const { p, origin, click, button, errors } = await open(t)
+  await p.goto(origin + '/?ambush#predation')
+  await click('Sweep once')
+  await button('Sweep once').waitFor()
+  await p.waitForFunction(() => window.looks.length === 2)
+  await click('Ambush once with Vela')
+  await p
+    .locator('.am-heard')
+    .filter({ hasText: /sweep began too early/ })
+    .waitFor()
+  assert.deepEqual(await p.evaluate(() => window.sent), [])
+  await click('Stop ambush')
+  await p.getByLabel('Ore floor').fill('6')
+  await p.evaluate(() => window.trial.after(75000))
+  await click('Ambush once with Vela')
+  await p.waitForFunction(() => window.words.some((s) => s.includes('hand in their guild')))
+  for (let round = 2; round <= 4; round++) {
+    await p.evaluate(() => window.trial.after(75000))
+    await p.waitForFunction(
+      (n) => window.words.filter((s) => s.includes('hand in their guild')).length === n,
+      round,
+    )
+  }
+  await p
+    .locator('.am-heard')
+    .filter({ hasText: /Four sweeps ended/ })
+    .waitFor()
+  assert.equal(await button('Stop ambush').count(), 0)
+  assert.deepEqual(await p.evaluate(() => [window.sent.length, window.looks.length]), [0, 10])
   assert.deepEqual(errors, [])
 })

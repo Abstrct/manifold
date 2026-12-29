@@ -193,6 +193,10 @@ function exercise(t, { open = false, guilds = 1, failed = false } = {}) {
     strategy,
     ids,
     view: () => c.view(),
+    sync: () =>
+      c.sync(mind, async () => {
+        throw Error('Unexpected order')
+      }),
     queries,
     surfaces,
     commands,
@@ -530,4 +534,84 @@ test('a principle learned while the first fleet waits at rendezvous dissolves bo
   assert.equal(x.commands.length, 0)
   assert.ok(x.view().war.lines.every((l) => l.phase === 'held'))
   assert.equal(x.held.size, 0)
+})
+
+test('a guarded opportunity claims the fleet, route and branch until a single handoff ends', async (t) => {
+  const x = exercise(t)
+  const all = x.mind.bodies
+  for (const [i, p] of all.entries()) {
+    x.mind.identities[i].guildId = p.guildId
+    Object.assign(p, { ore: 0, substationId: '4-1', supplyCount: 32, supplyShare: 750 })
+  }
+  const [p, peer] = all
+  x.view().limitBranch(1)
+  const read = x.api.lcd
+  x.api.lcd = async (path) => {
+    const data = await read(path)
+    if (data.Struct) {
+      data.Struct.operatingAmbit = 'land'
+      data.structAttributes.health = '6'
+    }
+    return data
+  }
+  const tag = 'ambush.one'
+  const start = Date.now()
+  x.view().scoutTagged(p.id, false, tag)
+  await flush()
+  const sweep = x.view().fleets[p.id],
+    first = sweep.targets[0]
+  assert.equal(sweep.searchedAt, start)
+  assert.deepEqual(first.guard, {
+    fleet: '9-' + first.ownerId.slice(2),
+    ship: '5-' + first.ownerId.slice(2),
+    layer: 'land',
+    hp: 6,
+  })
+  assert.equal(first.partialSurface, true)
+  assert.equal(x.surfaces.length, 0)
+  const terms = { risk: 30, minOre: 1, reserve: 100 }
+  const claim = (key = tag, after = start) => x.view().reserveApproach(p, first, key, after, terms)
+  assert.equal(claim('ambush.old'), undefined)
+  assert.equal(claim(tag, start + 1), undefined)
+  const slot = claim()
+  assert.ok(slot)
+  assert.equal(claim(), undefined)
+  assert.equal(slot.check(p, first, false), 9)
+  assert.equal(slot.check({ ...p, load: 875 }, first, false), 14)
+  assert.equal(slot.check({ ...p, load: 950 }, first, false), undefined)
+  assert.equal(x.view().belief('4-1', 1).available, 0)
+  assert.match(x.view().warRow(peer.id).hold, /shared risk/)
+  x.view().start(p.id)
+  x.view().scoutTagged(p.id, false, 'sense.new')
+  await flush()
+  assert.equal(x.view().fleets[p.id].tag, undefined)
+  x.view().limitBranch(0)
+  assert.equal(slot.check(p, first, false), undefined)
+  x.view().limitBranch(1)
+  assert.equal(slot.check(p, first, false), 9)
+  x.mind.identities[0].address = 'replacement'
+  assert.equal(slot.check(p, first, false), undefined)
+  x.mind.identities[0].address = 'fixture' + p.id
+  x.mind.memories.push({ id: 'recon', playerId: first.ownerId, planetId: first.planetId, label: 'World · Ally' })
+  assert.equal(slot.check(p, first, false), undefined)
+  x.mind.memories.pop()
+  slot.release(false)
+  assert.equal(claim(), undefined)
+  assert.equal(slot.check(p, first, false), undefined)
+  assert.equal(x.view().belief('4-1', 1).available, 1)
+  await x.advance(75000)
+  x.view().scoutTagged(p.id, false, 'ambush.two')
+  await flush()
+  const next = x.view().fleets[p.id].targets[0]
+  const again = x.view().reserveApproach(p, next, 'ambush.two', Date.now(), terms)
+  assert.ok(again)
+  again.release(true)
+  await x.advance(89999)
+  x.sync()
+  assert.equal(x.view().belief('4-1', 1).available, 0)
+  assert.match(x.view().warRow(p.id).hold, /later home reading/)
+  await x.advance(1)
+  x.sync()
+  assert.equal(x.view().belief('4-1', 1).available, 1)
+  assert.equal(x.commands.length, 0)
 })

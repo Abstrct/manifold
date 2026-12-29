@@ -55,6 +55,9 @@ export interface RaidTarget {
   away: boolean
   guildId?: string
   guarded?: boolean
+  // Reuse the flagship reading already paid for by a sweep. A patrol
+  // still treats every active guard as a closed line.
+  guard?: { ship: string; fleet: string; layer: string; hp: number }
   occupied?: boolean
   depleted?: boolean
   escorts?: number
@@ -294,8 +297,8 @@ interface Vessel {
   }
 }
 interface Flagship {
-  Struct: { id: string; owner: string; locationId: string; type: string }
-  structAttributes: { isBuilt: boolean; isOnline: boolean; isDestroyed: boolean }
+  Struct: { id: string; owner: string; locationId: string; type: string; operatingAmbit?: string }
+  structAttributes: { isBuilt: boolean; isOnline: boolean; isDestroyed: boolean; health?: string | number }
 }
 
 async function observe(
@@ -329,6 +332,7 @@ async function observe(
   if (away ? fleet.locationId === worldId : fleet.status !== 'onStation' || fleet.locationId !== worldId)
     return null
   let guarded = false
+  let guard: RaidTarget['guard']
   if (!away && fleet.commandStruct) {
     if (survey && !survey.active()) return null
     if (!/^5-[1-9]\d{0,18}$/.test(fleet.commandStruct)) return null
@@ -342,6 +346,17 @@ async function observe(
     )
       return null
     guarded = a.isBuilt && a.isOnline && !a.isDestroyed
+    if (
+      guarded &&
+      typeof s.operatingAmbit === 'string' &&
+      ['air', 'land', 'water', 'space'].includes(s.operatingAmbit) &&
+      /^[1-6]$/.test(String(a.health)) &&
+      (typeof a.health === 'string' || typeof a.health === 'number') &&
+      [fleet.space, fleet.land, fleet.air, fleet.water].every(
+        (slots) => Array.isArray(slots) && slots.every((id) => typeof id === 'string'),
+      )
+    )
+      guard = { ship: s.id, fleet: fleet.id, layer: s.operatingAmbit, hp: Number(a.health) }
   }
   if (survey && !survey.active()) return null
   // A confirmed flagship vetoes the route before a surface-by-surface
@@ -366,6 +381,7 @@ async function observe(
     shield: world.shield,
     away,
     guarded,
+    guard,
     partialSurface,
     occupied: !!world.visitor,
     depleted: world.ore === 0,

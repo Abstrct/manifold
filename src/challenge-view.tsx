@@ -3,14 +3,14 @@ import { Crosshair } from 'lucide-react'
 import { num } from './model'
 import type { Being } from './being'
 import type { Row } from './predation-field'
-import { prepare, leads } from './challenge'
+import { prepare, leads, guardHold, richest } from './challenge'
 import { outstanding } from './conductor'
 import { canPatrol } from './campaign'
 import { readPledges, dutyFor, reserveFor } from './collective'
 import './challenge.css'
 
-type Props = { b: Being; row: Row; watching: boolean; choose: (id: string) => void }
-export default function Challenge({ b, row, watching, choose }: Props) {
+type Props = { b: Being; row: Row; watching: boolean; selected: string; choose: (id: string) => void }
+export default function Challenge({ b, row, watching, selected, choose }: Props) {
   const { m } = b
   const p = row.body,
     owner = m.identities.find((i) => i.playerId === row.id)
@@ -35,8 +35,11 @@ export default function Challenge({ b, row, watching, choose }: Props) {
   const family = new Set(m.identities.map((i) => i.playerId))
   const guilds = new Set(m.identities.map((i) => i.guildId))
   const paths = leads(row, Date.now(), family, guilds)
-  const [selected, mark] = useState('')
   const lead = selected ? paths.find((t) => t.planetId === selected) : paths[0]
+  const watched = selected
+    ? row.targets.find((t) => t.planetId === selected)
+    : (lead ?? row.targets.filter((t) => t.guarded).sort(richest)[0])
+  const why = watched && guardHold(watched, row.id, row.rule, Date.now(), family, guilds)
   const s = m.sortie
   function act(fire = false) {
     if (
@@ -110,14 +113,11 @@ export default function Challenge({ b, row, watching, choose }: Props) {
             <select
               value={lead?.planetId ?? ''}
               aria-label="Guarded approach"
-              onChange={(e) => {
-                mark(e.target.value)
-                choose(e.target.value)
-              }}
+              onChange={(e) => choose(e.target.value)}
             >
               {!lead && (
                 <option value="" disabled>
-                  Choose a fresh sighting
+                  Choose a guarded world
                 </option>
               )}
               {paths.map((t) => (
@@ -127,8 +127,14 @@ export default function Challenge({ b, row, watching, choose }: Props) {
               ))}
             </select>
           </label>
-        ) : (
-          <p className="be-small">I see no match in this sweep. Small stores sometimes have a single guard.</p>
+        ) : !watched ? (
+          <p className="be-small">No lone guard in view. Try a sweep of smaller stores.</p>
+        ) : null}
+        {watched && (
+          <small>
+            {watched.name} · {num(watched.ore)} ore · exposure {watched.risk} of {row.rule.risk}.{' '}
+            {why || 'I still need to inspect the surface.'}
+          </small>
         )}
         <p className="be-small">
           For one visit I will inspect every defense, withdraw if I see a cannon or escort, fire up to three

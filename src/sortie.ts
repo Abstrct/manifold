@@ -6,6 +6,29 @@ import { inspectRaid, type RaidTarget } from './strategy'
 import { readPledges, reserveFor, dutyFor } from './collective'
 import type { DuelPact } from './duel'
 
+// A search can authorize one attempt. Its deadline applies through the
+// outbound send. A confirmed visit still has the normal sortie clock.
+export type Approach = {
+  start: number
+  until: number
+  flagship: string
+  gun: string
+  fleet: string
+  guard: string
+  risk: number
+  check: (pos: Position, away: boolean) => number | undefined
+  departed: () => void
+  settle: (reading: Visit) => void
+}
+export type Visit = {
+  uncertain: boolean
+  hold?: string
+  sent?: number
+  offered?: number
+  exposure?: number
+  shots: number
+  result?: { outcome: 'won' | 'lost' | 'withdrew'; height: number; ore: number }
+}
 export type Sortie = {
   actor: Player
   planet: string
@@ -13,12 +36,12 @@ export type Sortie = {
   memories: NetworkEvent[]
   signal: AbortSignal
   // Bind a selected Hunt sighting to that rival, even if the world changes hands.
-  sight?: { owner: string; guild: string; minimum: number; reserve: number }
+  sight?: { owner: string; guild: string; minimum: number; reserve: number; approach?: Approach }
   duel?: DuelPact & { readonly reserve: number }
   observe?: (step: Report) => void
   notify: (label: string, detail: string, height: number) => void
 }
-type Position = { home: Player; rival: Player; world: Planet; observedAt: number }
+export type Position = { home: Player; rival: Player; world: Planet; observedAt: number }
 type Guard = {
   stillAuthorized: () => boolean
   recheckPosition: (stage: 'afterWork' | 'afterSimulation') => Promise<boolean>
@@ -146,6 +169,32 @@ export function checkLine(
   if (!away && (!guard?.online || !guard.built || guard.hp !== 6)) return 'No lone guard to challenge.'
   if (guard && (guard.ambit !== 'land' || !guard.online || !guard.built || !(guard.hp > 0 && guard.hp <= 6)))
     return 'The firing line changed.'
+  const a = s.sight?.approach
+  if (a) {
+    // An automated search spends its one chance on the first inspection.
+    // A bunker, jammer, shield installation or unknown structure closes it.
+    const peaceful = (u: Player['structs'][number]) =>
+      u.locationId === w.id && [14, 15, 20, 21, 22].includes(u.type)
+    if (w.structs.some((u) => !peaceful(u)) || e.structs.some((u) => u !== guard && !peaceful(u)))
+      return 'The surface has other defenses.'
+  }
+  if (
+    a &&
+    (!Number.isSafeInteger(a.start) ||
+      !Number.isSafeInteger(a.until) ||
+      a.until - a.start !== 300000 ||
+      pos.observedAt < a.start ||
+      Date.now() < a.start ||
+      (!away && Date.now() >= a.until) ||
+      ship(p)?.id !== a.flagship ||
+      escort(p)?.id !== a.gun ||
+      e.fleetId !== a.fleet ||
+      (guard && guard.id !== a.guard) ||
+      !Number.isSafeInteger(a.risk) ||
+      a.risk < 0 ||
+      a.risk > 100)
+  )
+    return 'My five-minute instruction no longer fits.'
   return ''
 }
 export class SortieHold extends Error {}
@@ -166,6 +215,18 @@ export async function sortie(s: Sortie) {
   const start = Date.now()
   const id = actor.id
   let confirmedAt = 0
+  const instruction = s.sight?.approach
+  const visit: Visit = { uncertain: false, shots: 0 }
+  function withinLimits(pos: Position, away: boolean) {
+    if (!instruction) return true
+    const risk = instruction.check(pos, away)
+    if (risk === undefined || !Number.isSafeInteger(risk) || risk < 0 || risk > instruction.risk) return false
+    if (!away) {
+      visit.offered = pos.rival.ore
+      visit.exposure = risk
+    }
+    return true
+  }
   const combatant = (who: string) => readPlayer(who, { requireKnownOre: true })
   const sense = async (known?: string): Promise<Position> => {
     signal.throwIfAborted()
@@ -241,6 +302,7 @@ export async function sortie(s: Sortie) {
     const initial = await sense()
     const reason = checkLine(s, initial, false)
     if (reason) hold(reason)
+    if (!withinLimits(initial, false)) hold('My limits closed this approach.')
     const { home, rival, world } = initial,
       flag = ship(rival)!,
       artillery = escort(home)!
@@ -267,6 +329,7 @@ export async function sortie(s: Sortie) {
         Date.now() >= pos.observedAt &&
         Date.now() - start < 8 * 60000 &&
         !checkLine(s, pos, away, lock) &&
+        withinLimits(pos, away) &&
         !reserveLost(pos.home) &&
         ship(pos.rival)?.hp === hull &&
         (!away || hull === undefined || (Number.isSafeInteger(pos.home.charge) && pos.home.charge >= 5))
@@ -291,6 +354,7 @@ export async function sortie(s: Sortie) {
       if (!recent(pos.observedAt) || Date.now() - start >= 8 * 60000) hold('I need a fresh reading.')
       const stop = checkLine(s, pos, true, lock)
       if (stop || reserveLost(pos.home)) hold(stop || 'A promise needs me at home.')
+      if (!withinLimits(pos, true)) hold('My limits closed this approach.')
     }
     const target: RaidTarget = {
       planetId: planet,
@@ -313,6 +377,8 @@ export async function sortie(s: Sortie) {
       'Moving to ' + planet + ' · ' + rival.ore + ' ore sighted.',
       authorized(initial, false),
     )
+    visit.sent = depart
+    instruction?.departed()
     s.observe?.({ phase: 'depart' })
     let lastHull = flag.hp,
       arrived = false
@@ -355,6 +421,7 @@ export async function sortie(s: Sortie) {
             authorized(pos, true),
           )
           s.observe?.({ phase: 'fire', amount: volleys })
+          visit.shots = volleys
           expected -= 2
           continue
         }
@@ -434,6 +501,7 @@ export async function sortie(s: Sortie) {
         continue
       if (result.action === 'won' && (!Number.isSafeInteger(result.ore) || result.ore < 0)) continue
       if (result.action === 'won' || result.action === 'lost' || result.action === 'withdrew') {
+        visit.result = { outcome: result.action, height: result.height, ore: result.ore }
         s.observe?.(
           result.action === 'won'
             ? { phase: 'home', amount: result.ore }
@@ -451,7 +519,14 @@ export async function sortie(s: Sortie) {
     }
     hold('Result unknown. Check the return.')
   }
-  await reserve('echo.fleet.' + actor.fleetId, () =>
-    reserve('echo.world.' + planet, () => reserve('echo.duty.' + id, run)),
-  )
+  try {
+    await reserve('echo.fleet.' + actor.fleetId, () =>
+      reserve('echo.world.' + planet, () => reserve('echo.duty.' + id, run)),
+    )
+  } catch (error) {
+    if (!visit.sent && !uncertain && error instanceof SortieHold) visit.hold = error.message
+    throw error
+  } finally {
+    instruction?.settle({ ...visit, uncertain: uncertain || (!!visit.sent && !visit.result) })
+  }
 }

@@ -30,7 +30,7 @@ Later returns can reject the candidate. They never select or modify it. A tighte
 
 ## Verification
 
-Run `node --test tests/predation.spec.mjs tests/predation-view.spec.mjs`. The tests exercise protected targets, partial observations, comparison logic, contradictory reports, unknown outcomes, bounded sensing and cancellation. The browser test uses the real campaign controller and synthetic readings for 33 hands, including three sharing one search. It blocks all external traffic and records any attempted orders. A fixture result cannot establish a successful live search, seizure, loss or general improvement.
+Run `node --test tests/ambush.spec.mjs tests/predation.spec.mjs tests/predation-view.spec.mjs tests/strategy.spec.mjs tests/campaign-scale.spec.mjs tests/sortie.spec.mjs`. The browser tests block all external traffic. The phone exercise uses the actual Hunt, campaign, and sortie code with synthetic readings for 33 hands. It checks the richest eligible guard, a new ally, a tighter limit, hidden and closed views, the four-sweep ceiling and a reload after return. Its two-ore return is a fixture. A real testnet ambush needs separate evidence.
 
 ## A single guarded approach
 
@@ -39,6 +39,22 @@ When a sweep shows a lone Command Ship, scroll below the matrix. **Form land art
 The one-visit instruction binds the hand, rival, guild, world and minimum ore to the sighting. Manifold rechecks them with each new position and on the way to sending each shot. Only one intact land guard, 25 shield and no additional defenses qualify. Fire stops after three volleys. If a ship endures longer or another presence obstructs the line, a clear, still-cancellable flight can turn home. An uncertain order or a canceled watch needs a fresh fleet reading before further action. **Stop sortie** and **Shift + X** stop unsent work. They cannot erase a shot or guarantee a fleet returns.
 
 The same checks apply to an invited duel. The protected power floor stays with the hand throughout the encounter. New pledges add to that reserve. An unknown ore balance on either side closes the line. Manifold checks the two fleets and the world again after preparing each move, volley or completion. A reading twelve seconds old cannot authorize an action. If a change blocks a shot before it leaves, a fresh homeward route may still let the fleet return. A missing response after sending leaves the outcome unresolved.
+
+## Ambush once
+
+**Watch 5 min** still only looks. **Challenge** names a world. **Ambush once** gives one hand five minutes to choose a guarded world for itself.
+
+Silence, Sanctuary, Wonder and Kinship keep the ambush at home. A hand explicitly called to guard or explore stays home too. An active gentle watch reserves the next turn. Choosing a different purpose cannot recall a fleet that has already left.
+
+1. In **Openings**, choose a hand under **Read through**. **Smaller stores first** starts at the other end of the guild list. Open **Challenge or ambush**. Have an intact ship and land gun at home with five cycles of charge, empty stores, idle rigs and spare power after promises.
+2. Raise the ore floor or lower maximum exposure. The two controls can only tighten the fleet and Instinct limits for this one search. The shaded corner of the plot shows where the limits overlap. A cross still has a reason to hold. More ore runs right on a logarithmic scale. Lower exposure runs down. The list explains each mark.
+3. Choose **Ambush once with…** to risk the named fleet. Up to four sweeps begin at least 75 seconds apart. The first sweep with a qualifying lead selects the richest one, then lower exposure, then world designation. A shared search that began before this request can appear in Hunt and cannot release a fleet. Choosing a different hand, leaving Openings, hiding the page, changing the fleet, or **Stop ambush** ends the search. Nothing arms itself on reload.
+4. Listen for the hand’s bearing. A steady cue means the line held. A ready cue introduces the chosen guard. When voice is enabled and a local voice is available, the hand also names a reason. Urgent readings take priority. The single opportunity is spent before inspecting the whole surface. A hidden cannon, fresh ally mark, changed ship or lost reading can close the line. No second target replaces it.
+5. Once movement leaves, the usual sortie can take up to another eight minutes. It can lose the fleet. The observation deadline no longer interrupts a visit in progress. **Stop sortie** and **Shift + X** interrupt unsent work. Check the fleet’s actual position afterward.
+
+The search protects every linked hand’s guild. The guild list sees rivals of the acting hand. Another hand may belong to a rival’s guild, which explains how an otherwise clear world can stay closed. A survey reads the guard’s actual layer and hull. It skips the full surface behind the guard until the one inspection. Only a lone intact land Command Ship at 25 shield can qualify. The automatic approach also stays clear of bunkers, shield generators, jammers and unfamiliar buildings. Each fresh position must still meet the ore, exposure and power limits.
+
+The last twelve attempted visits for each hand can remain on this device. Compare the observed stores with the measured haul and move the controls to see which past sightings those limits would have excluded. A held approach and an unknown outcome earn no result. These notes never change patrol settings. Duels and remembered battles stay separate. The fleet, destination and duty locks coordinate cooperating tabs sharing this browser profile. Another device can still change the position between sensing and action.
 
 ## The first scar
 

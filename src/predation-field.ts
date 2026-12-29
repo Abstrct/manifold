@@ -92,25 +92,28 @@ export function field(b: Being, now: number, inventory: string[]): Row[] {
       const protectedId =
         local.has(t.ownerId) ||
         m.memories.some(
-          (e) =>
-            (e.label === 'World · Ally' || e.id.startsWith('born.')) &&
-            (e.planetId === t.planetId || e.playerId === t.ownerId),
+          (e) => e.id.startsWith('born.') && (e.planetId === t.planetId || e.playerId === t.ownerId),
         )
+      const ally = m.memories.some(
+        (e) => e.label === 'World · Ally' && (e.planetId === t.planetId || e.playerId === t.ownerId),
+      )
       const blocked = !stamped(t, now)
         ? 'Reading faded. Sweep again.'
         : protectedId
-          ? 'Protected relationship'
-          : unresolved.has(t.planetId)
-            ? 'An earlier return is unresolved.'
-            : typeof t.guildId !== 'string' ||
-                typeof t.guarded !== 'boolean' ||
-                typeof t.occupied !== 'boolean' ||
-                !Number.isFinite(t.risk) ||
-                !Number.isFinite(t.score)
-              ? 'Incomplete reading.'
-              : body?.guildId && t.guildId === body.guildId
-                ? 'My guild'
-                : t.blocked || hold
+          ? 'One of my hands'
+          : ally
+            ? 'Marked as an ally'
+            : unresolved.has(t.planetId)
+              ? 'An earlier return is unresolved.'
+              : typeof t.guildId !== 'string' ||
+                  typeof t.guarded !== 'boolean' ||
+                  typeof t.occupied !== 'boolean' ||
+                  !Number.isFinite(t.risk) ||
+                  !Number.isFinite(t.score)
+                ? 'Incomplete reading.'
+                : body?.guildId && t.guildId === body.guildId
+                  ? 'My guild'
+                  : t.blocked || hold
       return { ...t, blocked: blocked || undefined }
     })
     return {

@@ -94,9 +94,12 @@ export function useSortie(mind: Source) {
     const m = latest.current,
       id = actor.id,
       p = m.state.bodies[id]
-    if (running.current || !p || p.fleetId !== actor.fleetId || p.planetId !== actor.planetId) return
+    if (running.current || !p || p.fleetId !== actor.fleetId || p.planetId !== actor.planetId) return false
     const reason = unavailable(m, p, planet)
-    if (reason) return show(reason)
+    if (reason) {
+      show(reason)
+      return false
+    }
     const controller = new AbortController()
     const task: Task = {
       owner: { id, name: p.name, planetId: p.planetId },
@@ -175,6 +178,7 @@ export function useSortie(mind: Source) {
           display(null)
         }
       })
+    return true
   }
   const activeId = flight?.task.owner.id
   const tasks = flight ? { ...mind.tasks, [flight.task.owner.id]: flight.task } : mind.tasks

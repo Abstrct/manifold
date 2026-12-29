@@ -60,28 +60,38 @@ export function prepare(row: Row, reserve: number, when: number): Readiness {
   }
 }
 
-// This is a ranking of places to look more closely. The patrol ranking
-// keeps all guards closed. Only a separate challenge can act, subject to
-// the complete fresh survey and the checks inside sortie().
+// This is a ranking of places to look more closely. An abbreviated surface
+// reading can suggest a lead. Only a complete sortie survey authorizes a move.
+export function guardHold(
+  t: RaidTarget,
+  id: string,
+  threshold: { minOre: number; risk: number },
+  now: number,
+  protectedOwners: ReadonlySet<string>,
+  guilds: ReadonlySet<string>,
+  automatic = false,
+) {
+  if (!stamped(t, now)) return 'This sighting faded.'
+  if (t.ownerId === id || protectedOwners.has(t.ownerId)) return 'This is one of my hands.'
+  if (!t.guildId) return 'I cannot place their guild.'
+  if (guilds.has(t.guildId)) return 'I have a hand in their guild.'
+  if (t.occupied !== false) return 'I need a clear orbit.'
+  if (!t.guarded || t.away) return 'No guard on station.'
+  if (t.blocked !== 'Command Ship on station') return t.blocked || 'I cannot verify this path.'
+  if (t.shield !== 25) return 'I need exactly 25 shield.'
+  if (t.escorts !== 0) return 'I need a guard without escorts.'
+  if (t.cannons !== 0) return 'A cannon closes this line.'
+  if (automatic && !t.guard) return 'I cannot verify their hull or layer.'
+  if (t.guard && t.guard.layer !== 'land') return 'The guard is outside my land gun’s reach.'
+  if (t.guard && t.guard.hp !== 6) return 'Only an intact guard qualifies.'
+  if (!(t.ore >= Math.max(1, threshold.minOre)))
+    return t.ore + ' ore falls below my floor of ' + threshold.minOre + '.'
+  if (!(t.risk >= 0 && t.risk <= threshold.risk))
+    return 'Exposure ' + t.risk + ' exceeds my limit of ' + threshold.risk + '.'
+  return ''
+}
+export const richest = (a: RaidTarget, b: RaidTarget) =>
+  b.ore - a.ore || a.risk - b.risk || a.planetId.localeCompare(b.planetId)
 export function leads(row: Row, now: number, protectedOwners: ReadonlySet<string>, guilds: ReadonlySet<string>) {
-  const threshold = row.rule
-  const principal = (t: RaidTarget) =>
-    t.blocked === 'Command Ship on station' &&
-    stamped(t, now) &&
-    t.guarded === true &&
-    !t.away &&
-    t.occupied === false &&
-    t.shield === 25 &&
-    t.cannons === 0 &&
-    t.escorts === 0 &&
-    !!t.guildId &&
-    !guilds.has(t.guildId) &&
-    !protectedOwners.has(t.ownerId) &&
-    t.ownerId !== row.id &&
-    Math.max(1, threshold.minOre) <= t.ore &&
-    t.risk >= 0 &&
-    t.risk <= threshold.risk
-  return row.targets
-    .filter(principal)
-    .sort((a, b) => b.ore - a.ore || a.risk - b.risk || a.planetId.localeCompare(b.planetId))
+  return row.targets.filter((t) => !guardHold(t, row.id, row.rule, now, protectedOwners, guilds)).sort(richest)
 }

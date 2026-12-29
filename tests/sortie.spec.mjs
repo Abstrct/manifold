@@ -685,3 +685,132 @@ test('a stale departure or missing invitation between simulation and dispatch ne
     assert.deepEqual(s.sent, [])
   }
 })
+
+function ambush() {
+  const test = scenario()
+  const { req } = test
+  const results = []
+  let flew = false
+  const start = Date.now()
+  const approach = {
+    start,
+    until: start + 300000,
+    flagship: '5-1',
+    gun: '5-2',
+    fleet: '9-2',
+    guard: '5-9',
+    risk: 18,
+    check: (pos, away) => {
+      assert.equal(away, flew)
+      assert.equal(pos.rival.id, '1-2')
+      return 14
+    },
+    departed: () => {
+      flew = true
+    },
+    settle: (result) => results.push(result),
+  }
+  req.sight = { owner: '1-2', guild: '0-2', minimum: 1, reserve: 200, approach }
+  return { ...test, approach, results }
+}
+test('an ambush can release one matching departure and receives only the observed terminal result', async () => {
+  const { req, sortie, results, sent } = ambush()
+  await sortie(req)
+  assert.deepEqual(
+    sent.map((o) => o.kind),
+    ['move', 'attack', 'attack', 'attack', 'completeRaid'],
+  )
+  assert.deepEqual(results, [
+    {
+      shots: 3,
+      sent: 52,
+      offered: 1,
+      exposure: 14,
+      uncertain: false,
+      result: { ore: 1, height: 56, outcome: 'won' },
+    },
+  ])
+})
+test('an ambush binds named units, expiry and exposure through the simulated departure', async (t) => {
+  let when = 1800000000000
+  t.mock.method(Date, 'now', () => when)
+  for (const change of [
+    (a) => (a.guard = '5-5'),
+    (a) => (a.fleet = '9-4'),
+    (a) => (a.flagship = '5-3'),
+    (a) => (a.gun = '5-1'),
+    (a) => (a.risk = 10),
+    (a) => (a.risk = NaN),
+    (a) => (a.check = () => undefined),
+    (a) => (a.check = () => Infinity),
+    (a) => a.until++,
+    (a) => {
+      when += 300000
+    },
+  ]) {
+    const { req, sortie, results, sent, now, approach } = ambush()
+    now.simulated = () => change(approach)
+    await assert.rejects(sortie(req))
+    assert.equal(sent.length, 0)
+    assert.equal(results.length, 1)
+    assert.equal(results[0].uncertain, false)
+    assert.equal(results[0].sent, undefined)
+  }
+})
+test('a revoked permit at final send stays home, a late reply never authorizes a substitute', async () => {
+  for (const mode of ['revoked', 'signal', 'busy', 'unknown']) {
+    const { req, sortie, results, sent, now, approach } = ambush()
+    if (mode === 'revoked')
+      now.beforeSend = () => {
+        approach.check = () => undefined
+      }
+    if (mode === 'signal') now.result = 'pending'
+    if (mode === 'busy') now.unavailable = 'echo.world.2-2'
+    if (mode === 'unknown') now.outcome = { action: 'unknown' }
+    await assert.rejects(sortie(req))
+    assert.equal(sent.filter((o) => o.kind === 'move').length, ['revoked', 'busy'].includes(mode) ? 0 : 1)
+    assert.equal(results.length, 1)
+    assert.equal(results[0].uncertain, ['signal', 'unknown'].includes(mode))
+    assert.equal(results[0].result, undefined)
+  }
+})
+test('after movement the visit retains its own clock and a higher exposure can call it home', async (t) => {
+  let when = 1800000000000
+  t.mock.method(Date, 'now', () => when)
+  for (const lost of [false, true]) {
+    const { req, sortie, results, sent, now, approach } = ambush()
+    now.onSend = (cmd) => {
+      if (cmd.planetId === '2-2') {
+        when += 300000
+        if (lost) approach.check = () => 19
+      }
+    }
+    if (lost) {
+      await assert.rejects(sortie(req))
+      assert.deepEqual(
+        sent.map((o) => o.planetId),
+        ['2-2', '2-1'],
+      )
+      assert.equal(results[0].result, undefined)
+    } else {
+      await sortie(req)
+      assert.equal(results[0].result.ore, 1)
+    }
+  }
+})
+test('automatic guarded approach accepts quiet industry and holds on other defenses or unfamiliar buildings', async () => {
+  for (const type of [14, 15, 16, 17, 18, 19, 20, 21, 22, 23]) {
+    const { req, sortie, results, sent, now } = ambush()
+    const building = { type, locationId: '2-2', id: '5-30' }
+    now.world.structs.push(building)
+    now.rival.structs.push(building)
+    if ([14, 15, 20, 21, 22].includes(type)) {
+      await sortie(req)
+      assert.equal(results[0].result.ore, 1)
+    } else {
+      await assert.rejects(sortie(req))
+      assert.deepEqual(sent, [])
+      assert.match(results[0].hold, /defenses/)
+    }
+  }
+})

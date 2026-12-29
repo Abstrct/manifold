@@ -19,6 +19,8 @@ import { sound } from './hearing'
 import { answers, candidate, field, positions, pressure, sightings, team, type Row } from './predation-field'
 import { player, stamped } from './predation-history'
 import { useSurvey } from './predation-watch'
+import { useAmbush } from './ambush-watch'
+import { Ambush } from './ambush-view'
 import Eye from './predation-eye'
 import Challenge from './challenge-view'
 import { DuelView } from './duel-view'
@@ -259,9 +261,12 @@ export default function Predation({ being: b, quiet }: Props) {
   const target = row?.targets.find((t) => t.planetId === world) ?? row?.targets[0]
   const group = row ? team(rows, row.id) : []
   const { run, start, stop, ending } = useSurvey(rows, b)
+  const ambush = useAmbush(b, row, !!run)
+  const watching = !!run || !!ambush.active
   const scanning = !!run?.seats.some((s) => m.campaign.fleets[s.id]?.phase === 'scouting')
   const observed = useRef('')
   const room = useRef<HTMLElement>(null)
+  const guarded = useRef<HTMLDivElement>(null)
   const top = () => room.current?.scrollIntoView({ block: 'start' })
   const fresh = row?.targets.find((t) => stamped(t, now))
   const views = rows.filter((r) => r.body).length
@@ -281,6 +286,7 @@ export default function Predation({ being: b, quiet }: Props) {
       sound.play(count(row) ? 'ready' : 'steady', row.slot, false, 0.65)
   }, [run?.tag, fresh?.observedAt, row?.id])
   function pick(id: string, planet = '') {
+    if (id !== row?.id) ambush.stop()
     choose(id)
     select(planet)
     if (planet) top()
@@ -288,6 +294,7 @@ export default function Predation({ being: b, quiet }: Props) {
     if (panel === 'Replies' && !planet) tab('Openings')
   }
   function turn(p: Mode) {
+    if (p !== 'Openings') ambush.stop()
     tab(p)
     top()
     if (p === 'Lessons') stop()
@@ -328,7 +335,7 @@ export default function Predation({ being: b, quiet }: Props) {
           ))}
         </nav>
       </div>
-      {b.choice && <Battle b={b} quiet={quiet} watching={!!run} />}
+      {b.choice && <Battle b={b} quiet={quiet} watching={watching} />}
       <div className={'pr-main' + (panel !== 'Openings' ? ' pr-short' : '')}>
         <div className="pr-select">
           <h2 className="be-heading">
@@ -368,13 +375,20 @@ export default function Predation({ being: b, quiet }: Props) {
               {row && <Home row={row} now={now} />}
               {mine && row ? (
                 <>
-                  {!!row.hold && <p className="be-small">{row.hold}</p>}
+                  {!!row.hold && !ambush.active && <p className="be-small">{row.hold}</p>}
                   {ending && (
                     <p role="status" className="be-small">
                       {ending}
                     </p>
                   )}
-                  {run ? (
+                  {ambush.active ? (
+                    <div className="pr-watch">
+                      <p>Ambush · {ambush.active.rounds} of 4 sweeps · one chance</p>
+                      <button className="be-button" onClick={ambush.stop}>
+                        <Square size={14} /> End watch
+                      </button>
+                    </div>
+                  ) : run ? (
                     <div className="pr-watch">
                       <p role="status">
                         {run.repeat
@@ -417,6 +431,17 @@ export default function Predation({ being: b, quiet }: Props) {
                   ) : (
                     <button className="be-link" onClick={() => m.refresh(row.id)}>
                       Sense home again <ArrowRight size={15} />
+                    </button>
+                  )}
+                  {b.choice && (
+                    <button
+                      className="be-link"
+                      onClick={() => {
+                        guarded.current?.scrollIntoView({ block: 'start' })
+                        guarded.current?.focus({ preventScroll: true })
+                      }}
+                    >
+                      Challenge or ambush <ArrowRight size={15} />
                     </button>
                   )}
                 </>
@@ -568,10 +593,13 @@ export default function Predation({ being: b, quiet }: Props) {
             <Matrix rows={rows} row={row} target={target} choose={(r, t) => pick(r.id, t.planetId)} />
           ) : null}
           {mine && b.choice && row && panel === 'Openings' && (
-            <Challenge key={row.id} b={b} row={row} watching={!!run} choose={select} />
-          )}
-          {mine && b.choice && row && panel === 'Openings' && (
-            <DuelView key={'duel' + row.id} b={b} row={row} watching={!!run} />
+            <div key={row.id} ref={guarded} tabIndex={-1}>
+              {!ambush.active && (
+                <Challenge b={b} row={row} watching={watching} selected={world} choose={select} />
+              )}
+              <Ambush b={b} row={row} watch={ambush} small={small} select={(id) => pick(row.id, id)} />
+              <DuelView b={b} row={row} watching={watching} />
+            </div>
           )}
           {mine && <Witness b={b} rows={rows} now={now} />}
           <footer>
