@@ -16,6 +16,7 @@ import { useMind, bodyColor, place, num, Meter, Label } from './model'
 import type { Player } from './network'
 import { reserveFor, usePledges } from './collective'
 import { condition, defaultRule, slotsFor, type Rule } from './energy'
+import { directive, useDesigns } from './formation'
 import { readVow } from './last-ore'
 import {
   forecast,
@@ -52,7 +53,9 @@ const supplyName = (id: string) =>
   id
 
 function DutyEditor({ p, owned, pledged, now }: { p: Player; owned: boolean; pledged: number; now: number }) {
-  const { duties, direct, open, issue, state, assembly, campaign, tasks } = useMind()
+  const m = useMind()
+  const { duties, direct, open, state, assembly, campaign, tasks } = m
+  const { types } = useDesigns(owned && !m.preview && !p.planetId)
   const [draft, change] = useState<Rule>({
     ...defaultRule,
     mode: rig(p, 'mine')?.built && rig(p, 'refine')?.built ? 'both' : rig(p, 'refine')?.built ? 'refine' : 'mine',
@@ -60,6 +63,10 @@ function DutyEditor({ p, owned, pledged, now }: { p: Player; owned: boolean; ple
   const plan = duties.plans[p.id]
   const active = !!plan?.enabled
   const policy = active ? plan : draft
+  const explore =
+    owned && !p.planetId
+      ? directive(m, p.id, { kind: 'explore' }, types, undefined, { minimum: policy.reserve, preserve: true })
+      : undefined
   const slots = slotsFor(p, policy)
   const reserve = policy.reserve + pledged
   const bound = slots.length === (policy.mode === 'both' ? 2 : 1)
@@ -142,10 +149,17 @@ function DutyEditor({ p, owned, pledged, now }: { p: Player; owned: boolean; ple
             </div>
           )
         })}
-        {owned && !p.planetId && (
-          <button className="secondary" onClick={() => issue({ kind: 'explore' }, 'Exploring a world', p.id)}>
-            Explore a world
-          </button>
+        {explore && (
+          <>
+            <p className="notice">{explore.detail}</p>
+            <button
+              className="secondary"
+              disabled={explore.disabled}
+              onClick={() => explore.issue('Exploring a world')}
+            >
+              Explore a world
+            </button>
+          </>
         )}
         {!owned && (
           <button className="text-link" onClick={() => open('identity')}>

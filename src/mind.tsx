@@ -21,6 +21,7 @@ import {
 import { SharedMind } from './field'
 import { Impulse } from './lives'
 import { firstImpulse, type Impulse as Suggestion } from './first-life'
+import { useDesigns } from './formation'
 import { sound } from './hearing'
 import { Core, Wave } from './senses'
 import { Label, Meter, num, useMind, Signal } from './model'
@@ -264,7 +265,8 @@ export function CommandBar({ impulse }: { impulse?: Suggestion }) {
 export function Consciousness({ focused, onFocus }: { focused: boolean; onFocus: () => void }) {
   const m = useMind()
   const { state, open, distributed, identity, sample } = m
-  const impulse = focused ? undefined : firstImpulse(m)
+  const { types, retry } = useDesigns(m.own && !m.preview)
+  const impulse = focused ? undefined : firstImpulse(m, types, retry)
   const command = <CommandBar impulse={impulse} />
   if (distributed) return <SharedMind focused={focused} onFocus={onFocus} command={command} impulse={impulse} />
   return (

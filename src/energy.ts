@@ -94,7 +94,15 @@ export function slotsFor(p: Player, rule: Rule): Slot[] {
   })
 }
 
-export function condition(p: Player, key: Rig, reserve: number, now = Date.now()) {
+// A manual wake uses the selected design's live price. Standing production
+// rules keep their existing 500 W, two-cycle booking policy.
+export function condition(
+  p: Player,
+  key: Rig,
+  reserve: number,
+  now = Date.now(),
+  wake?: { watts: number; charge: number },
+) {
   const s = rig(p, key)
   const slot = p[key]
   if (!p.planetId) return 'Find a world.'
@@ -110,8 +118,10 @@ export function condition(p: Player, key: Rig, reserve: number, now = Date.now()
   if (p.visitor) return 'A visitor blocks submission.'
   if (key === 'mine' ? !p.planetOre : !p.ore)
     return key === 'mine' ? 'No buried ore remains.' : 'Waiting for stored ore.'
-  if (p.capacity - p.load - (s.online ? 0 : 500) < reserve) return 'I need more power to keep the reserve.'
-  if (!s.online && p.charge < 2) return 'Waiting for two cycles of charge.'
+  if (p.capacity - p.load - (s.online ? 0 : (wake?.watts ?? 500)) < reserve)
+    return 'I need more power to keep the reserve.'
+  if (!s.online && p.charge < (wake?.charge ?? 2))
+    return wake ? 'I am still gathering charge.' : 'Waiting for two cycles of charge.'
   if (slot.online && slot.structId && slot.structId !== s.id) return 'Another rig owns this window.'
   return ''
 }

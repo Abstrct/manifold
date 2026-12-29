@@ -22,6 +22,7 @@ for (const name of [
   'energy-path',
   'energy',
   'formation',
+  'mending',
 ]) {
   const file = readFileSync(new URL('../src/' + name + '.ts', import.meta.url), 'utf8')
   const { outputText } = ts.transpileModule(file, {
@@ -37,7 +38,7 @@ for (const name of [
   }
   game['./' + name] = api
 }
-const { formation, berth, issueFormation, assemblyGuard } = game['./formation']
+const { formation, berth, issueFormation, assemblyGuard, guardCost, directive } = game['./formation']
 const ore = { kind: 'build', typeId: 14, slot: 0, ambit: 'land' }
 const gun = { ...ore, typeId: 8 }
 const shot = (m, order = ore, pledges = [], options = {}) => formation(m, '1-7', order, types, pledges, options)
@@ -241,4 +242,111 @@ test('a tracked completion checks its own frame after a manual dialog is gone', 
   assert.equal((await assemblyGuard(frame, () => null))(), false)
   m.duties.plans[p.id] = { enabled: true, session: 6, reserve: 0 }
   assert.equal(guard(), false)
+})
+
+test('a manual wake prices this design, retaining the standing duty threshold and clear booking requirement', () => {
+  const { m, p, rig } = example({ capacity: 425, charge: 1 })
+  p.structs.push({ ...rig, built: true, draw: 0 })
+  const price = new Map(types)
+  price.set('14', { ...types.get('14'), activateCharge: '1', passiveDraw: '350000' })
+  const wake = () => formation(m, p.id, { kind: 'activate', structId: rig.id }, price, [])
+  assert.equal(wake().after, 0)
+  assert.ok(wake().consent)
+  assert.ok(game['./energy'].condition(p, 'mine', 0))
+  p.charge = 0
+  assert.ok(!wake().consent)
+  p.charge = 1
+  p.mine.solvedToday = undefined
+  assert.ok(!wake().consent)
+})
+
+test('a growth landing keeps room for a first rig and four cycles without issuing the build', () => {
+  const { m, p } = example({ capacity: 625, load: 25, structs: [], planetId: '', fleetId: '' })
+  let check
+  m.issue = (order, title, id, _, allowed) => {
+    assert.deepEqual(order, { kind: 'explore' })
+    check = allowed
+  }
+  const step = directive(m, p.id, { kind: 'explore' }, types, [], { minimum: 50, preserve: true, firstRig: true })
+  assert.equal(step.detail, '0 W spare with room for my first rig')
+  step.issue('Find my first world')
+  assert.ok(check(m))
+  p.capacity = 624.999
+  assert.ok(!check(m))
+  p.capacity = 625
+  p.charge = 3
+  assert.ok(!check(m))
+  assert.ok(shot(m, { kind: 'explore' }).consent)
+})
+
+test('a first-life shortcut names the new hand, leaves a standing instruction intact and keeps the stated floor', () => {
+  const { m, p } = example({ capacity: 675 })
+  m.distributed = true
+  m.identity = { playerId: '1-2' }
+  m.state.player = { id: '1-2' }
+  const approach = () => directive(m, p.id, ore, types, [], { minimum: 100, preserve: true })
+  assert.equal(approach().detail, '0 W spare while forming · 500 W when finished')
+  m.afterTurn.active = { reserve: 25 }
+  assert.equal(approach().disabled, true)
+  m.afterTurn.active = undefined
+  m.duties.plans[p.id] = { enabled: true, reserve: 50, session: 1 }
+  assert.equal(approach().disabled, true)
+  m.duties.plans[p.id].enabled = false
+  let check
+  m.issue = (order, title, id, _, allowed) => {
+    assert.equal(id, p.id)
+    check = allowed
+  }
+  approach().issue('Form my extractor')
+  assert.ok(check(m))
+  p.capacity = 674.999
+  assert.ok(!check(m))
+  p.capacity = 675
+  m.afterTurn.active = { reserve: 25 }
+  assert.ok(!check(m))
+})
+
+test('the same unbroken booking has thirty seconds to begin and five seconds to settle', () => {
+  const { m, p, rig } = example({ load: 575 })
+  p.structs.push({ ...rig, built: true, online: true })
+  Object.assign(p.mine, { online: true, attempt: '1', structId: rig.id })
+  p.deadline = Math.ceil(Date.now() / 1000) + 31
+  const deadline = p.deadline * 1000
+  const order = { kind: 'mine', structId: rig.id }
+  const sent = shot(m, order).consent
+  assert.ok(sent)
+  p.observedAt = deadline - 30000
+  m.state.time = new Date(p.observedAt).toISOString()
+  assert.ok(!shot(m, order, [], { now: p.observedAt }).consent)
+  p.observedAt = deadline - 6000
+  m.state.time = new Date(p.observedAt).toISOString()
+  assert.ok(shot(m, order, [], { now: deadline - 5001, sent }).consent)
+  assert.ok(!shot(m, order, [], { now: deadline - 5000, sent }).consent)
+  p.mine.submissionBlocker = 'occupied'
+  assert.ok(!shot(m, order, [], { now: deadline - 5001, sent }).consent)
+  p.mine.submissionBlocker = ''
+  p.mine.attempt = '2'
+  assert.ok(!shot(m, order, [], { now: deadline - 5001, sent }).consent)
+})
+
+test('mending prices the existing Command Ship frame once, independent of the recovery button', () => {
+  const { m, p } = example({ capacity: 100, load: 75, charge: 0 })
+  const vessel = p.structs[0]
+  Object.assign(vessel, { online: false, built: false })
+  const plan = (list = types) => game['./mending'].mend(p, 25, 0, Date.now(), guardCost(list, vessel))
+  assert.deepEqual(guardCost(types, vessel), { extra: 0, charge: 0 })
+  assert.equal(plan().order.kind, 'completeBuild')
+  assert.ok(shot(m, plan().order, [], { minimum: 25 }).consent)
+  const designs = new Map(types)
+  designs.set('1', { ...types.get('1'), passiveDraw: '52000', activateCharge: '3' })
+  assert.equal(plan(designs).order, undefined)
+  p.capacity = 102
+  assert.equal(plan(designs).order.kind, 'completeBuild')
+  Object.assign(vessel, { built: true, draw: 0 })
+  p.load = 25
+  p.charge = 2
+  assert.equal(plan(designs).order, undefined)
+  p.charge = 3
+  assert.equal(plan(designs).order.kind, 'activate')
+  assert.deepEqual(guardCost(designs), { extra: 52, charge: 2 })
 })

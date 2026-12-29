@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import type { Frame } from './assembly'
 import { dutyFor, readPledges, reserveFor, type Pledge } from './collective'
 import { condition } from './energy'
@@ -12,6 +13,28 @@ export type FormationOrder =
   | Extract<Order, { kind: 'build' | 'explore' }>
   | { kind: 'completeBuild' | 'activate' | 'deactivate' | 'mine' | 'refine'; structId: string }
 export type Catalogue = ReadonlyMap<string, TypeData>
+export type Designs = Catalogue | null | undefined
+export function useDesigns(enabled: boolean) {
+  const [types, catalogue] = useState<Designs>()
+  const [attempt, restart] = useState(0)
+  useEffect(() => {
+    if (!enabled) return
+    let current = true
+    catalogue(undefined)
+    void readTypes().then(
+      (data) => {
+        if (current) catalogue(data)
+      },
+      () => {
+        if (current) catalogue(null)
+      },
+    )
+    return () => {
+      current = false
+    }
+  }, [attempt, enabled])
+  return { types, retry: () => restart((n) => n + 1) }
+}
 type Ambit = 'land' | 'water' | 'air' | 'space'
 export const designs: [number, string, Ambit[]][] = [
   [14, 'Ore Extractor', ['land', 'water']],
@@ -49,6 +72,19 @@ function cost(types: Catalogue, id: number) {
   const awake = amount(t.passiveDraw)
   const complete = producer(id) ? 0 : awake
   return { frame, complete, awake, build: amount(t.buildCharge), activate: amount(t.activateCharge) }
+}
+
+/** The Command Ship's frame already draws power during assembly. */
+export function guardCost(types: Designs, vessel?: Struct) {
+  const c = types && cost(types, 1)
+  if (!c) return
+  const draw = !vessel
+    ? Math.max(c.frame, c.complete)
+    : !vessel.built
+      ? Math.max(0, c.complete - c.frame)
+      : c.awake
+  const charge = !vessel ? c.build : !vessel.built ? 0 : c.activate
+  if (integer(draw) && integer(charge)) return { extra: draw / 1000, charge }
 }
 
 export function berth(p: Player, typeId: number, ambit: Ambit, types?: Catalogue | null) {
@@ -91,7 +127,8 @@ export type Forecast = {
   charge?: number
   consent?: Consent
 }
-type Review = { now?: number; sent?: Consent; background?: Frame }
+type Terms = { minimum?: number; preserve?: boolean; firstRig?: boolean }
+type Review = Terms & { now?: number; sent?: Consent; background?: Frame; directed?: boolean }
 const uncertain = 'I need a clear reading of this hand.'
 const changed = 'My assignment or the place I chose changed.'
 const power = 'I cannot verify the load on this hand.'
@@ -100,15 +137,18 @@ const unavailable = 'I cannot feel the cost of this design.'
 function effects(m: Mind, id: string, kind: FormationOrder['kind']) {
   const row = m.conductor.active && m.conductor.rows.find((r) => r.id === id)
   const releases = []
-  const watch = row && row.reason !== 'Released from this chorus.' && !m.afterTurn.active
-    ? 'This hand leaves ' + (m.conductor.dreaming ? 'Dream' : m.conductor.instinct ? 'Instinct' : 'Chorus') + '.'
-    : ''
+  const watch =
+    row && row.reason !== 'Released from this chorus.' && !m.afterTurn.active
+      ? 'This hand leaves ' +
+        (m.conductor.dreaming ? 'Dream' : m.conductor.instinct ? 'Instinct' : 'Chorus') +
+        '.'
+      : ''
   if (m.afterTurn.active) releases.push('my gentle watch everywhere')
   if (m.duties.plans[id]?.enabled && (kind !== 'completeBuild' || (row && row.owned)))
     releases.push('this hand’s production duty')
   if (m.campaign.fleets[id]?.enabled && (kind === 'explore' || (row && row.owned && row.phase === 'patrol')))
     releases.push('this hand’s patrol')
-  return [watch,releases.length ? 'This stops ' + releases.join(' and ') + '.' : ''].filter(Boolean).join(' ')
+  return [watch, releases.length ? 'This stops ' + releases.join(' and ') + '.' : ''].filter(Boolean).join(' ')
 }
 function fingerprint(p: Player, u: Struct) {
   const key = u.type === 14 ? 'mine' : u.type === 15 ? 'refine' : undefined
@@ -149,9 +189,9 @@ export function formation(
   m: Mind,
   id: string,
   order: FormationOrder,
-  types: Catalogue | null | undefined,
+  types: Designs,
   recorded: readonly Pledge[],
-  { now = Date.now(), sent, background }: Review = {},
+  { now = Date.now(), sent, background, directed, minimum = 0, preserve, firstRig }: Review = {},
 ): Forecast {
   const result: Forecast = { hold: '', effect: '', reserve: 0, promised: 0, pending: 0 }
   const stop = (hold: string, retry = false): Forecast => ({ ...result, hold, retry })
@@ -177,6 +217,7 @@ export function formation(
   if (
     !sent &&
     !background &&
+    !directed &&
     (m.identity?.playerId !== id || m.identity.address !== owner.address || (m.distributed && m.scoped !== id))
   )
     return stop(uncertain)
@@ -194,6 +235,7 @@ export function formation(
   const latest = readPledges()
   const promised = Math.max(sent?.promised ?? 0, reserveFor(recorded, id, now), reserveFor(latest, id, now))
   const reserve = Math.max(
+    minimum,
     sent?.reserve ?? 0,
     m.afterTurn.active?.reserve ?? 0,
     row || promised ? m.conductor.options.reserve : 0,
@@ -201,7 +243,14 @@ export function formation(
     duty?.enabled ? duty.reserve : 0,
     fleet?.enabled ? (m.campaign.policy(id).reserveWatts ?? 0) : 0,
   )
-  const pending = commitments(p, types, unit)
+  let pending = commitments(p, types, unit)
+  // First Light and Grow promise room for an extractor as well as the ship.
+  // Recheck that room at dispatch. Neither gesture issues a build.
+  if (firstRig && kind === 'explore') {
+    const rig = cost(types, 14)
+    if (!rig || !integer(rig.frame) || !integer(rig.awake)) return stop(unavailable)
+    pending += Math.max(500000, rig.frame, rig.awake)
+  }
   if (![reserve, promised, pending].every(integer)) return stop(power, true)
   const free = mw(p.capacity) - mw(p.load) - mw(reserve + promised) - pending
   const charge = kind === 'build' ? c.build : kind === 'activate' ? c.activate : 0
@@ -276,6 +325,11 @@ export function formation(
     return stop('This hand is already working.')
   if (m.sortie.activeId === id) return stop('This hand is on a sortie.')
   if (
+    preserve &&
+    (m.afterTurn.active || row || duty?.enabled || m.assembly.frames.some((f) => f.owner.id === id))
+  )
+    return stop('This hand is following an earlier instruction.')
+  if (
     (fleet?.enabled || fleet?.phase === 'scouting') &&
     !(row && row.owned && row.phase === 'patrol' && !background)
   )
@@ -300,6 +354,7 @@ export function formation(
   }
   if (kind === 'explore') {
     if (p.planetId || p.fleetId || p.structs.length) return stop('I have already reached a world.')
+    if (firstRig && p.charge < 4) return stop('I am gathering four cycles of charge.')
   } else {
     if (
       !/^2-[1-9]\d*$/.test(p.planetId) ||
@@ -345,16 +400,31 @@ export function formation(
         )
           return stop('I need to verify this booking.', true)
         if (kind !== 'deactivate') {
+          if (
+            !integer(slot.progress) ||
+            !integer(slot.required) ||
+            slot.required === 0 ||
+            typeof slot.solvedToday !== 'boolean'
+          )
+            return stop('I need to verify this window.', true)
           // The initial gesture needs a thirty-second opening. A long job
           // already on this exact booking may finish up to the duty cutoff.
-          if (!sent || kind==='activate') {
-            const why = condition(p, key, reserve + promised + pending / 1000, now)
+          if (!sent || kind === 'activate') {
+            const why = condition(p, key, reserve + promised + pending / 1000, now, {
+              watts: c.awake / 1000,
+              charge,
+            })
             if (why) return stop(why)
-          } else if (!p.deadline || p.deadline*1000-now<=5000 || slot.solvedToday!==false ||
-            (key==='mine' ? extractionHold(p) : !p.ore)) return stop('The working window changed.')
+          } else if (
+            !p.deadline ||
+            p.deadline * 1000 - now <= 5000 ||
+            slot.solvedToday !== false ||
+            (key === 'mine' ? extractionHold(p) : !p.ore)
+          )
+            return stop('The working window changed.')
           if (kind === 'activate') {
             if (slot.activationBlocker) return stop('This rig cannot wake in this window.')
-          } else if (slot.submissionBlocker) return stop('I am waiting for this booking to open.',true)
+          } else if (slot.submissionBlocker) return stop('I am waiting for this booking to open.', true)
         }
       }
     }
@@ -373,13 +443,15 @@ export function issueFormation(
   m: Mind,
   order: FormationOrder,
   description: string,
-  types: Catalogue | null | undefined,
+  types: Designs,
   recorded: readonly Pledge[],
+  directed?: { id: string; terms: Terms; after?: Parameters<Mind['issue']>[3] },
 ) {
-  const id = m.state.player.id
-  const view = formation(m, id, order, types, recorded)
+  const id = directed?.id ?? m.state.player.id
+  const view = formation(m, id, order, types, recorded, { ...directed?.terms, directed: !!directed })
   const sent = view.consent
   if (!sent) {
+    directed?.after?.('busy')
     m.notify(view.hold)
     m.refresh(id)
     return
@@ -389,9 +461,38 @@ export function issueFormation(
     order,
     description,
     id,
-    undefined,
-    (latest) => !!formation(latest, id, order, types, recorded, { sent }).consent,
+    directed?.after,
+    (latest) => !!formation(latest, id, order, types, recorded, { ...directed?.terms, sent }).consent,
   )
+}
+
+/** A shortcut already names its own body. It does not depend on which hand
+ * the dialog or the surrounding room happens to show at the time of send. */
+export function directive(
+  m: Mind,
+  id: string,
+  order: FormationOrder,
+  types: Designs,
+  pledges: readonly Pledge[] = readPledges(),
+  terms: Terms = {},
+) {
+  const view = formation(m, id, order, types, pledges, { ...terms, directed: true })
+  const margin = (w: number) => w.toLocaleString('en-US', { maximumFractionDigits: 3 }) + ' W'
+  const spare =
+    view.after == null
+      ? ''
+      : view.during != null && view.during !== view.after
+        ? margin(view.during) + ' spare while forming · ' + margin(view.after) + ' when finished'
+        : margin(view.after) +
+          ' spare' +
+          (terms.firstRig && order.kind === 'explore' ? ' with room for my first rig' : '')
+  return {
+    view,
+    disabled: !view.consent,
+    detail: view.hold || [view.effect, spare].filter(Boolean).join(' '),
+    issue: (description: string, after?: Parameters<Mind['issue']>[3]) =>
+      issueFormation(m, order, description, types, pledges, { id, terms, after }),
+  }
 }
 
 // A manually tracked frame survives its dialog. Finish only this opening on

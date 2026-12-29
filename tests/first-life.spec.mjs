@@ -3,17 +3,20 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { compileFunction } from 'node:vm'
 import ts from 'typescript'
+import { catalogue } from './formation-fixture.mjs'
 
 // Use the actual foundry and duty rules. Neither transport nor browser storage
 // is available, and orders are collected only when a test exercises a gesture.
 const modules = {
   react: {},
   './network': {},
+  './model': { read: () => 'linked' },
   './orders': {},
+  './orders/messages': { checkPermission() {} },
   './orders/protocol': { CHAIN: 'test' },
   './last-ore': { extractionHold: () => '' },
 }
-for (const name of ['collective', 'energy-path', 'energy', 'foundry', 'first-life']) {
+for (const name of ['collective', 'energy-path', 'energy', 'foundry', 'formation', 'first-life']) {
   const source = readFileSync(new URL('../src/' + name + '.ts', import.meta.url), 'utf8')
   const { outputText } = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -24,7 +27,8 @@ for (const name of ['collective', 'energy-path', 'energy', 'foundry', 'first-lif
   })
   modules['./' + name] = api
 }
-const { firstImpulse } = modules['./first-life']
+const types = new Map(catalogue.map((t) => [t.id, t]))
+const firstImpulse = (m) => modules['./first-life'].firstImpulse(m, types)
 const fresh = {
   id: '1-1',
   guildId: '0-5',
@@ -33,7 +37,7 @@ const fresh = {
   load: 25,
   charge: 5,
   powerVerified: true,
-  observedAt: 100,
+  observedAt: Date.now() - 1000,
   planetId: '',
   fleetId: '',
   structs: [],
@@ -51,6 +55,21 @@ const home = {
   fleetStatus: 'onStation',
   planetOre: 5,
   load: 75,
+  observedAt: Date.now(),
+  structs: [
+    {
+      id: '5-7',
+      name: 'Command Ship',
+      type: 1,
+      locationId: '9-1',
+      ambit: 'land',
+      slot: 0,
+      built: true,
+      hp: 6,
+      online: true,
+      draw: 50,
+    },
+  ],
 }
 const frame = {
   id: '5-1',
@@ -61,28 +80,49 @@ const frame = {
   built: false,
   online: false,
   hp: 5,
+  draw: 0,
 }
-const built = { ...home, structs: [{ ...frame, built: true }] }
+const built = { ...home, structs: [...home.structs, { ...frame, built: true }] }
 function mind(...bodies) {
   const calls = []
+  const identities = bodies.map((p) => ({
+    playerId: p.id,
+    guildId: p.guildId,
+    address: 'inert' + p.id,
+    permissions: '33554431',
+  }))
   return {
     calls,
     bodies,
     own: true,
     distributed: bodies.length > 1,
-    identities: bodies.map((p) => ({ playerId: p.id, guildId: p.guildId })),
+    identities,
+    identity: identities[0],
     state: {
       bodies: Object.fromEntries(bodies.map((p) => [p.id, p])),
       bodyStatus: Object.fromEntries(bodies.map((p) => [p.id, 'live'])),
       chainId: 'test',
+      time: new Date().toISOString(),
     },
-    conductor: { rows: bodies.map((p) => ({ id: p.id, fresh: true })) },
+    conductor: {
+      rows: bodies.map((p) => ({ id: p.id, fresh: true })),
+      options: { reserve: 25 },
+      current: () => ({ active: false, generation: 0 }),
+      outstanding: () => false,
+    },
+    afterTurn: {},
     sortie: {},
     campaign: { fleets: {} },
     tasks: {},
     assembly: { frames: [] },
     memories: [],
-    duties: { plans: {}, start: (id, rule) => calls.push({ id, rule }) },
+    duties: {
+      plans: {},
+      start: (id, rule) => calls.push({ id, rule }),
+      current() {
+        return { plans: this.plans }
+      },
+    },
     issue: (order, title, id) => calls.push({ order, id }),
     open: (panel) => calls.push(panel),
   }
@@ -94,7 +134,12 @@ test('an unbound life finds a world once, including when the world arrives befor
   first.act()
   assert.deepEqual(m.calls, [{ id: '1-1', order: { kind: 'explore' } }])
   m.memories = [
-    { playerId: fresh.id, label: 'Order · Complete', detail: first.title, time: new Date(101).toISOString() },
+    {
+      playerId: fresh.id,
+      label: 'Order · Complete',
+      detail: first.title,
+      time: new Date(fresh.observedAt + 1).toISOString(),
+    },
   ]
   assert.equal(firstImpulse(m).title, 'Listen again')
   const landed = mind(home)
@@ -103,7 +148,7 @@ test('an unbound life finds a world once, including when the world arrives befor
   assert.deepEqual(landed.calls, [{ id: '1-1', order: { kind: 'build', typeId: 14, slot: 0, ambit: 'land' } }])
 })
 test('assembly can resume but a tracked frame frees attention to replicate', () => {
-  const m = mind({ ...home, structs: [frame] })
+  const m = mind({ ...home, load: 575, structs: [...home.structs, { ...frame, draw: 500 }] })
   firstImpulse(m).act()
   assert.deepEqual(m.calls, [{ id: '1-1', order: { kind: 'completeBuild', structId: '5-1' } }])
   m.assembly.frames = [{ owner: home, id: frame.id, name: 'Extractor', ready: 200 }]
@@ -112,6 +157,20 @@ test('assembly can resume but a tracked frame frees attention to replicate', () 
   assert.match(next.thought, /1 cycle\./)
   next.act()
   assert.equal(m.calls.at(-1), 'replicate')
+})
+test('a light first world can land at exactly 75 W and can see how much farther to a rig', () => {
+  assert.equal(firstImpulse(mind({ ...fresh, capacity: 74 })).title, 'Feel my supply')
+  const m = mind({ ...fresh, capacity: 75 })
+  const next = firstImpulse(m)
+  assert.match(next.thought, /need more power/)
+  next.act()
+  assert.deepEqual(m.calls, [{ id: fresh.id, order: { kind: 'explore' } }])
+  assert.equal(firstImpulse(mind({ ...home, capacity: 575, charge: 1 })).title, 'Feel my charge')
+  assert.equal(firstImpulse(mind({ ...home, capacity: 575, charge: 2 })).title, 'Build extractor')
+  m.afterTurn.active = { reserve: 25 }
+  assert.equal(firstImpulse(m).title, 'Follow my watch')
+  m.conductor.outstanding = () => true
+  assert.equal(firstImpulse(m), undefined)
 })
 test('one gesture covers one production window, favoring refined output only once ore is stored', () => {
   const m = mind(built)

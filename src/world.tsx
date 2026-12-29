@@ -41,7 +41,8 @@ import {
 import { Core, Reticle, Wave } from './senses'
 import { Impulse } from './lives'
 import { CommandBar } from './mind'
-import type { NetworkEvent, Player } from './network'
+import type { NetworkEvent, Player, Struct } from './network'
+import { directive, useDesigns, type Designs } from './formation'
 import { extractionHold } from './last-ore'
 import './world-bodies.css'
 
@@ -141,7 +142,9 @@ function Formation() {
 }
 
 function AllChassis() {
-  const { bodies, direct, open, identity, state, tasks, issue } = useMind()
+  const m = useMind()
+  const { bodies, direct, open, identity, state } = m
+  const { types } = useDesigns(m.own && !m.preview)
   const [group, setGroup] = useState('All')
   const all = bodies.flatMap((p) => p.structs.map((s) => ({ p, s })))
   const units = all.filter(({ s }) => group === 'All' || (group === 'Fleet' ? s.type <= 13 : s.type > 13))
@@ -175,7 +178,8 @@ function AllChassis() {
           {bodies.map((p) => {
             const ship = p.structs.find((s) => s.type === 1)
             const live = state.bodyStatus[p.id] === 'live'
-            const explore = !!identity && !p.planetId && live
+            const explore =
+              identity && !p.planetId && live ? directive(m, p.id, { kind: 'explore' }, types) : undefined
             const location = p.fleetStatus === 'away' ? 'Away · ' + p.fleetLocation : 'Sector ' + p.sector
             return (
               <Row
@@ -184,13 +188,11 @@ function AllChassis() {
                 title={p.name}
                 detail={
                   <Trace body={p}>
-                    {place(p)} · {!live ? 'Last reading' : p.planetId ? location : 'No world'}
+                    {place(p)} · {!live ? 'Last reading' : p.planetId ? location : explore?.detail || 'No world'}
                   </Trace>
                 }
-                disabled={explore && !!tasks[p.id]}
-                action={() =>
-                  explore ? issue({ kind: 'explore' }, 'Exploring a world', p.id) : direct(p.id, 'body')
-                }
+                disabled={explore?.disabled}
+                action={() => (explore ? explore.issue('Exploring a world') : direct(p.id, 'body'))}
               >
                 {explore ? (
                   <small className="online">Explore</small>
@@ -249,12 +251,14 @@ function AllChassis() {
 }
 
 function Chassis() {
+  const m = useMind()
   const {
     state: { player: p },
     open,
     own,
-    issue,
-  } = useMind()
+  } = m
+  const { types } = useDesigns(own && !m.preview && !p.planetId)
+  const explore = own && !p.planetId ? directive(m, p.id, { kind: 'explore' }, types) : undefined
   const [group, setGroup] = useState('All')
   const ship = p.structs.find((s) => s.type === 1)
   const units = p.structs.filter((s) => group === 'All' || (group === 'Fleet' ? s.type <= 13 : s.type > 13))
@@ -290,10 +294,17 @@ function Chassis() {
             detail={'Sector ' + p.sector + ' · ' + p.planetOre + ' ore'}
             action={() => open({ planet: p.planetId })}
           />
-        ) : own ? (
-          <button className="primary" onClick={() => issue({ kind: 'explore' }, 'Exploring a new world')}>
-            Explore a world
-          </button>
+        ) : explore ? (
+          <>
+            <p className="notice">{explore.detail}</p>
+            <button
+              className="primary"
+              disabled={explore.disabled}
+              onClick={() => explore.issue('Exploring a new world')}
+            >
+              Explore a world
+            </button>
+          </>
         ) : (
           <NeedIdentity />
         )}
@@ -352,8 +363,29 @@ export function Tabs({
     </div>
   )
 }
-function ProductionLane({ p, mining }: { p: Player; mining: boolean }) {
-  const { identity, state, direct, issue, tasks, assembly } = useMind()
+function produce(
+  m: ReturnType<typeof useMind>,
+  p: Player,
+  unit: Struct | undefined,
+  mining: boolean,
+  types: Designs,
+) {
+  if (!m.own || !unit) return
+  const kind = !unit.built ? 'completeBuild' : !unit.online ? 'activate' : mining ? 'mine' : 'refine'
+  const title = !unit.built
+    ? 'Finishing ' + unit.name
+    : !unit.online
+      ? 'Activating ' + unit.name
+      : mining
+        ? 'Extracting ore'
+        : 'Refining ore'
+  const d = directive(m, p.id, { kind, structId: unit.id }, types)
+  return { disabled: d.disabled, detail: d.detail, run: () => d.issue(title) }
+}
+
+function ProductionLane({ p, mining, types }: { p: Player; mining: boolean; types: Designs }) {
+  const m = useMind()
+  const { identity, state, direct, tasks, assembly } = m
   const type = mining ? 14 : 15
   const unit = p.structs.find((s) => s.type === type)
   const work = mining ? p.mine : p.refine
@@ -379,16 +411,7 @@ function ProductionLane({ p, mining }: { p: Player; mining: boolean }) {
               ? 'Depleted'
               : 'Need stored ore'
             : status(unit)
-  const run = () => {
-    if (!unit) return direct(p.id, { build: type })
-    if (!unit.built) return issue({ kind: 'completeBuild', structId: unit.id }, 'Finishing ' + unit.name, p.id)
-    if (!unit.online) return issue({ kind: 'activate', structId: unit.id }, 'Activating ' + unit.name, p.id)
-    issue(
-      { kind: mining ? 'mine' : 'refine', structId: unit.id },
-      mining ? 'Extracting ore' : 'Refining ore',
-      p.id,
-    )
-  }
+  const next = !blocked && live ? produce(m, p, unit, mining, types) : undefined
   return (
     <div className="work-lane row">
       <button onClick={() => direct(p.id, unit ? { unit } : 'body')}>
@@ -406,12 +429,13 @@ function ProductionLane({ p, mining }: { p: Player; mining: boolean }) {
         <small>
           {held ? 'Extraction held' : note} · {available} {mining ? 'underground' : 'in storage'}
         </small>
+        {next && <small>{next.detail}</small>}
       </button>
       {identity && live && !blocked && (
         <button
           className="secondary"
-          disabled={!!tasks[p.id]}
-          onClick={run}
+          disabled={!!tasks[p.id] || (unit && (!next || next.disabled))}
+          onClick={unit ? next?.run : () => direct(p.id, { build: type })}
           aria-label={action + ' ' + (mining ? 'extraction' : 'refinement') + ' · ' + place(p) + ' · ' + p.name}
         >
           {action}
@@ -422,7 +446,9 @@ function ProductionLane({ p, mining }: { p: Player; mining: boolean }) {
 }
 
 function ParallelWork() {
-  const { bodies, identities, state, identity, tasks, assembly, direct, open, go, issue } = useMind()
+  const m = useMind()
+  const { bodies, identities, state, identity, tasks, assembly, direct, open, go } = m
+  const { types } = useDesigns(m.own && !m.preview)
   const jobs = Object.values(tasks)
   const builds = bodies.flatMap((p) => p.structs.filter((s) => !s.built).map((unit) => ({ p, unit })))
   const stationary = bodies.filter((p) => p.planetId)
@@ -471,18 +497,19 @@ function ParallelWork() {
       <section className="body-column work-activity">
         <Label icon={Activity}>Production</Label>
         <div className="local-scroll">
-          {unattached.map((p) => (
-            <Row
-              key={p.id}
-              title={p.name}
-              icon={Orbit}
-              detail={identity ? 'Explore a world' : 'No home world'}
-              disabled={!!identity && (!!tasks[p.id] || state.bodyStatus[p.id] !== 'live')}
-              action={() =>
-                identity ? issue({ kind: 'explore' }, 'Exploring a world', p.id) : direct(p.id, 'body')
-              }
-            />
-          ))}
+          {unattached.map((p) => {
+            const explore = identity ? directive(m, p.id, { kind: 'explore' }, types) : undefined
+            return (
+              <Row
+                key={p.id}
+                title={p.name}
+                icon={Orbit}
+                detail={explore ? 'Explore a world · ' + explore.detail : 'No home world'}
+                disabled={explore?.disabled}
+                action={() => (explore ? explore.issue('Exploring a world') : direct(p.id, 'body'))}
+              />
+            )
+          })}
           {stationary.length > 0 &&
             [true, false].map((mine) => (
               <div key={mine ? 'mine' : 'refine'} className="process">
@@ -496,7 +523,7 @@ function ParallelWork() {
                     : 'One ore becomes a gram of Alpha over six consecutive days.'}
                 </p>
                 {stationary.map((p) => (
-                  <ProductionLane key={p.id} p={p} mining={mine} />
+                  <ProductionLane key={p.id} p={p} mining={mine} types={types} />
                 ))}
               </div>
             ))}
@@ -562,15 +589,16 @@ function ParallelWork() {
 }
 
 function Processes() {
+  const m = useMind()
   const {
     state: { player: p },
     task,
-    issue,
     open,
     own,
     go,
     assembly,
-  } = useMind()
+  } = m
+  const { types } = useDesigns(own && !m.preview)
   const builds = p.structs.filter((s) => !s.built)
   const away = p.fleetStatus === 'away'
   return (
@@ -617,6 +645,7 @@ function Processes() {
           const frame = assembly.here.find((f) => f.id === unit?.id)
           const ready = unit?.built && unit.online && !work.solvedToday
           const held = own && mining && extractionHold(p)
+          const next = !held && !work.solvedToday && !frame ? produce(m, p, unit, mining, types) : undefined
           return (
             <div key={t} className="process">
               <div className="row">
@@ -644,25 +673,17 @@ function Processes() {
                         : 'I need stored ore.'
                       : '')}
               </p>
+              {next && <p className="notice">{next.detail}</p>}
               {unit ? (
                 <div className="row">
                   <button className="text-link" onClick={() => open({ unit })}>
                     {unit.name} · {status(unit)} <ArrowUpRight size={14} />
                   </button>
-                  {own && !held && !work.solvedToday && !frame && (
+                  {next && (
                     <button
                       className="secondary"
-                      disabled={!!task || (unit.built && !available)}
-                      onClick={() => {
-                        if (!unit.built)
-                          return issue({ kind: 'completeBuild', structId: unit.id }, 'Finishing ' + unit.name)
-                        if (!ready)
-                          return issue({ kind: 'activate', structId: unit.id }, 'Activating ' + unit.name)
-                        issue(
-                          { kind: mining ? 'mine' : 'refine', structId: unit.id },
-                          mining ? 'Extracting ore' : 'Refining ore',
-                        )
-                      }}
+                      disabled={!!task || (unit.built && !available) || next.disabled}
+                      onClick={next.run}
                     >
                       {!unit.built ? 'Finish' : ready ? 'Start' : 'Activate'}
                     </button>

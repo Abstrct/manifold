@@ -6,6 +6,7 @@ import { headroom, invite, needs, origins, signOf, type Trigger } from './growth
 import { designation } from './birth-model'
 import { liveHands } from './reach-model'
 import { nextStep } from './foundry'
+import { directive, useDesigns } from './formation'
 import { sound } from './hearing'
 import { point } from './sonify'
 import { num } from './model'
@@ -183,12 +184,22 @@ export default function Inheritance({ being, nursery }: { being: Being; nursery:
   }
   const motion = baby && nextStep(baby, '', '', reserve)
   const grounded = !!baby?.planetId
+  const { types, retry: listenAgain } = useDesigns(linked && remembered && !grounded)
+  const departure =
+    linked && remembered && baby && !grounded
+      ? directive(m, baby.id, { kind: 'explore' }, types, undefined, {
+          minimum: reserve,
+          preserve: true,
+          firstRig: true,
+        })
+      : undefined
   const explore = !!(
     remembered &&
     !grounded &&
     !reached &&
     baby &&
-    baby.charge >= 4 &&
+    departure &&
+    !departure.disabled &&
     motion &&
     'order' in motion &&
     motion.order.kind === 'explore' &&
@@ -273,14 +284,19 @@ export default function Inheritance({ being, nursery }: { being: Being; nursery:
               )}
               {answer && (
                 <div className="be-actions">
+                  {departure && !reached && (
+                    <span className="be-small" role="status">
+                      {motion && 'hold' in motion ? motion.hold : departure.detail}
+                    </span>
+                  )}
                   {remembered && !grounded && (
                     <button
                       className="be-button be-bright"
                       disabled={!explore}
                       onClick={() => {
-                        if (!explore || !baby) return
+                        if (!explore || !departure) return
                         reach(true)
-                        m.issue({ kind: 'explore' }, 'Find my first world', baby.id, (result) => {
+                        departure.issue('Find my first world', (result) => {
                           if (result === 'busy' || result === 'rejected') reach(false)
                         })
                       }}
@@ -299,7 +315,13 @@ export default function Inheritance({ being, nursery }: { being: Being; nursery:
                       Shape my first duty <ArrowRight size={16} />
                     </button>
                   )}
-                  <button className="be-link" onClick={() => m.refresh(answer.child)}>
+                  <button
+                    className="be-link"
+                    onClick={() => {
+                      if (types === null) listenAgain()
+                      m.refresh(answer.child)
+                    }}
+                  >
                     Listen again
                   </button>
                   <button className="be-link" onClick={() => m.open('temperament')}>

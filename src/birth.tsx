@@ -6,6 +6,7 @@ import { FirstSight } from './first-sight'
 import { sound } from './hearing'
 import { liveHands } from './reach-model'
 import { nextStep } from './foundry'
+import { directive, useDesigns } from './formation'
 import { readPledges, dutyFor, reserveFor } from './collective'
 import { CHAIN } from './orders/protocol'
 import { fullName, guildNames, designation, memoryHands, type Imprint } from './birth-model'
@@ -34,21 +35,32 @@ function phase(t: number, s: number) {
 function FirstWorld({ answer }: { answer: Imprint }) {
   const m = useMind()
   const p = m.state.bodies[answer.id]
+  const { types, retry } = useDesigns(m.own && !m.preview && !!p)
   if (!m.own || m.preview || !m.identities.some((o) => o.playerId === answer.id && o.guildId === answer.guild))
     return null
   if (!p || m.state.bodyStatus[answer.id] !== 'live' || m.state.chainId !== CHAIN)
     return <small>Listening for my world</small>
   const alias = fullName(answer.name)
   const pledges = readPledges()
-  const step = nextStep(p, '', alias, Math.max(50, m.conductor.options.reserve) + reserveFor(pledges, p.id))
+  const minimum = Math.max(50, m.conductor.options.reserve)
+  const step = nextStep(p, '', alias, minimum + reserveFor(pledges, p.id))
   const held =
     m.conductor.active ||
+    m.afterTurn.active ||
     m.campaign.fleets[p.id]?.enabled ||
     m.duties.plans[p.id]?.enabled ||
     dutyFor(pledges, p.id)
   if (m.tasks[p.id]) return <small>{m.tasks[p.id].name}…</small>
   if (!held && 'order' in step) {
     const order = step.order
+    const action =
+      order.kind === 'rename'
+        ? undefined
+        : directive(m, p.id, order, types, pledges, {
+            minimum,
+            preserve: true,
+            firstRig: order.kind === 'explore',
+          })
     const frame = order.kind === 'completeBuild' ? m.assembly.frames.find((f) => f.id === order.structId) : null
     if (frame)
       return (
@@ -67,16 +79,36 @@ function FirstWorld({ answer }: { answer: Imprint }) {
               ? 'Form my extractor'
               : 'Form my refinery'
             : 'Finish ' + (unit?.name || 'assembly')
+    if (action?.disabled)
+      return (
+        <small>
+          {action.detail}
+          {action.view.retry && (
+            <button
+              className="text-link"
+              onClick={() => {
+                if (types === null) retry()
+                m.refresh(p.id)
+              }}
+            >
+              Listen again
+            </button>
+          )}
+        </small>
+      )
     return (
-      <button
-        className="bl-world"
-        disabled={p.charge < (order.kind === 'build' || order.kind === 'explore' ? 4 : 1)}
-        onClick={() => m.issue(order, title, p.id)}
-      >
-        <Orbit size={16} />
-        {title}
-        <ArrowRight size={14} />
-      </button>
+      <>
+        {action && <small>{action.detail}</small>}
+        <button
+          className="bl-world"
+          disabled={order.kind === 'rename' && p.charge < 1}
+          onClick={() => (action ? action.issue(title) : m.issue(order, title, p.id))}
+        >
+          <Orbit size={16} />
+          {title}
+          <ArrowRight size={14} />
+        </button>
+      </>
     )
   }
   if (p.planetId) return null

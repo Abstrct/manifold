@@ -12,6 +12,8 @@ const fixture = `
   import {MindContext} from './model'
   import {useActivities} from './activities'
   import {assemblyGuard} from './formation'
+  import {BodySense,intentions} from './intentions'
+  import {Guard} from './mending-view'
   import {CHAIN} from './orders/protocol'
   import {scenario,catalogue} from '../tests/formation-fixture.mjs'
   import './style.css'
@@ -25,7 +27,7 @@ const fixture = `
     if(!url.endsWith('/structs/struct_type?pagination.limit=100'))throw Error('Unexpected read')
     prices++
     if(window.unavailable){window.unavailable=false;return new Response('',{status:503})}
-    return Response.json({StructType:catalogue})
+    return Response.json({StructType:catalogue.map(t=>window.oneCycle && t.id==='14'?{...t,buildCharge:'1'}:t)})
   }
   window.transport=async(id,order,o)=>{
     if(!o.stillAuthorized?.())throw Error('Initial hold')
@@ -38,21 +40,25 @@ const fixture = `
     return {status:'confirmed',height:231}
   }
   window.promise = n=>localStorage.setItem('echo.collective.pledges',JSON.stringify([{...pledge,watts:n}]))
+  window.shortcuts=()=>intentions(window.live,new Map(catalogue.map(t=>[t.id,t])))
   function Session() {
     const activity=useActivities(m,frame=>assemblyGuard(frame,()=>window.live))
     const actor={...m,task:activity.task,tasks:{...m.tasks,...activity.tasks}}
-    actor.issue=(order,description,id,_,scope)=>{
+    actor.issue=(order,description,id,after,scope)=>{
       if(!scope?.(window.live)) throw Error('Unscoped order')
       events.push('directed '+id)
       if(m.duties.plans[id])m.duties.plans[id].enabled=false
       m.afterTurn.active=undefined
-      return activity.issue(order,description,id,false,()=>scope(window.live))
+      const result=activity.issue(order,description,id,false,()=>scope(window.live))
+      if(after)result.then(r=>after(r.status))
+      return result
     }
     window.live=actor
     const focused={...actor,task:actor.tasks[p.id],identity:owner,state:{...actor.state,player:p},scoped:p.id}
     return <MindContext.Provider value={focused}>
       {window.panel && <dialog open><div className="popup">
-        {window.panel==='unit'?<UnitOrders unit={rig}/>:window.panel==='route'?<Route/>:<Build/>}
+        {window.panel==='guard'?<Guard id={p.id} b={{m:actor,linked:true,choice:{plan:{reserve:25}}}}/>:
+          window.panel==='sense'?<BodySense/>:window.panel==='unit'?<UnitOrders unit={rig}/>:window.panel==='route'?<Route/>:<Build/>}
       </div></dialog>}
     </MindContext.Provider>
   }
@@ -61,12 +67,22 @@ const fixture = `
     const s=scenario()
     Object.assign(window,s)
     m.state.chainId=CHAIN
-    window.panel=opts.unit?'unit':opts.route?'route':'build'
+    window.panel=opts.sense?'sense':opts.unit?'unit':opts.route?'route':'build'
     if(opts.detached) Object.assign(p,{planetId:'',fleetId:'',load:25,structs:[]})
     if(opts.low)p.capacity=550
     if(opts.fail)window.unavailable=true
+    if(opts.oneCycle){window.oneCycle=true;p.charge=1}
     if(opts.suspend)window.suspend=true
     if(opts.busy) m.tasks[p.id]={name:'Extracting ore',owner:p}
+    if(opts.guard){
+      window.panel='guard'
+      m.chronicle={records:[]}
+      m.campaign.records=[]
+      owner.wallet='guest'
+      p.capacity=100
+      p.charge=0
+      Object.assign(p.structs[0],{built:false,online:false})
+    }
     if(opts.peer) {
       const peer={id:'1-2',name:'Bran',planetId:'2-2'}
       m.tasks[peer.id]={name:'Extracting ore',owner:peer}
@@ -102,6 +118,7 @@ const fixture = `
   }
 `
 const empty = `
+ export const guildRead=()=>{throw Error('No scouts in this workshop')}
  export const submitOrderFor=(id,order,o)=>window.transport(id,order,o)
  export const submitAssemblyFor=(id,structId,o)=>window.transport(id,{kind:'completeBuild',structId},o)
  export const checkOrderFor=()=>{throw Error('No pending receipts')}
@@ -189,7 +206,18 @@ test('forming a machine or hull on one hand while others work', async (t) => {
       await fits(p)
       const rows = await p.locator('.formation-line b').allTextContents()
       assert.deepEqual(rows, ['500 W', '0 W', '500 W', '0 W'])
-      if (process.env.WORKSHOP_PREVIEW === '1') await p.screenshot({ path: '.private/birth-safety/frame.png' })
+      if (process.env.WORKSHOP_PREVIEW === '1') {
+        await p.evaluate(async () => {
+          await Promise.all(
+            document
+              .querySelector('dialog')
+              .getAnimations({ subtree: true })
+              .filter((a) => a.effect.getTiming().iterations === 1)
+              .map((a) => a.finished.catch(() => {})),
+          )
+        })
+        await p.screenshot({ path: '.private/birth-safety/frame.png' })
+      }
       await click(p, 'Build Ore Extractor')
       await event(p, 'tracked')
       assert.deepEqual(await commands(p), [
@@ -209,6 +237,12 @@ test('forming a machine or hull on one hand while others work', async (t) => {
     await event(p, 'Final hold')
     assert.deepEqual(await commands(p), [])
     assert.equal(await p.evaluate(() => events.includes('tracked')), false)
+  })
+  await t.test('the named design selector follows the one-cycle extractor price', async (t) => {
+    const p = await open(t, { oneCycle: true })
+    assert.equal(await p.getByRole('combobox', { name: 'Design' }).inputValue(), '14')
+    await wait(p, '500 W frame · 1 cycle of charge ready')
+    assert.ok(await button(p, 'Build Ore Extractor').isEnabled())
   })
   await t.test(
     'catalogue failure is recoverable and a future hull is priced separately from its frame',
@@ -254,6 +288,13 @@ test('forming a machine or hull on one hand while others work', async (t) => {
     await event(p, 'Order · Complete')
     assert.deepEqual(await commands(p), [{ id: '1-7', order: { kind: 'explore' } }])
   })
+  await t.test('Mending resumes the charged frame with zero spare watts and keeps the guard name', async (t) => {
+    const p = await open(t, { guard: true })
+    await wait(p, /My Command Ship is forming.*0 W spare/)
+    await click(p, 'Resume assembly')
+    await event(p, 'Order · Complete')
+    assert.deepEqual(await commands(p), [{ id: '1-7', order: { kind: 'completeBuild', structId: '5-7' } }])
+  })
   await t.test('a dormant rig cannot wake on the strength of its zero current draw', async (t) => {
     const p = await open(t, { unit: true, dormant: true, low: true })
     await wait(p, '-25 W')
@@ -265,6 +306,45 @@ test('forming a machine or hull on one hand while others work', async (t) => {
     await click(p, /^Activate/)
     await event(p, 'Order · Complete')
     assert.deepEqual(await commands(p), [{ id: '1-7', order: { kind: 'activate', structId: '5-19' } }])
+  })
+  await t.test('a named hand sees its promises and the cost of breaking a watch in BodySense', async (t) => {
+    const p = await open(t, { sense: true, unit: true, dormant: true, peer: true, watch: true, held: 46 })
+    await wait(p, /power .*reserve|cannot spare/)
+    assert.ok(await button(p, /Activate Ore Extractor/).isDisabled())
+    await p.evaluate(() => {
+      promise(45)
+      render()
+    })
+    await wait(p, /gentle watch.*production duty.*0 W spare/)
+    await fits(p)
+    await click(p, /Activate Ore Extractor/)
+    await event(p, 'Order · Complete')
+    assert.deepEqual(await commands(p), [{ id: '1-7', order: { kind: 'activate', structId: '5-19' } }])
+  })
+  await t.test('one collective shortcut leaves the working body and a newly promised world alone', async (t) => {
+    const p = await open(t, { sense: true, detached: true })
+    await wait(p, /745 W spare/)
+    const labels = await p.evaluate(() => {
+      m.distributed = true
+      for (const n of [8, 9, 10]) {
+        const id = '1-' + n
+        const body = { ...p, id, name: 'Body ' + n }
+        m.bodies.push(body)
+        m.identities.push({ ...owner, playerId: id, address: 'inert' + n })
+        m.state.bodies[id] = body
+        m.state.bodyStatus[id] = 'live'
+      }
+      m.duties.plans['1-10'] = { enabled: true, session: 2, reserve: 25 }
+      const collective = shortcuts().find(([label]) => label.includes('All'))
+      promise(745)
+      collective[2]()
+      return [collective[0], collective[3]]
+    })
+    assert.equal(labels[0], 'Explore a world · All 3')
+    assert.match(labels[1], /production duty/)
+    await p.waitForFunction(() => issued.length === 2)
+    assert.deepEqual((await commands(p)).map((v) => v.id).sort(), ['1-8', '1-9'])
+    assert.ok(await p.evaluate(() => m.duties.plans['1-10'].enabled))
   })
   await t.test(
     'a due tracked frame finishes independently of its dialog, bound to the original hand',

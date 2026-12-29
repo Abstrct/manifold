@@ -23,6 +23,7 @@ const mock = {
     export async function submitOrderFor(...args){return window.trial.issue(...args)}`,
   'network.ts': `
     export const LCD='https://isolated-hunt.invalid'
+    export async function readTypes(){return new Map()}
     export async function readPlayer(id){if(window.trial)return window.trial.read(id);throw Error('No physical movement')}
     export async function scoutPlanet(id){
       if(window.trial)return window.trial.world(id)

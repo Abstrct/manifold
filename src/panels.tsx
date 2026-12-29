@@ -39,7 +39,8 @@ import { readRoster, scoutPlanet, type Planet, type Member, type NetworkEvent } 
 import { Transmissions } from './Transmissions'
 import { Build, UnitOrders, Route } from './directives'
 
-import { BodySense, bodyLinks, intentions } from './intentions'
+import { BodySense, bodyLinks, intentions, type Item } from './intentions'
+import { directive, useDesigns, type FormationOrder } from './formation'
 import { Identities } from './lives'
 import { Recon } from './Recon'
 
@@ -54,27 +55,25 @@ function Commands() {
     state: { player: p },
     own,
     identity,
-    issue,
     assembly,
-  } = useMind()
+  } = mind
+  const { types } = useDesigns(own && !mind.preview)
   const [value, query] = useState('')
   const term = value.trim().toLowerCase()
-  type Item = [string, LucideIcon, () => void, string?]
   const primary: Item[] = []
+  function command(title: string, icon: LucideIcon, order: FormationOrder, description: string) {
+    const d = directive(mind, p.id, order, types)
+    primary.push([title, icon, () => d.issue(description), d.detail, d.disabled])
+  }
   if (!own)
     primary.push(
       identity
         ? ['Sense my bodies', Fingerprint, () => open('identity')]
         : ['Awaken a mind', Fingerprint, () => open('identity'), 'Command my own Structs'],
     )
-  if (distributed) primary.push(...intentions(mind))
+  if (distributed) primary.push(...intentions(mind, types))
   if (!distributed && own && !p.planetId)
-    primary.push([
-      'Explore a world',
-      Globe2,
-      () => issue({ kind: 'explore' }, 'Exploring a world'),
-      'Establish my first base',
-    ])
+    command('Explore a world', Globe2, { kind: 'explore' }, 'Exploring a world')
 
   if (!distributed && own && p.planetOre && !p.structs.some((u) => u.type === 14))
     primary.push(['Build an extractor', Hammer, () => open({ build: 14 }), 'Reach buried ore'])
@@ -90,27 +89,21 @@ function Commands() {
       if (!unit.built && assembly.here.some((f) => f.id === unit.id))
         primary.push(['Track ' + unit.name, Hammer, () => go('Processes')])
       else if (!unit.built)
-        primary.push([
+        command(
           'Finish ' + unit.name,
           Hammer,
-          () => issue({ kind: 'completeBuild', structId: unit.id }, 'Finishing ' + unit.name),
-        ])
+          { kind: 'completeBuild', structId: unit.id },
+          'Finishing ' + unit.name,
+        )
       else if (!unit.online)
-        primary.push([
-          'Activate ' + unit.name,
-          Zap,
-          () => issue({ kind: 'activate', structId: unit.id }, 'Activating ' + unit.name),
-        ])
+        command('Activate ' + unit.name, Zap, { kind: 'activate', structId: unit.id }, 'Activating ' + unit.name)
       else if (unit.type === 14 || unit.type === 15)
-        primary.push([
+        command(
           unit.type === 14 ? 'Mine ore' : 'Refine ore',
           Cpu,
-          () =>
-            issue(
-              { kind: unit.type === 14 ? 'mine' : 'refine', structId: unit.id },
-              unit.type === 14 ? 'Extracting ore' : 'Refining ore',
-            ),
-        ])
+          { kind: unit.type === 14 ? 'mine' : 'refine', structId: unit.id },
+          unit.type === 14 ? 'Extracting ore' : 'Refining ore',
+        )
     }
   const items: Item[] = [
     ...primary,
@@ -146,7 +139,7 @@ function Commands() {
     ['My bodies', Fingerprint, () => open('identity')],
     ...Object.entries(pages).map(([name, icon]): Item => [name, icon, () => go(name as keyof typeof pages)]),
     ...(distributed
-      ? bodyLinks(mind)
+      ? bodyLinks(mind, types)
       : p.structs.map((unit): Item => [
           unit.name,
           Hexagon,
@@ -178,7 +171,7 @@ function Commands() {
         onKeyDown={(e) => {
           if (e.key === 'Enter' && !e.repeat && !e.nativeEvent.isComposing) {
             e.preventDefault()
-            matches[i]?.[2]()
+            if (!matches[i]?.[4]) matches[i]?.[2]()
           }
           if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && matches.length) {
             e.preventDefault()
@@ -189,9 +182,9 @@ function Commands() {
         }}
       />
       <div className="commands">
-        {matches.map(([title, icon, action, detail], j) => (
+        {matches.map(([title, icon, action, detail, disabled], j) => (
           <div key={title + j} className={i === j ? 'chosen' : ''}>
-            <Row title={title} icon={icon} action={action} detail={detail} />
+            <Row title={title} icon={icon} action={action} detail={detail} disabled={disabled} />
           </div>
         ))}
         {!matches.length && (

@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Box, Cpu, Hammer, Orbit, Power, Ship, Shield, Crosshair, Eye, Flag, Waypoints } from 'lucide-react'
-import { readTypes, type Struct } from './network'
+import { type Struct } from './network'
 import { Label, Row, Readout, NeedIdentity, status, useMind, num } from './model'
 import { usePledges } from './collective'
 import {
@@ -8,7 +8,7 @@ import {
   designs,
   formation,
   issueFormation,
-  type Catalogue,
+  useDesigns,
   type Forecast,
   type FormationOrder,
 } from './formation'
@@ -21,24 +21,7 @@ function useWorkshop() {
   const m = useMind()
   const p = m.state.player
   const pledges = usePledges()
-  const [types, catalogue] = useState<Catalogue | null>()
-  const [attempt, restart] = useState(0)
-  useEffect(() => {
-    if (!m.own || m.preview) return
-    let current = true
-    catalogue(undefined)
-    void readTypes().then(
-      (data) => {
-        if (current) catalogue(data)
-      },
-      () => {
-        if (current) catalogue(null)
-      },
-    )
-    return () => {
-      current = false
-    }
-  }, [attempt, m.own, m.preview])
+  const { types, retry: reload } = useDesigns(m.own && !m.preview)
   function plan(order: FormationOrder) {
     const forecast = formation(m, p.id, order, types, pledges)
     return {
@@ -52,7 +35,7 @@ function useWorkshop() {
     types,
     plan,
     retry() {
-      restart((value) => value + 1)
+      reload()
       m.refresh(p.id)
     },
   }
@@ -90,10 +73,15 @@ function FormationPreview({
                 .join(' · ')}
             </small>
           )}
-          {(!!f.charge || f.during!=null) && (
+          {(!!f.charge || f.during != null) && (
             <small>
-              {f.during!=null && f.draw!=null && watts(f.draw)+' frame · '}
-              {!!f.charge && f.charge+' cycles of charge'+(p.charge>=f.charge?' ready':' needed')}
+              {f.during != null && f.draw != null && watts(f.draw) + ' frame'}
+              {!!f.charge &&
+                (f.during != null ? ' · ' : '') +
+                  f.charge +
+                  (f.charge === 1 ? ' cycle' : ' cycles') +
+                  ' of charge' +
+                  (p.charge >= f.charge ? ' ready' : ' needed')}
             </small>
           )}
           {f.during != null && <Margin label="While forming" value={f.during} scale={f.available} />}
@@ -180,6 +168,7 @@ export function Build({ initial = 14 }: { initial?: number }) {
       <label>
         Design
         <select
+          aria-label="Design"
           className="field"
           value={typeId}
           onChange={(e) => {
@@ -286,6 +275,7 @@ export function UnitOrders({ unit }: { unit: Struct }) {
   const [weapon, arm] = useState<'primary' | 'secondary'>('primary')
   const structId = s.id
   const frame = assembly.here.find((f) => f.id === s.id)
+  const remaining = frame ? Math.max(0, frame.ready - p.height) : 0
   const [layer, shift] = useState<Ambit>('space')
   const powered = s.online
   const producer = s.type === 14 || s.type === 15
@@ -320,7 +310,11 @@ export function UnitOrders({ unit }: { unit: Struct }) {
             <Row
               icon={Cpu}
               title="Pause assembly"
-              detail={num(Math.max(0, frame.ready - p.height)) + ' cycles until ready'}
+              detail={
+                remaining
+                  ? num(remaining) + (remaining === 1 ? ' cycle' : ' cycles') + ' until ready'
+                  : 'Ready now'
+              }
               action={() => assembly.pause(s.id)}
             />
           ) : !s.built ? (

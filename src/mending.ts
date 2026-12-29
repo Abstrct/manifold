@@ -1,5 +1,5 @@
 import type { Player } from './network'
-import type { Order } from './orders'
+import type { FormationOrder } from './formation'
 export function guard(p: Player) {
   return p.structs.find((s) => s.locationId === p.fleetId && s.type === 1)
 }
@@ -7,8 +7,14 @@ export function hasWound(p: Player) {
   const vessel = guard(p)
   return !!p.fleetId && (!vessel || !vessel.built || !vessel.online || vessel.hp < vessel.maxHp)
 }
-type Mending = { state: string; title?: string; order?: Order }
-export function mend(p: Player, reserve: number, promised: number, now: number): Mending {
+type Mending = { state: string; title?: string; order?: FormationOrder }
+export function mend(
+  p: Player,
+  reserve: number,
+  promised: number,
+  now: number,
+  price?: { extra: number; charge: number },
+): Mending {
   if (
     !p.powerVerified ||
     !p.observedAt ||
@@ -31,12 +37,15 @@ export function mend(p: Player, reserve: number, promised: number, now: number):
     return {
       state: vessel.hp < vessel.maxHp ? 'My guard is wounded. I can keep my fleet close.' : 'My guard is intact.',
     }
-  if (!(p.charge >= 2)) return { state: 'Recharging.' }
+  const paid = vessel && !vessel.built && vessel.draw === 50
+  const extra = price?.extra ?? (paid ? 0 : 50)
+  const charge = price?.charge ?? (paid ? 0 : 2)
+  if (!Number.isSafeInteger(charge) || charge < 0 || !(p.charge >= charge)) return { state: 'Recharging.' }
   if (
-    ![p.capacity, p.load, reserve, promised].every((v) => Number.isFinite(v) && v >= 0) ||
-    p.capacity - p.load - promised < Math.max(reserve, 25) + 50
+    ![p.capacity, p.load, reserve, promised, extra].every((v) => Number.isFinite(v) && v >= 0) ||
+    p.capacity - p.load - promised < Math.max(reserve, 25) + extra
   )
-    return { state: 'I need 50 W beyond my reserves.' }
+    return { state: extra ? 'I need ' + extra + ' W beyond my reserves.' : 'My reserves need more power.' }
   if (!vessel)
     return {
       state: 'I can feel no Command Ship here.',
