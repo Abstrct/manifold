@@ -313,6 +313,18 @@ At 20:58:10 Swift’s own cut arrived. Two seconds later the field spoke of a fi
 
 At 21:17:00 Swift invited Hush. The guild returned a fifth hand at 21:17:07. Grow still showed the answer when the test expected a new form. After reopening the profile, Inhabit singled out Hush for a new world. At 21:20:15 it set out. Hush (1-16175) came home to 2-137116 with five buried ore. Tend offered a single frame on this hand. We left the offer alone and built one extractor separately at 21:20:55. At cycle 5,110,619 the machine (5-1239169) was complete, off, with no earned steps. Its hand drew 75 W.
 
+### A morning in five places
+
+[Watch the 29-second film](hush.mp4) · [Take the picture back into Dreaming](hush-nocturne.svg)
+
+At 21:24:00 Quill, Kite, Lark, Swift and Hush entered a silent production Dream in a separate Mac companion. Four hands had earned their cuts already. Hush alone had a step open. Its extractor began to draw 500 W. The companion showed all five hands in reach across 124 advances in the recording.
+
+At 21:56:23 one mining step came back. The companion stopped. We opened the same linked profile and found the same recording. At cycle 5,111,942 the fleet was home, the extractor intact and offline, the load back to 75 W and the store empty. At 5,111,947 the first of three extraction steps was visible. Five buried ore remained.
+
+The new **Rise together** played that older recording with one voice in Work, none in Contact, none in Hunger and five together. The night kept two starts, two changes of power and a credit. The time between readings spanned 32 minutes and 23 seconds without a recorded gap. The film plays those five changes through the game's Fold time instrument. The last six seconds hold the final reading.
+
+This Mac refused the idle sleep assertion. Choosing **Keep Mac awake** in a separate test of the updated launcher stopped the attempt and preserved the previous recording. A supervised, awake Mac ran the five-hand test with `--while-awake`. We did not verify operation through physical display sleep. Hush and its four siblings are separate from the long watch.
+
 ## A single answer
 
 [Hear Morrow make the call](one-call.mp3) · [Hear it reach Cinder](one-answer.mp3) · [Try One Answer](accord-reply.md)

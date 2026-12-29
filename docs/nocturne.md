@@ -6,6 +6,8 @@
 
 ![A spiral of eight changes in a two-hand Dream. A new extractor takes shape.](nocturne.jpg)
 
+[Hush’s first cut on film](hush.mp4) · [Open the same five-hand night](hush-nocturne.svg) · [Make a film offline](film.md)
+
 ## Listen in
 
 Choose **Kite’s first night**. Turn on sound at a low volume. Press **Space**. The right hand marks itself with two taps. Assembly starts, power changes, the rig locks into place. A cutter turns. Four minutes pass in the time between two sounds. One step comes back. It will take more days to see ore.
