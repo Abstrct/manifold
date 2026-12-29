@@ -22,6 +22,7 @@ try {
     join(assets, 'index.html'),
     `<!doctype html><meta charset="utf-8">
     <style>.dm-kicker{text-transform:uppercase}</style>
+    <span hidden data-saved-hands="33"></span>
     <div class="dream" data-private="true" data-phase="evening">
       <div class="dm-kicker"> 33 / 33 in reach · My hands</div>
       <select aria-label="Dream duration"><option value="480">8 hours</option><option value="60">1 hour</option></select>

@@ -159,12 +159,23 @@ export function dreamPage(page, field = false) {
   const room = page.locator('.dream[data-private="true"][data-phase="evening"]')
   const work = room.getByRole('button', { name: 'Work & dream', exact: true })
   const duration = room.getByLabel('Dream duration', { exact: true })
+  const saved = page.locator('[data-saved-hands]')
+  const retry = page.locator('button[data-retry-saved="true"]')
   return {
+    async retry() {
+      if (!(await retry.isVisible()) || !(await retry.isEnabled())) return false
+      await retry.click({ timeout: 2000 })
+      return true
+    },
     async ready() {
       if (!(await work.isVisible()) || !(await work.isEnabled())) return false
+      // "32 / 32" can also be a partial restoration of 33. The browser
+      // alone sees the saved identities and verifies their exact order.
+      if ((await saved.count()) !== 1) return false
+      const total = await saved.getAttribute('data-saved-hands', { timeout: 2000 })
       const field = await room.locator('.dm-kicker').textContent()
       const counts = /^(\d+)\s*\/\s*(\d+) in reach\s*·\s*My hands$/.exec(field?.trim() || '')
-      return counts && Number(counts[1]) === Number(counts[2]) && Number(counts[2]) <= 128
+      return counts && counts[1] === total && counts[2] === total && Number(total) > 0 && Number(total) <= 128
         ? Number(counts[2])
         : false
     },
@@ -192,6 +203,7 @@ export function dreamPage(page, field = false) {
 export async function runWatch(ui, { minutes, stopped, report, now = Date.now, pause = sleep, hold }) {
   if (!choices.includes(minutes / 60)) throw new NightError('Unsupported Dream duration.')
   let hands = 0,
+    retried = false,
     previous = now()
   const startLimit = previous + 120_000
   const pulse = () => {
@@ -210,6 +222,7 @@ export async function runWatch(ui, { minutes, stopped, report, now = Date.now, p
       )
     const count = await ui.ready()
     if (count && count === hands) break
+    if (!count && !retried && ui.retry && !(await stopped())) retried = await ui.retry()
     hands = count
     await pause(1500)
   }
@@ -222,6 +235,7 @@ export async function runWatch(ui, { minutes, stopped, report, now = Date.now, p
   if ((await ui.ready()) !== hands) throw new NightError('The linked hands changed. No watch started.')
   if (await stopped()) return report('stopped')
   const since = pulse()
+  if (since >= startLimit) throw new NightError('I could not verify every hand in time. No watch started.')
   let last,
     failure,
     requested = false

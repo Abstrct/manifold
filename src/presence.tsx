@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Radio, Waypoints } from 'lucide-react'
 import { initialState, startNetwork, type Network, type NetworkState, type Player } from './network'
 import { reserveSlots } from './perception'
@@ -52,6 +52,17 @@ const entry = () =>
       : null
 const sampleIds = echoes.map((p) => p.id)
 const recorded = Object.fromEntries(echoes.map((p) => [p.id, p]))
+
+type SavedHand = Pick<Identity, 'playerId' | 'address'>
+type Recovery = { expected?: SavedHand[]; changed?: boolean }
+const sameHands = (a: SavedHand[], b: SavedHand[]) =>
+  a.length === b.length && a.every((h, i) => h.playerId === b[i].playerId && h.address === b[i].address)
+
+async function savedHands() {
+  return (await listGuests())
+    .filter((guest) => guest.playerId)
+    .map(({ playerId, address }) => ({ playerId, address }))
+}
 
 // There is no active player. Body selection belongs to one intent and goes
 // away when that intent ends. A public observation never becomes an actor.
@@ -124,36 +135,66 @@ export function usePresence(notify: Mind['notify'], selectPage: (page: Page) => 
   )
   const net = useRef<Network | null>(null)
   const relay = useRef(0)
+  const [recovery, recovered] = useState<Recovery>()
   const [returning, returningNow] = useState(() => !!read('active', ''))
   const watches = useRef({ dream: 0, instinct: 0 })
+  const [dreaming, setDreaming] = useState(false)
   const watchUntil = useCallback<Mind['watchUntil']>((until, source = 'dream') => {
     watches.current[source] = until
+    if (source === 'dream') setDreaming(!!until)
     net.current?.watchUntil(Math.max(watches.current.dream, watches.current.instinct))
   }, [])
   const refresh = useCallback((id?: string) => net.current?.refresh(id), [])
+  // A private unattended start requires the entire saved list in creation
+  // order. Retain verified siblings during a manual retry, including their
+  // bearings. Never substitute a later hand for a missing earlier one.
+  async function recall(ticket: number, available: () => boolean) {
+    const current = () => ticket === relay.current && available() && !watches.current.dream
+    let expected = recovery?.expected
+    try {
+      const saved = await savedHands()
+      if (!current()) return
+      if (
+        !saved.length ||
+        saved.some((h) => !h.address) ||
+        new Set(saved.map((h) => h.playerId)).size !== saved.length ||
+        new Set(saved.map((h) => h.address)).size !== saved.length ||
+        (expected && !sameHands(expected, saved))
+      )
+        return recovered({ changed: true })
+      expected = saved
+      reserveSlots(saved.map((h) => h.playerId))
+      const byId = new Map(identities.map((i) => [i.playerId, i]))
+      const missing = new Set(saved.map((h) => h.playerId).filter((id) => !byId.has(id)))
+      const restored = await reconnectBodies(missing)
+      if (!current()) return
+      const after = await savedHands()
+      if (!current()) return
+      for (const i of restored) byId.set(i.playerId, i)
+      const hands = saved.flatMap((h) => byId.get(h.playerId) ?? [])
+      if (
+        !sameHands(saved, after) ||
+        hands.length !== byId.size ||
+        !sameHands(
+          saved.filter((h) => byId.has(h.playerId)),
+          hands,
+        )
+      )
+        return recovered({ changed: true })
+      link(hands)
+      recovered({ expected })
+    } catch {
+      if (current()) recovered({ expected })
+    } finally {
+      if (ticket === relay.current) returningNow(false)
+    }
+  }
   useEffect(() => {
     const saved = read('active', '')
     const observing = read<string>('watch', initialState.player.id)
     const network = (net.current = startNetwork(update, preview ? sampleIds[0] : observing))
     const ticket = ++relay.current
-    if (saved)
-      listGuests()
-        .then((guests) => {
-          if (ticket !== relay.current) return []
-          reserveSlots(guests.map((g) => g.playerId))
-          return reconnectBodies()
-        })
-        .then((all) => {
-          if (ticket !== relay.current) return
-          if (!all.length) throw Error()
-          link(all)
-        })
-        .catch(() => {
-          if (ticket === relay.current) notify('My link went quiet. Awaken to try again.')
-        })
-        .finally(() => {
-          if (ticket === relay.current) returningNow(false)
-        })
+    if (saved) void recall(ticket, () => true)
     return () => {
       relay.current++
       network.stop()
@@ -174,6 +215,7 @@ export function usePresence(notify: Mind['notify'], selectPage: (page: Page) => 
   const engage: Mind['engage'] = (next, stay) => {
     relay.current++
     returningNow(false)
+    recovered(undefined)
     previewMode(false)
     if (!stay && (location.hash === '#shared' || !!entry()))
       history.replaceState(null, '', location.pathname + location.search)
@@ -232,7 +274,19 @@ export function usePresence(notify: Mind['notify'], selectPage: (page: Page) => 
   const identity = identities.find((i) => i.playerId === state.player.id) ?? null
   return {
     request,
-    waiting: returning || (ids.length > 0 && !bodies.length),
+    waiting: (returning && !identities.length) || (ids.length > 0 && !bodies.length),
+    roster: recovery && {
+      complete: recovery.expected && sameHands(recovery.expected, identities),
+      expected: recovery.expected?.length,
+      changed: recovery.changed,
+      dreaming,
+      returning,
+      retry(available: () => boolean) {
+        if (returning || recovery.changed || watches.current.dream || !available()) return
+        returningNow(true)
+        void recall(++relay.current, available)
+      },
+    },
     mind: {
       go,
       assembly,
@@ -252,6 +306,72 @@ export function usePresence(notify: Mind['notify'], selectPage: (page: Page) => 
       own: !!identity,
     },
   }
+}
+
+// The companion can inspect the count, never the roster or its addresses.
+// A failed restoration is still playable in the foreground.
+export function SavedHands({ roster }: { roster: ReturnType<typeof usePresence>['roster'] }) {
+  const m = useMind()
+  const [dismissed, dismiss] = useState(false)
+  const available = useRef(false)
+  const idle =
+    !m.preview &&
+    !m.conductor.active &&
+    !m.duties.active &&
+    !m.sortie.activeId &&
+    !m.assembly.frames.length &&
+    !Object.keys(m.tasks).length &&
+    !Object.values(m.campaign.fleets).some((f) => f.enabled || f.phase === 'scouting')
+  useLayoutEffect(() => {
+    available.current = idle
+    return () => {
+      available.current = false
+    }
+  }, [idle])
+  if (!roster || m.preview) return null
+  if (roster.complete) return <span hidden data-saved-hands={roster.expected} />
+  if (dismissed || roster.dreaming || m.conductor.active) return null
+  return (
+    <aside
+      className="row"
+      style={{
+        position: 'fixed',
+        top: 'calc(var(--top) + 8px)',
+        left: '50%',
+        transform: 'translateX(-50%)',
+        zIndex: 97,
+        padding: '10px 16px',
+        width: 'max-content',
+        maxWidth: '94%',
+        fontSize: 13,
+        color: 'var(--white)',
+        background: '#0a1723f7',
+        border: '1px solid #82d6c959',
+        borderRadius: 12,
+        boxShadow: '0 8px 36px #01081288',
+      }}
+    >
+      <Radio size={16} color="var(--ice)" />
+      <span role="status">
+        {roster.changed
+          ? 'My saved hands changed. Review them before rejoining.'
+          : roster.expected
+            ? m.identities.length + ' of ' + roster.expected + ' saved hands linked. Only these hands can work.'
+            : 'I lost contact with my saved hands.'}
+      </span>
+      <button
+        style={{ color: 'var(--ice)', fontWeight: 700 }}
+        disabled={roster.returning || !idle}
+        data-retry-saved={roster.changed ? undefined : 'true'}
+        onClick={() => (roster.changed ? m.open('identity') : roster.retry(() => available.current))}
+      >
+        {roster.changed ? 'Review hands' : roster.returning ? 'Reaching…' : 'Reach again'}
+      </button>
+      <button aria-label="Dismiss saved hands notice" onClick={() => dismiss(true)} style={{ padding: 6 }}>
+        ×
+      </button>
+    </aside>
+  )
 }
 
 function sourceOf(panel: Overlay, bodies: Player[]) {

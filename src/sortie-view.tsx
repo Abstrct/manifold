@@ -12,7 +12,7 @@ import './sortie.css'
 type Source = Pick<
   Mind,
   'state' | 'tasks' | 'identities' | 'memories' | 'assembly' | 'preview' | 'save' | 'notify' | 'refresh'
->
+> & { protection: () => Mind['memories'] | undefined }
 type Flight = { task: Task; planet: string; address: string; controller: AbortController }
 const artillery = (p: Player) =>
   p.structs.find((s) => s.locationId === p.fleetId && s.type === 8 && s.ambit === 'land')
@@ -24,7 +24,7 @@ function escortStatus(p: Player) {
   if (gun.hp !== 3) return 'Mobile Artillery damaged'
   return ''
 }
-function unavailable(m: Source, p: Player, planet: string) {
+function unavailable(m: Source | Mind, p: Player, planet: string) {
   const { id } = p,
     owner = m.identities.find((i) => i.playerId === id)
   if (m.preview || !owner || owner.guildId !== p.guildId || !canPatrol(owner))
@@ -51,10 +51,12 @@ function unavailable(m: Source, p: Player, planet: string) {
   if (!p.powerVerified || !(p.capacity - p.load >= 25 + reserveFor(held, id)))
     return 'I need 25 W free after pledges.'
   if (!/^2-[1-9]\d{0,18}$/.test(planet)) return 'Enter the rival planet’s designation.'
+  const protectedHands = 'protection' in m ? m.protection() : m.memories
+  if (!protectedHands) return 'I cannot read my protections.'
   if (
     m.identities.some((i) => i.planetId === planet) ||
     Object.values(m.state.bodies).some((b) => b.planetId === planet) ||
-    m.memories.some((e) => e.planetId === planet && (e.label === 'World · Ally' || e.id.startsWith('born.')))
+    protectedHands.some((e) => e.planetId === planet && (e.label === 'World · Ally' || e.id.startsWith('born.')))
   )
     return 'That world is protected.'
   return ''
@@ -150,7 +152,9 @@ export function useSortie(mind: Source) {
         return latest.current.identities
       },
       get memories() {
-        return latest.current.memories
+        const protections = latest.current.protection()
+        if (!protections) throw Error('I cannot read my protections.')
+        return protections
       },
       observe,
       notify: report,

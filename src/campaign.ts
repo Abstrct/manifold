@@ -21,6 +21,8 @@ import {
   defaultRaidPolicy,
   findTargets,
   inspectRaid,
+  protectedWorld,
+  protectHome,
   raidHold,
   rankTargets,
   recheckTarget,
@@ -64,7 +66,7 @@ type Lesson = RaidLesson & { playerId: string }
 type Source = Pick<
   Mind,
   'state' | 'bodies' | 'identities' | 'memories' | 'tasks' | 'notify' | 'save' | 'refresh' | 'assembly'
->
+> & { protection?: () => Mind['memories'] | undefined }
 type Execute = (
   order: Order,
   description: string,
@@ -73,6 +75,7 @@ type Execute = (
   stillAuthorized: () => boolean,
 ) => Promise<{
   status: 'confirmed' | 'pending' | 'rejected' | 'busy'
+  refused?: true
   height?: number
   message?: string
 }>
@@ -169,6 +172,7 @@ export class CampaignController {
   private searches = new Map<string, Sweep>()
   private searchStarts: number[] = []
   private checking = 0
+  private resolving = new Set<string>()
   private uncertain = new Map<string, number>()
   private searching = 0
   private holdsQueued = false
@@ -396,7 +400,7 @@ export class CampaignController {
           Array.isArray(r.options) &&
           r.options.every((t) => t?.planetId && t.ownerId && Number.isFinite(t.ore)),
       )
-      .slice(0, 48)
+      .filter((r, i) => i < 48 || r.disposition === 'departed' || r.disposition === 'unknown')
       .map((r) => (r.disposition === 'departed' ? { ...r, disposition: 'unknown' } : r))
     if (!Array.isArray(this.lessons)) this.lessons = []
     this.lessons = this.lessons
@@ -431,6 +435,7 @@ export class CampaignController {
   close() {
     for (const s of this.sessions.values()) s.abort.abort()
     this.sessions.clear()
+    this.resolving.clear()
     if (this.war) this.war.active = false
     this.releaseGuard?.()
     this.disperse()
@@ -446,6 +451,8 @@ export class CampaignController {
       armWar: this.armWar,
       breakWar: this.breakWar,
       listenWar: this.listenWar,
+      listenReturn: this.listenReturn,
+      checkingReturn: (key: string) => this.resolving.has(key),
       safeguards: this.safeguards,
       canUndoLesson: this.beforeRule !== undefined,
       canUndoLimit: this.beforeLimit !== undefined,
@@ -606,8 +613,8 @@ export class CampaignController {
       return
     if (target) s.record = entry.id
     const all = [entry, ...this.records.filter((r) => r.id !== entry.id)]
-    // A burst of scans must not evict an expedition still being observed.
-    this.records = all.filter((r, i) => i < 48 || r.disposition === 'departed')
+    // Waiting on a return outlives the display history, including a reload.
+    this.records = all.filter((r, i) => i < 48 || r.disposition === 'departed' || r.disposition === 'unknown')
     if (disposition !== 'hold') write('raidRecords', this.records)
     else if (!this.holdsQueued) {
       // All waiting patrols can observe the same sweep in one turn. Flush
@@ -1082,23 +1089,48 @@ export class CampaignController {
       s.line.phase = 'outbound'
     }
     this.update(id, { phase: 'departing', reason: fresh.reason, target: fresh, targets, since })
-    if (!(await this.send(s, 'move', fresh.planetId, 'Raiding ' + fresh.name))) return
+    if (!(await this.send(s, 'move', fresh.planetId, 'Raiding ' + fresh.name, fresh))) return
     this.update(id, { phase: 'raiding', reason: 'Listening for a signal from ' + fresh.name + '.' })
     await this.observe(s, fresh, Math.max(since, (s.departure ?? 0) - 1))
   }
 
-  private async send(s: Session, kind: 'move' | 'completeRaid', planetId: string, description: string) {
+  private async send(
+    s: Session,
+    kind: 'move' | 'completeRaid',
+    planetId: string,
+    description: string,
+    target: RaidTarget,
+  ) {
     this.current(s)
+    const inspected = this.context(s.id)
     const stillAuthorized = () => {
       const p = this.body(s) // Includes the captured watch, its clock and its scope.
       if (!p) return false
       if (kind === 'move' && planetId === s.home) return true
       if (s.line && (!this.war?.active || this.war.exit || !this.guardReady(this.war))) return false
-      if (kind === 'completeRaid') return p.fleetLocation === planetId && p.fleetStatus === 'away' && !p.visitor
       const ctx = this.context(s.id)
+      // Re-read pins here. A different tab may have added a friend while
+      // this one was waiting for an order, before its storage event arrived.
+      const latest = this.mind.protection ? this.mind.protection() : ctx.memories
+      if (!latest || target.planetId !== planetId || ctx.unavailable || ctx.avoid.includes(planetId)) return false
+      ctx.memories = latest
+      if (protectedWorld(p, target, ctx) || protectHome(p, ctx.policy, ctx.obligations)) return false
+      if (kind === 'completeRaid') {
+        return (
+          p.fleetLocation === planetId &&
+          p.fleetStatus === 'away' &&
+          !p.visitor &&
+          p.powerVerified !== false &&
+          ctx.policy.risk === inspected.policy.risk &&
+          ctx.policy.minOre === inspected.policy.minOre
+        )
+      }
       // The departure already occupies its supply-branch slot.
       return (
-        !raidHold(p, ctx.policy, ctx.obligations) && !instinctHold(this.safeguards.rule, p) && !councilHold(p)
+        !rankTargets(p, [target], ctx)[0]?.blocked &&
+        !raidHold(p, ctx.policy, ctx.obligations) &&
+        !instinctHold(this.safeguards.rule, p) &&
+        !councilHold(p)
       )
     }
     const result = await this.execute({ kind, planetId }, description, s.id, s.abort.signal, stillAuthorized)
@@ -1110,6 +1142,20 @@ export class CampaignController {
         this.amend(s, (r) => ({ ...r, departureHeight: result.height }))
       }
       return true
+    }
+    if (
+      kind === 'move' &&
+      planetId !== s.home &&
+      (result?.status === 'busy' || (result?.status === 'rejected' && result.refused))
+    ) {
+      // Only an unsent or definitely refused departure can release a slot.
+      // A failed completion or recall leaves the earlier departure intact.
+      this.amend(s, (r) => ({
+        ...r,
+        disposition: 'hold',
+        reason: 'This departure was refused. I have no return to count.',
+      }))
+      s.record = undefined
     }
     this.mind.refresh(s.id)
     // Never replay a failed or indeterminate instruction. Only the player
@@ -1208,39 +1254,50 @@ export class CampaignController {
           recall ? 'move' : 'completeRaid',
           recall ? s.home : target.planetId,
           recall ? 'Recalling my fleet' : 'Completing the raid on ' + target.name,
+          target,
         ))
       )
         return
       returning = true
     }
   }
-  // A stopped line has no authority. Reconciliation only reads a confirmed
-  // departure and its matching terminal event; it never creates a session.
+  // The original watch has no remaining authority. A later look can
+  // identify a matching return, but it must not retry, recall or re-arm.
   private listenWar = async (id: string) => {
-    const run = this.war
-    const line = run?.lines.find((l) => l.id === id)
-    const record = this.records.find((r) => r.id === line?.record)
+    const line = this.war?.lines.find((l) => l.id === id)
+    if (line?.record && line.phase === 'unresolved') await this.listenReturn(line.record)
+  }
+  private listenReturn = async (key: string) => {
+    const record = this.records.find((r) => r.id === key)
+    if (!record || record.disposition !== 'unknown' || this.resolving.has(key)) return false
+    const id = record.actor.id
     const owner = this.mind.identities.find((i) => i.playerId === id)
+    const target = record.options.find((t) => t.planetId === record.destination)
+    const run = this.war
+    const line = run?.lines.find((l) => l.record === key)
     if (
-      !run ||
-      !line ||
-      line.phase !== 'unresolved' ||
-      line.listening ||
       !owner ||
-      !record?.departureHeight ||
-      record.actor.id !== id ||
-      record.disposition !== 'unknown' ||
-      record.destination !== line.target.planetId ||
+      !target ||
+      !record.departureHeight ||
+      !Number.isSafeInteger(record.departureHeight) ||
+      record.departureHeight < record.height ||
+      (line &&
+        (line.phase !== 'unresolved' ||
+          line.listening ||
+          line.id !== id ||
+          line.target.planetId !== record.destination)) ||
       this.sessions.has(id)
     )
-      return
+      return false
     const linked = () =>
-      this.war === run &&
+      (!line || this.war === run) &&
       !this.sessions.has(id) &&
+      this.resolving.has(key) &&
       this.records.includes(record) &&
       this.mind.identities.some((i) => i.playerId === id && i.address === owner.address) &&
       this.mind.state.bodyStatus[id] === 'live'
-    line.listening = true
+    if (line) line.listening = true
+    this.resolving.add(key)
     this.render()
     try {
       const p = await readPlayer(id)
@@ -1255,36 +1312,57 @@ export class CampaignController {
         Date.now() - p.observedAt > 90000 ||
         Date.now() < p.observedAt
       )
-        return
+        return false
       const since = Math.max(record.height, record.departureHeight - 1)
-      const result = await inspectRaid(p, line.target, since)
+      const result = await inspectRaid(p, target, since)
       if (
         !linked() ||
+        !Number.isSafeInteger(result.height) ||
         !result.height ||
         result.height <= since ||
+        !Number.isSafeInteger(p.height) ||
         p.height < result.height ||
-        (result.action !== 'won' && result.action !== 'lost' && result.action !== 'withdrew')
+        (result.action !== 'won' && result.action !== 'lost' && result.action !== 'withdrew') ||
+        !Number.isSafeInteger(result.ore) ||
+        result.ore < 0 ||
+        this.records.some(
+          (r) =>
+            r !== record &&
+            r.actor.fleetId === p.fleetId &&
+            (r.report?.height === result.height ||
+              (r.destination === record.destination &&
+                r.time >= record.time &&
+                r.disposition !== 'hold' &&
+                r.disposition !== 'scan' &&
+                r.height < result.height!)),
+        )
       )
-        return
+        return false
       this.recordReturn(
         id,
         record.id,
         p,
-        line.target,
+        target,
         result.action,
         result.ore,
         result.reason,
         result.height,
         result.homeLoss,
       )
-      line.phase = 'returned'
-      line.reason = result.reason
-      line.finished = Date.now()
+      if (line) {
+        line.phase = 'returned'
+        line.reason = result.reason
+        line.finished = Date.now()
+      }
+      return true
     } catch {
-      // No result is evidence of neither victory nor loss.
+      return false
     } finally {
-      line.listening = false
-      if (line.phase === 'unresolved') line.reason = 'Still waiting for a matching return.'
+      if (line) {
+        line.listening = false
+        if (line.phase === 'unresolved') line.reason = 'Still waiting for a matching return.'
+      }
+      this.resolving.delete(key)
       this.render()
     }
   }

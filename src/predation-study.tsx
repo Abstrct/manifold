@@ -86,6 +86,10 @@ export function Study({ b, row, watching }: { b: Being; row: Row; watching: bool
     [note, say] = useState('')
   const base = row.rule
   const scope = history(c.records, row.id)
+  const missing =
+    b.linked && row.source === 'mine'
+      ? c.records.filter((r) => r.actor.id === row.id && r.disposition === 'unknown')
+      : []
   const { trips } = scope
   const proposal = teach(trips, base)
   const versions = c.versions.filter((v) => v.playerId === row.id && v.policy)
@@ -155,6 +159,30 @@ export function Study({ b, row, watching }: { b: Being; row: Row; watching: bool
           <small>In flight</small>
         </div>
       </div>
+      {missing.map((r) => (
+        <div className="be-actions" key={r.id}>
+          <span className="be-small">
+            {at(r.time)} · {r.options.find((o) => o.planetId === r.destination)?.name || 'A lost reading'}
+          </span>
+          {r.departureHeight ? (
+            <button
+              type="button"
+              className="be-button"
+              disabled={!!row.busy || watching || c.checkingReturn(r.id)}
+              onClick={async () => {
+                const found = await c.listenReturn(r.id)
+                m.notify(
+                  found ? 'I remember how this ended.' : 'Still waiting for a matching return. I sent no orders.',
+                )
+              }}
+            >
+              {c.checkingReturn(r.id) ? 'Listening…' : 'Listen for a return'}
+            </button>
+          ) : (
+            <span className="be-small">I lost the departure. I cannot tell how it ended.</span>
+          )}
+        </div>
+      ))}
       <div className="pr-study">
         <section>
           <span className="be-brow">What can I change?</span>

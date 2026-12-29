@@ -362,11 +362,11 @@ function production({
   }
 }
 
-export function readPlayer(playerId: string): Promise<Player> {
-  return profile(playerId)
+export function readPlayer(playerId: string, options?: { requireKnownOre: boolean }): Promise<Player> {
+  return profile(playerId, undefined, options?.requireKnownOre)
 }
 
-async function profile(playerId: string, refresh?: ProfileRefresh): Promise<Player> {
+async function profile(playerId: string, refresh?: ProfileRefresh, requireKnownOre = false): Promise<Player> {
   requireId(playerId, 'player')
   const observedAt = Date.now()
   const {
@@ -376,6 +376,16 @@ async function profile(playerId: string, refresh?: ProfileRefresh): Promise<Play
   } = await get<PlayerData>(`${LCD}/structs/player/${playerId}`)
   if (refresh?.cancelled()) throw new Error('Observation cancelled.')
   if (row.id !== playerId) throw new Error('Unexpected player record.')
+  // A display fallback of zero must never qualify a world for combat.
+  if (requireKnownOre) {
+    const store = grid?.ore
+    if (
+      (typeof store !== 'number' && typeof store !== 'string') ||
+      !/^(0|[1-9]\d{0,15})$/.test(String(store)) ||
+      !Number.isSafeInteger(Number(store))
+    )
+      throw Error('I cannot verify the ore store.')
+  }
   const [planet, fleet, substation, work] = await Promise.all([
     row.planetId ? get<PlanetData>(`${LCD}/structs/planet/${row.planetId}`) : undefined,
     row.fleetId ? get<FleetData>(`${LCD}/structs/fleet/${row.fleetId}`) : undefined,

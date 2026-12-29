@@ -33,7 +33,8 @@ const capacity = (game: Game) => {
     m.sortie.activeId
   )
     return
-  const buffer = Math.max(choice.plan.reserve, row.rule.reserveWatts || 0)
+  const buffer = Math.ceil(Math.max(25, choice.plan.reserve, row.rule.reserveWatts ?? 0))
+  if (!Number.isSafeInteger(buffer)) return
   const pledges = readPledges()
   if (dutyFor(pledges, p.id) || p.capacity - p.load < buffer + reserveFor(pledges, p.id)) return
   const known = read<unknown>('bodyBearings', [])
@@ -48,7 +49,7 @@ const capacity = (game: Game) => {
         (e.playerId === host || (world && e.planetId === world)),
     )
   const available = !!prepare(row, buffer, Date.now()).ready
-  return { p, owner, excluded, other, available }
+  return { p, owner, excluded, other, available, buffer }
 }
 export function DuelView(props: Game) {
   const { b, row } = props
@@ -136,7 +137,7 @@ export function DuelView(props: Game) {
       } else if (kind === 'peer') {
         see(undefined)
         const d = await accept(their, grant.owner, grant.excluded)
-        const rival = await readPlayer(d.host)
+        const rival = await readPlayer(d.host, { requireKnownOre: true })
         const freshHand = fresh()
         if (
           !freshHand.other(d.host, d.world) ||
@@ -157,7 +158,15 @@ export function DuelView(props: Game) {
         const h = fresh()
         if (!h.available || !h.other(bound.host, bound.world) || !bound.current()) throw Error()
         see(undefined)
-        here.current.b.m.sortie.start(h.p, bound.world, undefined, bound)
+        here.current.b.m.sortie.start(
+          h.p,
+          bound.world,
+          undefined,
+          Object.freeze({
+            ...bound,
+            reserve: Math.max(grant.buffer, h.buffer),
+          }),
+        )
       }
     } catch {
       if (pending.current === turn)
@@ -279,7 +288,7 @@ export function DuelView(props: Game) {
                   >
                     Fight one duel
                   </button>
-                  <button className="be-link" onClick={() => see(undefined)}>
+                  <button className="be-link" disabled={active} onClick={() => see(undefined)}>
                     Decline
                   </button>
                 </>

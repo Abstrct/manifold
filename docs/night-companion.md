@@ -10,7 +10,11 @@ Use a Mac with the existing Chorus installation, Google Chrome and the project's
 2. Double-click **Keep Dreaming.command** to grant one eight-hour watch. From Terminal in the project directory, `node scripts/night-companion.mjs --hours 4` selects a different duration. Accepted whole-hour choices are 1, 4, 6, 8, 10 and 12, matching the Dream menu.
 3. Leave Terminal running. An idle-sleep assertion applies only while this watch runs. A closed lid, empty battery or OS restart can still interrupt it.
 
-The launcher waits up to two minutes for the displayed linked roster to answer. It presses **Work & dream** once and checks the saved checkpoint. The [Dream controller](instinct.md#a-production-dream) rotates at most two workers over the first 33 linked hands. It can book and complete extraction or refining and finish existing frames. It cannot start new frames, patrols, fuel burns or replication. A hand with an ambiguous outcome waits for review. Observing more hands never raises the worker limit.
+The launcher waits up to two minutes for every saved hand to reconnect and answer. Manifold checks the original order and identity of each completed hand inside the browser. An unfinished awakening does not count. The companion sees only the count. If a hand is missing, the companion tries **Reach again** once, then waits for the complete list. It cannot start on a smaller group, a changed list, more than 128 hands or an older build without the roster check. Rebuild the local site after updating.
+
+Once every hand answers, the launcher presses **Work & dream** once and checks the saved checkpoint. The [Dream controller](instinct.md#a-production-dream) rotates at most two workers over the first 33 linked hands. It can book and complete extraction or refining and finish existing frames. It cannot start new frames, patrols, fuel burns or replication. A hand with an ambiguous outcome waits for review. Observing more hands never raises the worker limit.
+
+In the ordinary launcher a partial return still lets you play with the hands that answered. Look for the notice showing how many linked. When idle, choose **Reach again** to reconnect just the missing hands and restore their original positions. If the list changed while reconnecting, open **Review hands** to check it. For a private morning you need all the hands in that recording.
 
 ## Wake and hear the night
 
@@ -44,4 +48,4 @@ For an optional read-only desktop view, run `node scripts/night-companion.mjs --
 
 ## Isolated verification
 
-Run `node --test tests/night-companion.spec.mjs` for the synthetic clock, file ownership, privacy and interruption checks. With Chrome installed, `node scripts/night-check.mjs` starts a synthetic 33-hand page, verifies exclusive use of its temporary profile, wakes it early and reopens the same memory as a recent and archived recording. It also checks refusal of public and missing readings. These checks never use the linked installation or issue game orders.
+Run `node --test tests/night-companion.spec.mjs tests/linked-recovery.spec.mjs` for the synthetic clock, restoration, file ownership, privacy and interruption checks. With Chrome installed, `node scripts/night-check.mjs` starts a synthetic 33-hand page, verifies exclusive use of its temporary profile, wakes it early and reopens the same memory as a recent and archived recording. It also checks refusal of public and missing readings. These checks never use the linked installation or issue game orders.

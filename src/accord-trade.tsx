@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { latestParcel } from './accord-inbox'
 import { ArrowRight, ArrowUpRight, RefreshCw } from 'lucide-react'
 import { useMind, type Mind } from './model'
 import { conductRelay } from './orders'
@@ -165,7 +166,17 @@ function status(m: Meter) {
                       : 'I have room to give.'
 }
 
-export default function Trade({ own, quiet, now }: { own: string; quiet: boolean; now: number }) {
+export default function Trade({
+  own,
+  quiet,
+  now,
+  foreground,
+}: {
+  own: string
+  quiet: boolean
+  now: number
+  foreground: boolean
+}) {
   const m = useMind()
   const promises = usePledges()
   const [record, remember] = useState(saved)
@@ -189,8 +200,12 @@ export default function Trade({ own, quiet, now }: { own: string; quiet: boolean
   const [nonce, retry] = useState(0)
   const running = useRef<AbortController | null>(null)
   const alive = useRef(false)
-  const latest = useRef({ m, route, buffer })
-  latest.current = { m, route, buffer }
+  const latest = useRef({ m, route, buffer, foreground })
+  latest.current = { m, route, buffer, foreground }
+  useLayoutEffect(() => {
+    if (!foreground) running.current?.abort()
+    return () => running.current?.abort()
+  }, [foreground])
   const key = [
     route.seller,
     route.buyer,
@@ -234,7 +249,7 @@ export default function Trade({ own, quiet, now }: { own: string; quiet: boolean
     const cancel = new AbortController()
     fail('')
     read(undefined)
-    if (!linked || document.hidden) return
+    if (!linked || !foreground || document.hidden) return
     void inspect(seller!, buyer!, route, buffer, cancel.signal)
       .then((value) => {
         if (!cancel.signal.aborted) read(value)
@@ -243,15 +258,25 @@ export default function Trade({ own, quiet, now }: { own: string; quiet: boolean
         if (!cancel.signal.aborted) fail(pause(error))
       })
     return () => cancel.abort()
-  }, [key, nonce, linked])
+  }, [key, nonce, linked, foreground])
   useEffect(() => {
-    if (!data?.active || busy || document.hidden) return
+    if (!data?.active || busy || !foreground || document.hidden) return
     const tick = window.setTimeout(refresh, 25000)
     return () => window.clearTimeout(tick)
-  }, [data, busy])
+  }, [data, busy, foreground])
 
   async function act(step: Step) {
-    if (!data || !data.actions.includes(step) || !seller || !buyer || lock || running.current || document.hidden)
+    if (
+      !foreground ||
+      latestParcel() ||
+      !data ||
+      !data.actions.includes(step) ||
+      !seller ||
+      !buyer ||
+      lock ||
+      running.current ||
+      document.hidden
+    )
       return
     const begin = Date.now()
     if (begin < data.at || begin - data.at >= 35000) return refresh()
@@ -267,6 +292,8 @@ export default function Trade({ own, quiet, now }: { own: string; quiet: boolean
           when = Date.now()
         return (
           alive.current &&
+          present.foreground &&
+          !latestParcel() &&
           !session.aborted &&
           !document.hidden &&
           when >= begin &&

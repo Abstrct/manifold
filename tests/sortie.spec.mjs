@@ -82,7 +82,10 @@ function scenario() {
       },
     },
     './network': {
-      readPlayer: async (id) => structuredClone(id === home.id ? home : rival),
+      readPlayer: async (id, options) => {
+        if (options?.requireKnownOre && id === now.unknown) throw Error('No ore reading.')
+        return structuredClone(id === home.id ? home : rival)
+      },
       scoutPlanet: async () => structuredClone(world),
     },
     './orders/protocol': {
@@ -116,10 +119,17 @@ function scenario() {
     },
     './orders': {
       followUnresolved: async () => now.unresolved,
-      submitOrderFor: async (id, order, { signal, stillAuthorized }) => {
+      submitOrderFor: async (id, order, { signal, stillAuthorized, recheckPosition }) => {
         assert.equal(id, home.id)
         assert.equal(signal.aborted, false)
         assert.deepEqual([...held], ['echo.fleet.9-1', 'echo.world.2-2', 'echo.duty.1-1'])
+        assert.equal(stillAuthorized(), true)
+        if (order.kind === 'completeRaid') {
+          now.workDone?.()
+          assert.equal(await recheckPosition('afterWork'), true)
+        }
+        now.simulated?.(order)
+        assert.equal(await recheckPosition('afterSimulation'), true)
         if (now.beforeSend) now.beforeSend(order)
         if (stillAuthorized && !stillAuthorized()) throw Error('Stopped before departure.')
         sent.push(order)
@@ -477,6 +487,7 @@ function duelScene() {
   s.now.rival.ore = 0
   s.now.outcome = { ore: 0 }
   s.req.duel = {
+    reserve: 400,
     host: '1-2',
     guest: '1-1',
     guild: '0-2',
@@ -535,4 +546,142 @@ test('only an empty world and the invited pair may take part, with real changes 
     ['move', 'attack', 'move'],
   )
   assert.equal(s.sent.at(-1).planetId, '2-1')
+})
+
+test('duel keeps the selected floor and subtracts new pledges at every action', async () => {
+  for (const id of ['1-1', '1-2']) {
+    const s = duelScene()
+    s.now.unknown = id
+    await assert.rejects(s.sortie(s.req), /ore/)
+    assert.deepEqual(s.sent, [])
+  }
+  for (const reserve of [undefined, NaN, -1, 0, 24, 7000, 400.5]) {
+    const s = duelScene()
+    s.req.duel.reserve = reserve
+    await assert.rejects(s.sortie(s.req))
+    assert.deepEqual(s.sent, [])
+  }
+  for (const kind of ['move', 'attack', 'completeRaid']) {
+    const s = duelScene()
+    s.now.simulated = (o) => {
+      if (o.kind === kind) s.now.pledge = 6300
+    }
+    await assert.rejects(s.sortie(s.req))
+    assert.equal(
+      s.sent.some((o) => o.kind === kind && o.planetId !== '2-1'),
+      false,
+      kind,
+    )
+    if (kind !== 'move') assert.equal(s.sent.at(-1).planetId, '2-1')
+  }
+})
+test('every simulated volley needs the same active guard and position', async () => {
+  for (const change of [
+    (s) => {
+      s.now.unknown = '1-1'
+    },
+    (s) => {
+      s.now.unknown = '1-2'
+    },
+    (s) => {
+      s.now.rival.structs[0].hp = 4
+    },
+    (s) => {
+      s.now.rival.structs[0].id = '5-95'
+    },
+    (s) => {
+      s.now.rival.ore = 1
+    },
+    (s) => {
+      s.now.rival.planetId = '2-52'
+    },
+    (s) => {
+      s.now.rival.guildId = '0-6'
+    },
+    (s) => {
+      s.now.rival.powerVerified = false
+    },
+    (s) => {
+      s.now.home.charge = 0
+    },
+    (s) => {
+      s.now.world.structs.push({ type: 19 })
+    },
+    (s) => {
+      s.now.world.owner = '1-18'
+    },
+    (s) => {
+      s.now.queue = { locationListForward: '9-12' }
+    },
+    (s) => {
+      s.now.world.visitor = '9-14'
+    },
+    (s) => {
+      s.now.home.visitor = '9-18'
+    },
+  ]) {
+    const s = duelScene()
+    s.now.simulated = (o) => {
+      if (o.kind === 'attack') change(s)
+    }
+    await assert.rejects(s.sortie(s.req))
+    assert.deepEqual(
+      s.sent.map((o) => o.planetId),
+      ['2-2', '2-1'],
+      String(change),
+    )
+    assert.equal(s.now.held.size, 0)
+  }
+})
+test('a changed opening after work or simulation prevents completion, with no second attempt', async (t) => {
+  let clock = 100000
+  t.mock.method(Date, 'now', () => clock)
+  for (const phase of ['work', 'finish', 'late permit', 'cancelled', 'return changed']) {
+    const s = duelScene()
+    let finishSimulations = 0
+    s.now.workDone = () => {
+      clock += 20000
+      if (phase === 'work') s.now.rival.ore = 3
+    }
+    s.now.simulated = (o) => {
+      if (o.kind === 'move' && o.planetId === '2-1' && phase === 'return changed')
+        s.now.home.fleetLocation = '2-17'
+      if (o.kind !== 'completeRaid') return
+      finishSimulations++
+      if (phase === 'cancelled') s.cancel.abort()
+      if (phase === 'finish' || phase === 'return changed') s.now.rival.ore = 3
+    }
+    s.now.beforeSend = (o) => {
+      if (o.kind === 'completeRaid' && phase === 'late permit') clock += 12000
+    }
+    await assert.rejects(s.sortie(s.req))
+    assert.equal(finishSimulations, phase === 'work' ? 0 : 1)
+    assert.equal(s.sent.filter((o) => o.kind === 'completeRaid').length, 0)
+    assert.equal(
+      s.sent.filter((o) => o.planetId === '2-1').length,
+      ['cancelled', 'return changed'].includes(phase) ? 0 : 1,
+    )
+    assert.equal(s.now.held.size, 0)
+  }
+  const safe = duelScene()
+  safe.now.workDone = () => {
+    clock += 20000
+  }
+  await safe.sortie(safe.req)
+  assert.equal(safe.sent.at(-1).kind, 'completeRaid')
+})
+test('a stale departure or missing invitation between simulation and dispatch never moves the fleet', async (t) => {
+  let clock = 110000
+  t.mock.method(Date, 'now', () => clock)
+  for (const mode of ['time', 'invitation', 'reserve', 'backward']) {
+    const s = duelScene()
+    s.now.beforeSend = () => {
+      if (mode === 'time') clock += 12000
+      if (mode === 'backward') clock -= 50
+      if (mode === 'invitation') s.req.duel.current = () => false
+      if (mode === 'reserve') s.now.pledge = 6300
+    }
+    await assert.rejects(s.sortie(s.req))
+    assert.deepEqual(s.sent, [])
+  }
 })

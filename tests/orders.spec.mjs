@@ -363,6 +363,35 @@ test('guest recovery, replicants, authenticated reads and verified order settlem
   assert.equal(await page.evaluate((a) => localStorage.getItem('structs.echo.pending.' + a), first.address), null)
   assert.equal(sends, 4)
 
+  // A failed simulation cannot begin a fresh position read. A negative
+  // reading, late veto or cancellation during a read cannot reach the journal.
+  for (const mode of ['simulation', 'veto', 'abort', 'changed', 'unavailable']) {
+    rejectSimulation = mode === 'simulation'
+    const visited = await page.evaluate(async ([id, mode]) => {
+      const signal = new AbortController()
+      const stages = []
+      let allowed = true
+      try {
+        await api.submitOrderFor(id, { kind: 'activate', structId: '5-14' }, {
+          signal: signal.signal,
+          stillAuthorized: () => allowed,
+          recheckPosition: async (stage) => {
+            stages.push(stage)
+            if (mode === 'abort') signal.abort()
+            if (mode === 'changed') allowed = false
+            if (mode === 'unavailable') throw Error('No observation.')
+            return mode !== 'veto'
+          },
+        })
+        stages.push('sent')
+      } catch { /* held before dispatch */ }
+      return stages
+    }, [first.playerId, mode])
+    assert.deepEqual(visited, mode === 'simulation' ? [] : ['afterSimulation'])
+    assert.equal(sends, 4)
+    assert.equal(await page.evaluate((a) => localStorage.getItem('structs.echo.pending.' + a), first.address), null)
+  }
+
   // Even a signed, fully prepared activation must respect a new promise
   // before crossing the send boundary. Mining must stop before work begins.
   keepDuringSimulation = true

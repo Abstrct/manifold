@@ -12,6 +12,8 @@ test('standing raid orders stay scoped to each opt-in fleet', async (t) => {
     'strategy.ts': `
       export const defaultRaidPolicy={risk:45,minOre:1,yieldBias:50}
       export const raidHold=p=>p.hold
+      export const protectHome=(_p,_policy,obligations)=>obligations?.duty
+      export const protectedWorld=(_p,t,c)=>c.memories.some(m=>m.label==='World · Ally'&&(m.planetId===t.planetId||m.playerId===t.ownerId))
       export const rankTargets=(p,list,c)=>list.map(t=>({...t,blocked:t.blocked || c.avoid.includes(t.planetId) || t.risk>c.policy.risk || c.lessons.some(l=>l.target.planetId===t.planetId)}))
       export const findTargets=(p,c)=>globalThis.scene.find(p,c)
       export const recheckTarget=(p,target,c)=>globalThis.scene.check(p,target,c)
@@ -254,13 +256,22 @@ test('standing raid orders stay scoped to each opt-in fleet', async (t) => {
   scene.check = (_, target) => target
   // Advancing the wall clock without delivering a timer must still
   // invalidate an outbound order already inside the activity runner.
-  for (const reason of ['watch', 'clock']) {
+  for (const reason of ['watch', 'clock', 'ally', 'storage', 'lost']) {
     const gate = Promise.withResolvers()
     let permit,
       signal,
       allowed = true
     const pilot = new CampaignController(
-      { ...mind, notify() {} },
+      {
+        ...mind,
+        protection: () =>
+          allowed || reason === 'watch'
+            ? memories
+            : reason === 'lost'
+              ? undefined
+              : [{ label: 'World · Ally', ...(reason === 'ally' ? { planetId: '2-8' } : { playerId: '1-8' }) }],
+        notify() {},
+      },
       async (_order, _name, _id, abort, stillAuthorized) => {
         permit = stillAuthorized
         signal = abort
@@ -269,11 +280,13 @@ test('standing raid orders stay scoped to each opt-in fleet', async (t) => {
       },
       () => {},
     )
-    pilot.view().start(one, { tag: 'watch', until: now + 60000, reserve: 0, permits: () => allowed })
+    pilot
+      .view()
+      .start(one, { tag: 'watch', until: now + 60000, reserve: 0, permits: () => reason !== 'watch' || allowed })
     await flush()
     assert.equal(permit(), true)
-    if (reason === 'watch') allowed = false
-    else now += 60000
+    if (reason === 'clock') now += 60000
+    else allowed = false
     assert.equal(signal.aborted, false)
     assert.equal(permit(), false)
     gate.resolve()
@@ -281,6 +294,38 @@ test('standing raid orders stay scoped to each opt-in fleet', async (t) => {
     pilot.close()
     await flush()
     scene.storage.clear()
+  }
+  for (const step of ['finish', 'recall']) {
+    let permitted
+    const gate = Promise.withResolvers()
+    let ally = false
+    planned[one] = [step]
+    const pilot = new CampaignController(
+      { ...mind, protection: () => (ally ? [{ label: 'World · Ally', planetId: '2-8' }] : []), notify() {} },
+      async (order, _name, _id, _abort, stillAuthorized) => {
+        if (order.kind === 'move' && order.planetId !== a.planetId) {
+          move(a, order.planetId)
+          return { status: 'confirmed', height: 101 }
+        }
+        permitted = stillAuthorized
+        await gate.promise
+        return { status: 'busy' }
+      },
+      () => {},
+    )
+    pilot.view().start(one)
+    await flush()
+    await advance()
+    assert.equal(permitted(), true)
+    ally = true
+    assert.equal(permitted(), step === 'recall')
+    gate.resolve()
+    await flush()
+    assert.equal(pilot.view().records[0].disposition, 'unknown')
+    pilot.close()
+    await flush()
+    scene.storage.clear()
+    move(a)
   }
   for (const failure of ['rejected', 'pending', 'busy', 'unknown']) {
     const pilot = create()
@@ -294,10 +339,52 @@ test('standing raid orders stay scoped to each opt-in fleet', async (t) => {
     assert.equal(notices.length, 1, 'unresolved failure should surface once')
     notices.length = 0
     assert.equal(pilot.view().fleets[one].enabled, false)
+    assert.equal(pilot.view().records[0].disposition, failure === 'busy' ? 'hold' : 'unknown')
     assert.equal(pilot.view().lessons.length, 0)
     assert.equal(held.size, 0)
   }
   move(a)
+  // An interrupted patrol outlives a full page of newer observations.
+  // Recovery requires a matching destination, a verified departure and
+  // a later return. It never calls the executor or learns a result twice.
+  const priorRecord = scene.storage.get('raidRecords')[0]
+  const unconfirmed = {
+    ...priorRecord,
+    time: priorRecord.time - 5000,
+    id: 'unconfirmed',
+    disposition: 'unknown',
+    departureHeight: undefined,
+  }
+  const gaps = Array.from({ length: 55 }, (_, i) => ({ ...priorRecord, id: 'hold.' + i, disposition: 'hold' }))
+  const departure = { ...priorRecord, id: 'opening', disposition: 'departed', height: 100, departureHeight: 101 }
+  scene.storage.set('raidRecords', [...gaps, unconfirmed, departure])
+  const savedCheck = scene.inspect
+  scene.inspect = (_p, target, since) => {
+    assert.equal(target.planetId, departure.destination)
+    assert.equal(since, 100)
+    return { action: 'won', height: 106, ore: 2, reason: 'Returned' }
+  }
+  const waiting = create()
+  const beforeRecheck = orders.length
+  assert.equal(waiting.view().records.length, 50)
+  assert.equal(waiting.view().records.at(-1).disposition, 'unknown')
+  a.observedAt = now
+  assert.equal(await waiting.view().listenReturn(unconfirmed.id), false)
+  assert.equal(await waiting.view().listenReturn(departure.id), false)
+  a.height = 108
+  assert.deepEqual(
+    await Promise.all([waiting.view().listenReturn(departure.id), waiting.view().listenReturn(departure.id)]),
+    [true, false],
+  )
+  assert.equal(waiting.view().lessons.length, 1)
+  assert.equal(waiting.view().lessons[0].ore, 2)
+  assert.equal(await waiting.view().listenReturn(departure.id), false)
+  assert.equal(orders.length, beforeRecheck)
+  waiting.close()
+  scene.inspect = savedCheck
+  a.height = 100
+  delete a.observedAt
+  scene.storage.clear()
   const cautious = create()
   cautious.view().configure(one, { risk: 0 })
   const before = scans

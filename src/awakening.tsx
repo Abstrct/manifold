@@ -6,7 +6,7 @@ import { defaults, sound } from './hearing'
 import { read, write } from './model'
 import './awakening.css'
 
-type Props = { replay: boolean; finish: (listen: boolean) => void }
+type Props = { replay: boolean; finish: (listen: boolean, muted: boolean) => void }
 type Phase = 'ready' | 'playing' | 'paused'
 
 export function Awakening({ replay, finish }: Props) {
@@ -42,7 +42,7 @@ export function Awakening({ replay, finish }: Props) {
     ticket.current++
     audio.current?.pause()
     if (mix.haptics) navigator.vibrate?.(0)
-    finish(heard && !settings.current.muted && !silent)
+    finish(heard && !settings.current.muted && !silent, settings.current.muted)
   }
   function pause() {
     ticket.current++

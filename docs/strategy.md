@@ -64,3 +64,9 @@ History stays local to the browser. Storage loss, separate devices, interrupted 
 ## Offline regression
 
 Run `node --test tests/strategy.spec.mjs tests/campaign.spec.mjs tests/raid-log.spec.mjs tests/campaign-scale.spec.mjs`. The fixtures exercise 32 concurrent patrols, competing claims, shared discovery and backoff, expiry during preflight, changed authorization and pledges, frozen alternatives, three distinct policies, partial yield, home damage and unreadable reports. No live orders are sent.
+
+## Keeping a promise through the night
+
+World and Circle protections live separately from rolling observations in this browser. Before a departure or completing a raid the fleet checks the latest protected players and worlds again, including a promise made in a different tab. A homeward recall can still proceed. Clearing the profile also clears the promises.
+
+In **Hunt → Lessons**, **Listen for a return** checks an unresolved patrol after an interruption. It needs the original departure, the same hand and fleet at home and a later matching report. The check cannot launch or recall a fleet. An unknown result stays outside the lessons even when newer observations fill the display history.

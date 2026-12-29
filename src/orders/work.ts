@@ -10,6 +10,9 @@ export interface Progress {
   // Bounded automatic orders can expire while the browser is suspended.
   // Check synchronously before signing and at the final send boundary.
   stillAuthorized?: () => boolean
+  // A scoped sortie may require fresh observations after long work and
+  // simulation. This additional veto cannot replace the synchronous guard.
+  recheckPosition?: (stage: 'afterWork' | 'afterSimulation') => Promise<boolean>
 }
 type Work = { challenge: string; limit: string }
 

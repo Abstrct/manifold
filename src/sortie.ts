@@ -14,11 +14,16 @@ export type Sortie = {
   signal: AbortSignal
   // Bind a selected Hunt sighting to that rival, even if the world changes hands.
   sight?: { owner: string; guild: string; minimum: number; reserve: number }
-  duel?: DuelPact
+  duel?: DuelPact & { readonly reserve: number }
   observe?: (step: Report) => void
   notify: (label: string, detail: string, height: number) => void
 }
 type Position = { home: Player; rival: Player; world: Planet; observedAt: number }
+type Guard = {
+  stillAuthorized: () => boolean
+  recheckPosition: (stage: 'afterWork' | 'afterSimulation') => Promise<boolean>
+}
+const recent = (at: number, now = Date.now()) => now >= at && now - at < 12000
 const ship = (p: Player) => p.structs.find((s) => s.locationId === p.fleetId && s.type === 1)
 const escort = (p: Player) =>
   p.structs.find(
@@ -47,6 +52,8 @@ export function checkLine(
   if (
     d &&
     (!d.current() ||
+      !Number.isSafeInteger(d.reserve) ||
+      d.reserve < 25 ||
       s.sight ||
       d.host !== e.id ||
       d.guest !== p.id ||
@@ -55,6 +62,8 @@ export function checkLine(
       d.fleet !== e.fleetId ||
       (guard && guard.id !== d.ship) ||
       e.ore !== 0 ||
+      !e.powerVerified ||
+      !(e.capacity >= e.load) ||
       e.mine.online !== false ||
       e.refine.online !== false ||
       e.structs.some((u) => u !== guard) ||
@@ -157,14 +166,20 @@ export async function sortie(s: Sortie) {
   const start = Date.now()
   const id = actor.id
   let confirmedAt = 0
-  const sense = async (): Promise<Position> => {
+  const combatant = (who: string) => readPlayer(who, { requireKnownOre: true })
+  const sense = async (known?: string): Promise<Position> => {
     signal.throwIfAborted()
     const began = Date.now()
-    const [home, world] = await Promise.all([readPlayer(id), scoutPlanet(planet)])
-    const rival = await readPlayer(world.owner)
+    const [home, world, other] = await Promise.all([
+      combatant(id),
+      scoutPlanet(planet),
+      known ? combatant(known) : undefined,
+    ])
+    signal.throwIfAborted()
+    const rival = other ?? (await combatant(world.owner))
     signal.throwIfAborted()
     if (
-      Date.now() - began > 12000 ||
+      !recent(began) ||
       Math.abs(home.height - rival.height) > 5 ||
       !Number.isSafeInteger(home.height) ||
       !Number.isSafeInteger(rival.height) ||
@@ -175,12 +190,30 @@ export async function sortie(s: Sortie) {
     return { home, rival, world, observedAt: began }
   }
   let uncertain = false
-  const order = async (cmd: Order, what: string, permitted?: () => boolean) => {
+  const order = async (cmd: Order, what: string, guard: Guard) => {
     signal.throwIfAborted()
     // If the sender throws after dispatch we cannot tell whether the fleet
     // acted. An explicit refusal is the only failure safe to follow by recall.
     uncertain = true
-    const receipt = await submitOrderFor(id, cmd, { signal, stillAuthorized: permitted })
+    const receipt = await submitOrderFor(id, cmd, {
+      signal,
+      stillAuthorized: () => {
+        const allowed = guard.stillAuthorized()
+        if (!allowed) uncertain = false
+        return allowed
+      },
+      recheckPosition: async (stage) => {
+        // This callback only runs before sending. A veto here is a known
+        // refusal. A failed or missing response after dispatch stays uncertain.
+        try {
+          if (!(await guard.recheckPosition(stage))) hold('The position changed before I could act.')
+          return true
+        } catch (error) {
+          uncertain = false
+          throw error
+        }
+      },
+    })
     if (
       receipt.status !== 'confirmed' ||
       !receipt.height ||
@@ -198,7 +231,8 @@ export async function sortie(s: Sortie) {
   const reserveLost = (p: Player) => {
     const pledges = readPledges()
     return (
-      dutyFor(pledges, id) || p.capacity - p.load < Math.max(25, s.sight?.reserve ?? 0) + reserveFor(pledges, id)
+      dutyFor(pledges, id) ||
+      p.capacity - p.load < Math.max(25, s.sight?.reserve ?? 0, s.duel?.reserve ?? 0) + reserveFor(pledges, id)
     )
   }
   async function run() {
@@ -212,15 +246,49 @@ export async function sortie(s: Sortie) {
       artillery = escort(home)!
     if (reserveLost(home)) hold('I cannot keep the promised reserve.')
     const lock = { id: rival.id, guild: rival.guildId, flag: flag.id, fleet: rival.fleetId }
-    const authorized = (pos: Position, away: boolean) => () =>
-      !signal.aborted &&
-      Date.now() >= pos.observedAt &&
-      Date.now() - start < 8 * 60000 &&
-      !checkLine(s, pos, away, lock) &&
-      !reserveLost(pos.home)
+    const clearLine = async (p: Player) => {
+      const { Fleet: f } = await lcd<{
+        Fleet: { id: string; owner: string; locationId: string; locationListForward: string; status: string }
+      }>('/structs/fleet/' + p.fleetId)
+      if (
+        f.owner !== id ||
+        f.id !== p.fleetId ||
+        f.locationId !== planet ||
+        f.locationListForward !== '' ||
+        f.status !== 'away'
+      )
+        hold('My firing line is obstructed.')
+    }
+    function authorized(first: Position, away: boolean): Guard {
+      let position = first
+      const hull = ship(first.rival)?.hp
+      const open = (pos: Position) =>
+        !signal.aborted &&
+        Date.now() >= pos.observedAt &&
+        Date.now() - start < 8 * 60000 &&
+        !checkLine(s, pos, away, lock) &&
+        !reserveLost(pos.home) &&
+        ship(pos.rival)?.hp === hull &&
+        (!away || hull === undefined || (Number.isSafeInteger(pos.home.charge) && pos.home.charge >= 5))
+      return {
+        stillAuthorized: () => recent(position.observedAt) && open(position),
+        async recheckPosition(stage) {
+          if (!open(position)) return false
+          // Fast work goes straight to simulation. Refresh exactly once
+          // afterwards and never poll or retry a failed safety reading.
+          if (stage === 'afterWork' && Date.now() - position.observedAt < 7000) return true
+          const next = await sense(lock.id)
+          if (!open(next) || next.home.height < position.home.height || next.rival.height < position.rival.height)
+            return false
+          if (away && hull !== undefined) await clearLine(next.home)
+          position = next
+          return recent(position.observedAt) && open(position)
+        },
+      }
+    }
     const checkApproach = (pos: Position) => {
       signal.throwIfAborted()
-      if (Date.now() - pos.observedAt > 12000 || Date.now() - start >= 8 * 60000) hold('I need a fresh reading.')
+      if (!recent(pos.observedAt) || Date.now() - start >= 8 * 60000) hold('I need a fresh reading.')
       const stop = checkLine(s, pos, true, lock)
       if (stop || reserveLost(pos.home)) hold(stop || 'A promise needs me at home.')
     }
@@ -254,7 +322,7 @@ export async function sortie(s: Sortie) {
     try {
       while (Date.now() - start < 8 * 60000) {
         await delay(2400)
-        const pos = await sense()
+        const pos = await sense(lock.id)
         const { home: p, rival: e } = pos
         if (sameFleet(s, p) && onStation(p)) {
           finished = true
@@ -277,17 +345,7 @@ export async function sortie(s: Sortie) {
             notify('Waiting', 'Recharging the artillery.', p.height)
             continue
           }
-          const { Fleet: f } = await lcd<{
-            Fleet: { id: string; owner: string; locationId: string; locationListForward: string; status: string }
-          }>('/structs/fleet/' + p.fleetId)
-          if (
-            f.owner !== id ||
-            f.id !== p.fleetId ||
-            f.locationId !== planet ||
-            f.locationListForward !== '' ||
-            f.status !== 'away'
-          )
-            hold('My firing line is obstructed.')
+          await clearLine(p)
           // An ally mark or a guild commitment can change while the last
           // observation is in flight. Recheck both at the order boundary.
           checkApproach(pos)
@@ -335,16 +393,29 @@ export async function sortie(s: Sortie) {
       }
     } finally {
       if (!finished && !uncertain && !signal.aborted) {
-        const current = await readPlayer(id)
-        if (
-          current.fleetStatus === 'away' &&
-          sameFleet(s, current) &&
-          current.powerVerified &&
-          current.capacity >= current.load &&
-          ship(current)?.online &&
-          current.fleetLocation === planet
-        )
-          await order({ kind: 'move', planetId: home.planetId }, 'Recalled to ' + home.planetName + '.')
+        let observedAt = Date.now(),
+          current = await readPlayer(id)
+        const returning = () =>
+          !!(
+            !signal.aborted &&
+            recent(observedAt) &&
+            current.fleetStatus === 'away' &&
+            sameFleet(s, current) &&
+            current.powerVerified &&
+            current.capacity >= current.load &&
+            ship(current)?.online &&
+            ship(current)?.id === ship(home)?.id &&
+            current.fleetLocation === planet
+          )
+        if (returning())
+          await order({ kind: 'move', planetId: home.planetId }, 'Recalled to ' + home.planetName + '.', {
+            stillAuthorized: returning,
+            recheckPosition: async () => {
+              observedAt = Date.now()
+              current = await readPlayer(id)
+              return returning()
+            },
+          })
       }
     }
     for (let i = 0; i < 7; i++) {

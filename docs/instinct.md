@@ -31,6 +31,8 @@ Reserve protection comes first. Inside the last ten minutes of a window, a parti
 
 Both Instinct and a production Dream can retry an interrupted pair of independent checks twice per rig turn. The waits are at least six and twelve seconds, and each retry needs more than 45 seconds left on that duty. A read can recover while the local hand stays in contact. Losing the hand during active work, a changed booking, an uncertain receipt or an absent independent credit stops that turn for review. No sent order is repeated to settle uncertainty.
 
+When a response is slow, Manifold can check the same order five more times, waiting 3.5 seconds before each check. A late confirmation or refusal closes only its matching local record under that hand's lock. A confirmed activation can then proceed to the ordinary independent booking checks. An unavailable lock, a newer record or missing evidence keeps the affected hand waiting for review.
+
 If the independent check already confirmed credit but the local display lags, the hand waits for the matching credit or a fresh later window. Other hands can use its worker. After 45 seconds this hand asks for updates less often. The original attempt stays spent. A new turn cannot begin on this hand until the readings agree or the window changes.
 
 The watch scheduler requests at most two profile refreshes per pulse, prioritizing active hands before rotating through the rest. A busy profile needs a refresh at 60 seconds and an idle one at 90 seconds. When the next turn is ready, a profile at least 75 seconds old waits for a fresher reading. A missing or stale profile can be requested once per minute per hand. These limits apply to the scheduler. Individual duty checks and ordinary observation are separate.

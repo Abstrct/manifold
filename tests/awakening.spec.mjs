@@ -185,6 +185,20 @@ test('Escape from a fresh title enters Other silently without creating a profile
   assert.equal(await page.getByTitle('Toggle sound [M]').getAttribute('aria-pressed'), 'false')
 })
 
+test('Explicit opening mute keeps Other quiet until I choose sound', async (t) => {
+  const { page, ready, other, choose } = await opening(t)
+  await ready()
+  await choose('Mute opening')
+  await page.keyboard.press('Escape')
+  await other()
+  await page.locator('.ot-play').click()
+  await page.locator('.ot[data-mode=live]').waitFor()
+  const sound = page.getByTitle('Toggle sound [M]')
+  assert.equal(await sound.getAttribute('aria-pressed'), 'false')
+  await page.keyboard.press('m')
+  await page.getByTitle('Toggle sound [M]').and(page.locator('[aria-pressed=true]')).waitFor()
+})
+
 test('On a phone, Other and a direct life link offer enrollment without sending an order', async (t) => {
   const { page, other, unlinked } = await opening(t, '#other', true)
   await other()

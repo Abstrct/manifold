@@ -229,6 +229,7 @@ function fixture(options = {}) {
   let now = 1_800_000_000_000,
     minutes = 480,
     phase = 'evening',
+    missing = !!options.missing,
     dark = false,
     steps = 0,
     night
@@ -300,11 +301,30 @@ function fixture(options = {}) {
     locator(selector) {
       if (selector === '.dream[data-private="true"]') return page
       if (selector === '.dream[data-private="true"][data-phase="evening"]') return page
+      if (selector === '[data-saved-hands]')
+        return {
+          count: () => (missing || options.legacy ? 0 : 1),
+          getAttribute: () => (options.mismatch || (options.changed && actions.includes('awake')) ? '34' : '33'),
+        }
+      if (selector === 'button[data-retry-saved="true"]')
+        return {
+          isVisible: () => missing,
+          isEnabled: () => !options.busy,
+          click: () => {
+            actions.push('Reach again')
+            if (options.recover) missing = false
+          },
+        }
       if (selector === '.dm-black[data-private="true"][aria-label="Reveal Dreaming"]')
         return page.getByRole('button', { name: 'Reveal Dreaming', exact: true })
       if (selector === '.dm-kicker')
         return {
-          textContent: () => (options.partial ? '32 / 33 in reach · My hands' : ' 33 / 33 in reach · My hands'),
+          textContent: () =>
+            missing
+              ? '32 / 32 in reach · My hands'
+              : options.partial
+                ? '32 / 33 in reach · My hands'
+                : ' 33 / 33 in reach · My hands',
         }
       assert.equal(selector, '.dream[data-private="true"][data-phase="dawn"]')
       return { waitFor: () => assert.equal(phase, 'dawn') }
@@ -373,11 +393,26 @@ test('manual wake saves early. A stop before launch leaves the work button untou
   assert.deepEqual(stopped.actions, [])
 })
 test('a public view, busy watch, partial roster or previous unfinished Dream cannot be granted', async () => {
-  for (const option of ['public', 'busy', 'partial', 'prior']) {
+  for (const option of ['public', 'busy', 'partial', 'prior', 'mismatch', 'legacy']) {
     const h = fixture({ [option]: true })
     await assert.rejects(h.run)
     assert.deepEqual(h.actions, [])
   }
+})
+test('a partial reconnect gets one read-only retry, never a grant on 32 of 32 reachable survivors', async () => {
+  const h = fixture({ missing: true })
+  await assert.rejects(h.run, /every linked hand/)
+  assert.deepEqual(h.actions, ['Reach again'])
+  const blocked = fixture({ missing: true, busy: true })
+  await assert.rejects(blocked.run)
+  assert.deepEqual(blocked.actions, [])
+  const retry = fixture({ missing: true, recover: true })
+  await retry.run()
+  assert.deepEqual(retry.actions, ['Reach again', 'awake', 'Work & dream', 'Go dark', 'Reveal Dreaming'])
+  assert.equal(retry.reports.at(-1).totals.hands, 33)
+  const changed = fixture({ changed: true })
+  await assert.rejects(changed.run, /linked hands changed/)
+  assert.deepEqual(changed.actions, ['awake'])
 })
 test('lost storage, page failure, clock movement, stale checkpoints and app interruptions never restart a watch', async () => {
   for (const option of [

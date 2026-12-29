@@ -38,6 +38,8 @@ When a sweep shows a lone Command Ship, scroll below the matrix. **Form land art
 
 The one-visit instruction binds the hand, rival, guild, world and minimum ore to the sighting. Manifold rechecks them with each new position and on the way to sending each shot. Only one intact land guard, 25 shield and no additional defenses qualify. Fire stops after three volleys. If a ship endures longer or another presence obstructs the line, a clear, still-cancellable flight can turn home. An uncertain order or a canceled watch needs a fresh fleet reading before further action. **Stop sortie** and **Shift + X** stop unsent work. They cannot erase a shot or guarantee a fleet returns.
 
+The same checks apply to an invited duel. The protected power floor stays with the hand throughout the encounter. New pledges add to that reserve. An unknown ore balance on either side closes the line. Manifold checks the two fleets and the world again after preparing each move, volley or completion. A reading twelve seconds old cannot authorize an action. If a change blocks a shot before it leaves, a fresh homeward route may still let the fleet return. A missing response after sending leaves the outcome unresolved.
+
 ## The first scar
 
 [Play in Hunt](https://manifold.you/#predation) · [Listen in stereo](first-scar.mp3) · [Evidence](becoming-live.md)

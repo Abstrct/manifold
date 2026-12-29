@@ -61,7 +61,7 @@ test('all bodies share one clock and stream, with independent profiles and lifet
     delete globalThis.mockConnect
   })
 
-  const { startNetwork } = await import(
+  const { startNetwork, readPlayer } = await import(
     'data:text/javascript;base64,' + Buffer.from(chunk.code).toString('base64')
   )
   const unavailable = new Set(['1-3'])
@@ -217,4 +217,22 @@ test('all bodies share one clock and stream, with independent profiles and lifet
   await flush()
   assert.equal(state, last)
   assert.equal(subscriptions.size, 0)
+  await t.test(
+    'combat requires an explicit, whole ore balance while ordinary observation remains available',
+    async () => {
+      const strict = () => readPlayer('1-10', { requireKnownOre: true })
+      assert.equal((await readPlayer('1-10')).ore, 0)
+      await assert.rejects(strict(), /verify the ore store/)
+      for (const ore of ['', '0.0', null, false, [], [0], '00', 'NaN', '-1', '1e2', '9007199254740992', 0.5]) {
+        data['1-10'] = { ore }
+        await assert.rejects(strict(), /verify the ore store/)
+      }
+      for (const ore of [0, '0', 1, '23']) {
+        data['1-10'] = { ore }
+        const prior = calls.length
+        assert.equal((await strict()).ore, Number(ore))
+        assert.equal(calls.length, prior + 1)
+      }
+    },
+  )
 })

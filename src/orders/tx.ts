@@ -209,10 +209,17 @@ export async function submit(
   signal: AbortSignal,
   progress?: Progress['onProgress'],
   stillAuthorized?: Progress['stillAuthorized'],
+  recheckPosition?: Progress['recheckPosition'],
 ) {
   function check() {
     signal.throwIfAborted()
     if (stillAuthorized !== undefined && stillAuthorized() !== true) throw Error('Automatic order expired.')
+  }
+  async function renew(stage: 'afterWork' | 'afterSimulation') {
+    signal.throwIfAborted()
+    if (!stillAuthorized || !recheckPosition || (await recheckPosition(stage)) !== true)
+      throw Error('Position changed.')
+    check()
   }
   check()
   const key = 'structs.echo.pending.' + device.address
@@ -229,7 +236,9 @@ export async function submit(
       ? await doWork(order, owner, signal, progress)
       : undefined
   signal.throwIfAborted()
+  if (work && recheckPosition) await renew('afterWork')
   const { latest, timeoutHeight, journal, encoded } = await prepare(device, message(owner, order, work), check)
+  if (recheckPosition) await renew('afterSimulation')
   const [current, now] = await Promise.all([authority(device, owner, order), height()])
   if (now < latest || now >= timeoutHeight) throw new Error('Order expired.')
   if (owner.planetId !== current.planetId || owner.fleetId !== current.fleetId) throw new Error('Target changed.')

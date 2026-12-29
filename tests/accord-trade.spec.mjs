@@ -66,7 +66,7 @@ const fixture = `
         <div className="be-top">MANIFOLD</div>
         <div className="be-scroll"><section className="ac-room ac-compact">
           <header><h2>Accord</h2><nav><button aria-pressed="true">Trade</button></nav></header>
-          <Trade own="1-51" now={Date.now()} quiet />
+          <Trade own="1-51" now={Date.now()} quiet foreground={!spec.meet} />
         </section></div></div></MindContext.Provider>)
     }
     window.render=render
@@ -640,6 +640,24 @@ test('a bounded, isolated trade between two controlled hands', async (t) => {
     await click(reserve)
     await find('I stopped.')
     assert.deepEqual(s.sent, [])
+    s.afterSimulation = async () =>
+      page.evaluate(async () => {
+        window.knobs.meet = true
+        window.render()
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+      })
+    await click(reserve)
+    await page.waitForFunction(
+      () =>
+        window.knobs.meet &&
+        !Array.from(document.querySelectorAll('button')).some((e) => e.textContent.includes('Set aside')),
+    )
+    await find('I stopped.')
+    assert.deepEqual(s.sent, [])
+    await page.evaluate(() => {
+      window.knobs.meet = false
+      window.render()
+    })
     s.afterSimulation = null
     await click(reserve)
     await button(shape).waitFor()
@@ -710,6 +728,38 @@ test('a bounded, isolated trade between two controlled hands', async (t) => {
     assert.doesNotMatch(body, /chain|transaction|block|address|hash|ualpha|testnet|server|https:|signature/i)
     assert.deepEqual(s.errors, [])
   })
+  await t.test(
+    'opening Meet between purchase and connection leaves delivery for an explicit choice',
+    async (sub) => {
+      const { s, boot, page, button, find, click } = await setup(browser, files, sub)
+      await boot()
+      for (const name of [reserve, shape, offer, invite]) await click(name)
+      s.afterSimulation = async (command) => {
+        if (command !== 'SubstationAllocationConnect') return
+        await page.evaluate(async () => {
+          window.knobs.meet = true
+          window.render()
+          await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+        })
+      }
+      await click(buy)
+      await find('I stopped.')
+      assert.deepEqual(s.sent, names.slice(0, 5))
+      assert.equal(s.attached, undefined)
+      s.afterSimulation = null
+      await page.evaluate(() => {
+        window.knobs.meet = false
+        window.render()
+      })
+      await button(deliver).waitFor()
+      assert.equal(await button(buy).count(), 0)
+      assert.deepEqual(s.sent, names.slice(0, 5))
+      await click(deliver)
+      await find('I feel both ends.')
+      assert.deepEqual(s.sent, names.slice(0, 6))
+      assert.deepEqual(s.errors, [])
+    },
+  )
   await t.test('a lost purchase is recovered only by a witnessed result, never purchased again', async (sub) => {
     const { s, boot, page, button, find, click } = await setup(browser, files, sub)
     await boot()

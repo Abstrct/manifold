@@ -23,9 +23,9 @@ import { Awakening } from './awakening'
 import { ManifoldBrand } from './brand'
 import { Consciousness } from './mind'
 import { Dust, Wave } from './senses'
-import type { NetworkEvent } from './network'
+import { useMemories } from './use-memories'
 import { pages, type Page, type Mind, MindContext, read, write, num, useMind } from './model'
-import { Address, usePresence } from './presence'
+import { Address, usePresence, SavedHands } from './presence'
 import { useCampaign } from './campaign'
 import { useActivities } from './activities'
 import { sound, defaults, type Mix } from './hearing'
@@ -65,10 +65,9 @@ const syncText = {
   stale: 'Signal fading',
   live: 'Synchronized',
 }
-function App({ replay, listen }: { replay: () => void; listen: boolean }) {
+function App({ replay, listen, muted }: { replay: () => void; listen: boolean; muted: boolean }) {
   const [waking, wake] = useState(listen)
   const [page, setPage] = useState<Page>('Mind')
-  const [memories, setMemories] = useState<NetworkEvent[]>(() => read('memories', []))
   const [message, setMessage] = useState('')
   const [focused, setFocus] = useState(false)
   const [full, setFull] = useState(false)
@@ -81,18 +80,12 @@ function App({ replay, listen }: { replay: () => void; listen: boolean }) {
     setMessage(text)
     timer.current = window.setTimeout(() => setMessage(''), 4700)
   }, [])
-  const save = useCallback((event: NetworkEvent) => {
-    setMemories((entries) => {
-      const next = [event, ...entries.filter((a) => a.id !== event.id)].slice(0, 300)
-      write('memories', next)
-      return next
-    })
-  }, [])
+  const { memories, save, protection } = useMemories(notify)
   const selectPage = useCallback((target: Page) => {
     setFocus(false)
     setPage(target)
   }, [])
-  const { mind, request, waiting } = usePresence(notify, selectPage)
+  const { mind, request, waiting, roster } = usePresence(notify, selectPage)
   const { panel } = request
   const inner = isInnerRoom(panel)
   const extended =
@@ -128,7 +121,7 @@ function App({ replay, listen }: { replay: () => void; listen: boolean }) {
       sound.play('beat', 0)
   }, [state.height, state.status])
   const mixRef = useRef(mix)
-  const [silenced, silence] = useState(() => !mix.level)
+  const [silenced, silence] = useState(() => muted || !mix.level)
   const patchMix = useCallback(
     (v: Partial<Mix>) => {
       if (v.active !== undefined) silence(!v.active)
@@ -158,10 +151,10 @@ function App({ replay, listen }: { replay: () => void; listen: boolean }) {
   )
   const base = { ...mind, save, notify }
   const { tasks: rawTasks, issue, execute, produce, finish, care, stopAll: halt } = useActivities(base)
-  const sortie = useSortie({ ...base, tasks: rawTasks, memories })
+  const sortie = useSortie({ ...base, tasks: rawTasks, memories, protection })
   const { tasks } = sortie
   const task = tasks[state.player.id] ?? null
-  const campaign = useCampaign({ ...base, tasks, memories }, execute)
+  const campaign = useCampaign({ ...base, tasks, memories, protection }, execute)
   const duties = useDuties({ ...base, tasks, campaign }, produce)
   const pledges = usePledges()
   const chronicle = useContinuity({ ...base, tasks, campaign, duties, memories }, pledges)
@@ -329,6 +322,7 @@ function App({ replay, listen }: { replay: () => void; listen: boolean }) {
   if (isBecoming(panel))
     return (
       <MindContext.Provider value={observed}>
+        <SavedHands roster={roster} />
         <Suspense fallback={<div className="space" />}>
           <Becoming
             key={(ctx.preview ? 'public' : 'linked') + '/' + (ctx.identities[0]?.playerId || 'waiting')}
@@ -343,6 +337,7 @@ function App({ replay, listen }: { replay: () => void; listen: boolean }) {
   if (panel === 'dream')
     return (
       <MindContext.Provider value={observed}>
+        <SavedHands roster={roster} />
         <Suspense fallback={<div className="space" />}>
           <Dream
             key={(ctx.preview ? 'public' : 'linked') + '/' + ctx.identities.map((i) => i.playerId).join('/')}
@@ -363,6 +358,7 @@ function App({ replay, listen }: { replay: () => void; listen: boolean }) {
   }
   return (
     <MindContext.Provider value={observed}>
+      {!panel && <SavedHands roster={roster} />}
       <div className={'app' + (quiet ? ' quiet-motion' : '') + (focused ? ' focus-mode' : '')}>
         <div className="space" />
         <Dust quiet={quiet || inner || extended || panel === 'reach'} />
@@ -720,6 +716,7 @@ function Manifold() {
   const [mounted, mount] = useState(() => !!location.hash && location.hash !== '#awaken')
   const [opening, show] = useState(() => !mounted)
   const [listen, carry] = useState(false)
+  const [muted, mute] = useState(false)
   const prior = useRef(location.hash)
   useEffect(() => {
     function change() {
@@ -733,13 +730,14 @@ function Manifold() {
     window.addEventListener('hashchange', change)
     return () => window.removeEventListener('hashchange', change)
   }, [])
-  function enter(heard: boolean) {
+  function enter(heard: boolean, mutedOpening: boolean) {
     if (!mounted) {
       const own = read('active', '')
       const bearings = read<string[]>('bodyBearings', [])
       const together = !own || (Array.isArray(bearings) && bearings.includes(vela.id))
       prior.current = together ? '#other' : '#mind'
       carry(heard && together)
+      mute(mutedOpening)
       mount(true)
     } else if (location.hash !== '#awaken') prior.current = location.hash
     history.replaceState(null, '', location.pathname + location.search + prior.current)
@@ -747,7 +745,7 @@ function Manifold() {
   }
   return (
     <>
-      {mounted && <App replay={() => show(true)} listen={listen} />}
+      {mounted && <App replay={() => show(true)} listen={listen} muted={muted} />}
       {opening && <Awakening replay={mounted} finish={enter} />}
     </>
   )

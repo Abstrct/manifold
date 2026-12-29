@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Body, Frame } from './assembly'
 import type { CareStep } from './instinct-watch'
 import type { Mind } from './model'
-import { submitAssemblyFor, submitOrderFor, checkOrder, orderError, type Order } from './orders'
+import { submitAssemblyFor, submitOrderFor, checkOrderFor, orderError, type Order } from './orders'
 
 export type Task = { owner: Body; name: string; attempts: number; cancel?: () => void }
 export type Tasks = Record<string, Task>
@@ -170,7 +170,12 @@ export function useActivities({ assembly, state, identity, own, save, notify, op
     automatic?: AbortSignal,
     stay = false,
     stillAuthorized?: () => boolean,
-  ): Promise<{ status: 'busy' | 'pending' | 'confirmed' | 'rejected'; message?: string; height?: number }> {
+  ): Promise<{
+    status: 'busy' | 'pending' | 'confirmed' | 'rejected'
+    message?: string
+    height?: number
+    refused?: true
+  }> {
     automatic?.throwIfAborted()
     if (generation.current !== life) return { status: 'busy' }
     const body = state.bodies[id]
@@ -232,7 +237,7 @@ export function useActivities({ assembly, state, identity, own, save, notify, op
         for (let checks = 0; checks < 5 && receipt.status === 'pending' && !signal.aborted; checks++) {
           await new Promise((r) => setTimeout(r, 3500))
           if (signal.aborted) break
-          receipt = await checkOrder(receipt.hash).catch(() => receipt)
+          receipt = await checkOrderFor(id, receipt.hash).catch(() => receipt)
         }
       }
       remember(
@@ -260,7 +265,9 @@ export function useActivities({ assembly, state, identity, own, save, notify, op
         status(sensations[order.kind] || 'My order reached its destination.')
       } else status(receipt.message)
       refresh(id)
-      return receipt
+      // Only a matching refusal is definitive. A thrown error below can
+      // follow an interrupted send and may still have an outcome to verify.
+      return receipt.status === 'rejected' ? { ...receipt, refused: true } : receipt
     } catch (error) {
       const wait = error instanceof Error && error.message.match(/^Task opens in (\d+) cycles/)
       if (

@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { latestParcel } from './accord-inbox'
 import { ArrowRight, Copy, Ear, Eye, HeartHandshake, House, Shield, Square } from 'lucide-react'
 import { useMind } from './model'
 import { sound } from './hearing'
@@ -129,7 +130,7 @@ function useChime() {
   }
 }
 
-type Props = Lens & { circle: () => void; promises: () => void; choose: () => void }
+type Props = Lens & { circle: () => void; promises: () => void; choose: () => void; foreground: boolean }
 export default function ReliefWatch(a: Props) {
   const m = useMind(),
     { own, peer } = a,
@@ -168,7 +169,7 @@ export default function ReliefWatch(a: Props) {
   const call = watch?.call
   const hosting = call?.host === own
   const ended = watch?.state === 'ended' || (!!call && !present(call, now))
-  const currentWatch = !!call && !ended && watch?.state === 'watching'
+  const currentWatch = a.foreground && !!call && !ended && watch?.state === 'watching'
   const last = watch?.last
   const fresh = !!last && recent(last, now)
   const evidence = last && fresh && watch?.state !== 'paused' && !ended ? last : undefined
@@ -176,8 +177,8 @@ export default function ReliefWatch(a: Props) {
   const turn = useRef<AbortController | null>(null)
   const sight = useRef<AbortController | null>(null)
   const samples = useRef(0)
-  const state = useRef({ watch, m, enabled })
-  state.current = { watch, m, enabled }
+  const state = useRef({ watch, m, enabled, foreground: a.foreground })
+  state.current = { watch, m, enabled, foreground: a.foreground }
 
   function stop(why: string, closed = false) {
     turn.current?.abort()
@@ -188,6 +189,14 @@ export default function ReliefWatch(a: Props) {
     say(why)
     if (closed) offer(undefined)
   }
+  useLayoutEffect(() => {
+    if (!a.foreground && (turn.current || state.current.watch?.state === 'watching'))
+      stop('I paused for the introduction. A return already sent can still arrive.')
+    return () => {
+      turn.current?.abort()
+      sight.current?.abort()
+    }
+  }, [a.foreground])
   useEffect(() => {
     alive.current = true
     const rest = () => stop('I stopped sensing. A return already sent can still arrive.')
@@ -227,12 +236,19 @@ export default function ReliefWatch(a: Props) {
     const end = window.setTimeout(() => stop('Five minutes have passed. The watch has ended.', true), remaining)
     const timer = window.setTimeout(
       async () => {
-        if (document.hidden || halt.signal.aborted) return
+        if (document.hidden || halt.signal.aborted || !state.current.foreground || latestParcel()) return
         if (!continuing(call, Date.now()) || ++samples.current > 30)
           return stop('I reached the end of this watch.', true)
         try {
           const next = await readOrbit(call.host, call.world, halt.signal, publicGet)
-          if (halt.signal.aborted || document.hidden || !alive.current) return
+          if (
+            halt.signal.aborted ||
+            document.hidden ||
+            !alive.current ||
+            !state.current.foreground ||
+            latestParcel()
+          )
+            return
           if (!continuing(call, Date.now()) || next.height < call.height || (last && next.height < last.height))
             throw Error()
           const changed = !sameVisit(call, next)
@@ -263,7 +279,7 @@ export default function ReliefWatch(a: Props) {
   }, [watch, currentWatch, enabled])
 
   async function run(job: (signal: AbortSignal) => Promise<void>, failure: string) {
-    if (!enabled || document.hidden || turn.current) return
+    if (!enabled || !a.foreground || latestParcel() || document.hidden || turn.current) return
     const work = new AbortController()
     turn.current = work
     wait(true)
@@ -316,9 +332,11 @@ export default function ReliefWatch(a: Props) {
       } else {
         heard(incomingMark)
         say(
-          call
-            ? 'I recognize their answer. I keep my own reading beside it.'
-            : 'I recognize their answer. The original watch stays where I left it.',
+          !call
+            ? 'I recognize their answer. The original watch stays where I left it.'
+            : watch?.state === 'paused'
+              ? 'I recognize their answer. Resume the watch to compare it.'
+              : 'I recognize their answer. I keep my own reading beside it.',
         )
         chime('call')
       }
@@ -354,6 +372,8 @@ export default function ReliefWatch(a: Props) {
           const latest = state.current
           return (
             latest.enabled &&
+            latest.foreground &&
+            !latestParcel() &&
             latest.watch?.state === 'watching' &&
             latest.watch.call.id === call.id &&
             !!latest.watch.last &&

@@ -124,7 +124,11 @@ export function raidHold(p: Player, policy: RaidPolicy, obligations?: Obligation
   return protectHome(p, policy, obligations)
 }
 
-function protectedWorld(p: Player, t: Pick<RaidTarget, 'ownerId' | 'planetId' | 'guildId'>, ctx: RaidContext) {
+export function protectedWorld(
+  p: Player,
+  t: Pick<RaidTarget, 'ownerId' | 'planetId' | 'guildId'>,
+  ctx: RaidContext,
+) {
   if (
     p.id === t.ownerId ||
     p.planetId === t.planetId ||

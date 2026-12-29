@@ -506,7 +506,7 @@ function Encounter(a: Entry) {
       )}
       <div hidden={tray} className="ac-space">
         {room === 'Trade' ? (
-          <Trade own={own} quiet={a.quiet} now={now} />
+          <Trade own={own} quiet={a.quiet} now={now} foreground={!tray} />
         ) : picker ? (
           <Choose
             {...a}
@@ -654,6 +654,7 @@ function Encounter(a: Entry) {
             ) : room === 'Relief' ? (
               <ReliefWatch
                 {...lens}
+                foreground={!tray}
                 circle={() => enter('Circle')}
                 promises={() => enter('Promises')}
                 choose={showPair}

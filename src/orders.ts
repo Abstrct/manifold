@@ -3,7 +3,7 @@ import { listGuests, loadGuest, type Device } from './orders/keys'
 import { id, identify, type Identity, type WalletName } from './orders/protocol'
 import { type Order } from './orders/messages'
 import { type Progress } from './orders/work'
-import { reconcile, submit, submitRelay, type Receipt } from './orders/tx'
+import { checkOrder, reconcile, submit, submitRelay, type Receipt } from './orders/tx'
 import type { RelayIntent } from './accord-term'
 
 export { getGuest, listGuests, type Guest } from './orders/keys'
@@ -32,9 +32,11 @@ function register(device: Device, identity: Identity, signal: AbortSignal): Iden
 
 /** Restore completed bodies only. This path cannot enroll a player or retry
  * an interrupted signup. One unavailable body leaves its siblings usable. */
-export async function reconnectBodies(): Promise<Identity[]> {
+export async function reconnectBodies(requested?: ReadonlySet<string>): Promise<Identity[]> {
   const { signal } = lifetime
-  const guests = (await listGuests()).filter((guest) => guest.playerId)
+  const guests = (await listGuests()).filter(
+    (guest) => guest.playerId && (!requested || requested.has(guest.playerId)),
+  )
   const linked: Identity[] = []
   let failure: unknown
   let next = 0
@@ -143,12 +145,12 @@ export async function submitAssemblyFor(
 
 function dispatch(session: Signer, order: Order, options: Progress): Promise<Receipt> {
   const signal = options.signal ? AbortSignal.any([lifetime.signal, options.signal]) : lifetime.signal
-  const { onProgress, stillAuthorized } = options
+  const { onProgress, stillAuthorized, recheckPosition } = options
   const key = 'structs.echo.control.' + session.device.address
   const intent = { ...order }
   return navigator.locks.request(key, { ifAvailable: true }, (lock) => {
     if (!lock) throw new Error('Another order is in progress.')
-    return submit(session.device, session.identity, intent, signal, onProgress, stillAuthorized)
+    return submit(session.device, session.identity, intent, signal, onProgress, stillAuthorized, recheckPosition)
   })
 }
 
@@ -207,4 +209,26 @@ export async function followUnresolved(playerId: string) {
       }
     },
   )
+}
+
+// The initial dispatch lock has been released by the time a late receipt
+// arrives. A different tab may have reconciled it and sent a newer order.
+// Only consume our own terminal evidence, never the next order's journal.
+export async function checkOrderFor(playerId: string, hash: string): Promise<Receipt> {
+  const session = connected.get(playerId)
+  const receipt = await checkOrder(hash)
+  if (receipt.hash !== hash) throw new Error('Order reference changed.')
+  if (!session || receipt.status === 'pending') return receipt
+  const address = session.device.address
+  const key = 'structs.echo.pending.' + address
+  try {
+    await navigator.locks.request('structs.echo.control.' + address, { ifAvailable: true }, (lock) => {
+      if (!lock || session !== connected.get(playerId)) return
+      const item = localStorage.getItem(key)
+      if (item && JSON.parse(item)?.hash === hash) localStorage.removeItem(key)
+    })
+  } catch {
+    // Busy, inaccessible or malformed journals still block another turn.
+  }
+  return receipt
 }
