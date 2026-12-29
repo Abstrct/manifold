@@ -66,6 +66,14 @@ At 19:45:51 we chose **Breath** in [Purpose](purpose.md). A one-minute listening
 
 At 19:49:05 we placed a frame for Rain's first extractor. The third watch began at 19:49:25. At cycle 5,107,218 Rain was mining, drawing 575 W. It had no extraction step yet.
 
+At 20:00:10 Rain sent its first cut. At 20:00:20 the Dream had credited it. The watch ended at 20:00:25 after just under eleven minutes. Both hands had readings across the whole observed span. Rain's lowest recorded margin was 7,848.328 W. The third Dream kept the 500 W promise. At cycle 5,107,602 an independent reading put both extractors at one of three steps, idle, with 75 W drawn on each world. Neither had ore in storage.
+
+[Hear the three judgements](rain-breath.mp3) · [See the promise](rain-breath.jpg)
+
+The first two low answers mark uncertainty. We reopened the saved nights. Each one had the same observation at both ends, sampled roughly eight seconds before it started. Neither had a recorded interruption. The third, brighter answer is Rain on the right. This is the replay in Purpose.
+
+At 20:04:38 we played the full opening again. River and Rain answered together. We followed Rain from the field to its furnace, supply and inheritance. All three kept the same hand, then returned us to two taps on the right. Listening and moving through these rooms issued no orders.
+
 ## Hearing a guild
 
 At 18:08:32 Cinder heard 100 tasks from 51 other hands in Orbital Hydro. Ninety-one were waiting on assembly and nine on extraction. Cinder's own queue was empty. We ended the listening session at 18:09:16. These are samples of open work, with no claim about the number of active workers or successful outcomes.
@@ -171,6 +179,12 @@ At 19:52:28 **Find a gram** saw Kite with one of three extraction steps, no stor
 At 19:52:48 we retried a one-minute listening Dream with the new checks. Each hand had one reading from before the watch. At 16.051 seconds Quill recorded a new one. At 16.052 seconds Kite did. Neither lost contact. At dawn both hands supplied a full span with no change.
 
 At 19:54:11 we chose **Plan refinery** on Kite's world and placed one frame. At cycle 5,107,361 Kite drew 575 W and Quill 75 W. Our initial attempt to start a Dream found a separate assembly in progress. The control held. We reopened the pair and began **Work & dream** at 19:54:57.
+
+At 20:06:06 Kite sent the completion. The independent world reading at cycle 5,107,796 showed both finished machines, six hull apiece, resting on land. The refinery was idle. The production record had no refining step or assigned refining rig. At 20:06:11 the Dream recorded a single completed assembly and at 20:06:17 we woke. Kite's draw had fallen to 75 W.
+
+[First light after assembly](kite-built.jpg) · [Two cuts left](kite-ready.jpg)
+
+On reopening Find a gram, only Quill lacked a refinery. The next opportunity for Kite was the cut on 30 December. The earliest projected gram stayed on 5 January. Skipping that cut put it on 7 January, two days later because the extraction streak would have to start again. Neither hand held ore at the last reading.
 
 ## A single answer
 
