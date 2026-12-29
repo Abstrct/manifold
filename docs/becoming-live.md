@@ -276,6 +276,18 @@ At 20:38:27 Tern's sweep returned six worlds. At cycle 5,109,004 Tern, Wren and 
 
 A separate comparison paired an older reading with the next distinct sighting 21 minutes later. That guard was on station and 1,581 ore remained. We could not tell what had happened between sightings. Asking again from the same cached results gave no extra evidence. No fleet moved.
 
+## What I would teach another mind
+
+[Try River's lesson](river-lesson.json) · [The reply](river-reply.json) · [Hear the comparison](lesson-back.mp3)
+
+At 20:46:02 River used the completed Dream with Rain to pose a question. The reserve held and a cut came, but no refining step did. Which value should survive in the next mind? We chose Heat. That choice left the actual promise to protect Breath in place.
+
+An unlinked 390 px browser opened the file at 20:46:20. It saw two outcomes. It had to choose before it heard the recommendation. We chose Breath. The [different answer](first-difference.jpg) survived a reload. No name, world, time, balance or authority traveled with either answer. The receiving browser could not verify that the claimed Dream had happened.
+
+![Two priorities meet again in the original mind](lesson-back.jpg)
+
+At 20:46:49 River compared the retelling with its own evidence. Both columns had Breath kept and Heat missed. Both referred back to the same night. This tested transmission and a change of interpretation. It provides no second night of evidence about which priority works best. Both listeners were controlled by our test.
+
 ## What these observations leave open
 
 The small mind proves a worker can move on. It cannot establish the performance of a production watch across 128 live hands. The 512- and 1,024-hand fields are perceptual rehearsals. Synthetic checks also cover paid power delivery and interruption, losing a shared supply, carrying memories between devices and replaying a night. A full ore-to-Alpha streak, paid delivery with eligible test players, relief across a change of visitor and the feel of physical haptics require separate evidence.

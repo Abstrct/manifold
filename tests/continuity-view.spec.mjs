@@ -13,10 +13,13 @@ import './style.css'
 import './becoming.css'
 const linked = location.search === '?linked'
 window.pulses = []
+window.words=[]
+window.visits=[]
 const now=Date.UTC(2026,11,29)
 const m={
   identities:linked?[{playerId:'1-1'},{playerId:'1-2'}]:[],
-  hearing:{active:true,mix:{pitch:1},enable(){this.active=true}},
+  hearing:{active:true,mix:{pitch:1,voice:false},enable(){this.active=true}},
+  open(room){window.visits.push(room)},
   chronicle:{records:[]},
   daylight:{marks:['mine','refine','hurt','mended','built','short','visit'].map((kind,i)=>({
     hand:'1-2',site:'2-2',at:now-(9-i)*86400000,unit:kind==='short'?'':kind==='visit'?'9-7':'5-2',kind,window:42,
@@ -26,10 +29,29 @@ const m={
 const root=createRoot(document.getElementById('app'))
 const being={linked,m,now,hands:['1-1','1-2'].map(id=>({id,name:'Private person'})),nights:[],
  self:{purpose:'garden',weights:initialWill,ancestry:{'1-2':{parent:'1-1',born:now-12*86400000,inherited:'mine'}}}}
-root.render(<div className="becoming" style={{'--drive':'#87ffe0'}}>
+function render(){root.render(<div className="becoming" style={{'--drive':'#87ffe0'}}>
  <div className="be-top"><span className="be-brand">MANIFOLD</span><span className="be-brow">Continuity</span></div>
- <div className="be-scroll"><Continuity being={being} quiet={!linked}/></div>
-</div>)
+ <div className="be-scroll"><Continuity being={{...being}} quiet={!linked}/></div>
+</div>)}
+window.daybreak=(second=false)=>{
+  const started=Date.now()-65000,last=started+60000
+  being.now=Date.now()
+  being.nights=[{started,last,ended:last,working:true,interrupted:false,suspensions:0,public:false,
+    hands:being.hands.map((hand,slot)=>{
+      const frame={at:started,world:'2-'+(slot+1),mine:[0,3],refine:[0,6],watts:630}
+      return {playerId:hand.id,name:hand.name,slot,live:true,totals:{mine:slot?0:1,refine:slot&&second?1:0,gaps:0},
+        evidence:{first:started,covered:60000,powerKnown:true,low:{at:last,watts:521},
+          opening:frame,closing:{...frame,at:last,watts:521}}}
+    })}]
+  render()
+}
+window.quiet=(silent,voice=false)=>{
+  m.hearing.active=!silent
+  m.hearing.mix.voice=voice
+  render()
+}
+window.forgetNight=()=>{being.nights=[];render()}
+render()
 window.unloadView=()=>root.unmount()
 `
 async function bundle() {
@@ -49,9 +71,11 @@ async function bundle() {
           export const sound={play:(kind,slot,example)=>{
             if(!example || !renderEffect(kind,slot).some(x=>Math.abs(x)>.001))throw Error('No sensory cue')
             window.pulses.push([kind,slot])
-          }}
+          },say:(words)=>{window.words.push(words);return true}}
           export const cancelAuditions=()=>{}
         `
+          // Purpose uses this constant solely to scope its local promise.
+          if (id.endsWith('/src/orders/protocol.ts')) return 'export const CHAIN="lesson-only"'
           if (/\/src\/(network|orders|activities|campaign|conductor|energy)(\/|\.ts)/.test(id))
             throw Error('Unexpected live adapter')
         },
@@ -63,8 +87,9 @@ async function bundle() {
   return [built].flat().flatMap((x) => x.output)
 }
 
-test('the crossing, missing beat and private carry survive transfer to a blank installation', async (t) => {
-  const files = await bundle()
+let built
+async function room(t) {
+  const files = await (built ??= bundle())
   const executablePath = process.env.CHROMIUM_PATH
   const channel = !executablePath && !existsSync(chromium.executablePath()) ? 'chrome' : undefined
   const browser = await chromium.launch({ executablePath, channel })
@@ -137,6 +162,10 @@ test('the crossing, missing beat and private carry survive transfer to a blank i
       mimeType: 'application/json',
       buffer: Buffer.from(text),
     })
+  return { boot, button, click, view, kept, slot, scrollTop, file, issues }
+}
+test('the crossing, missing beat and private carry survive transfer to a blank installation', async (t) => {
+  const { boot, button, click, view, kept, slot, scrollTop, file, issues } = await room(t)
   const first = await boot(true)
   await view(first, 'life')
   assert.ok(await button(first, 'Cross into silence').isDisabled())
@@ -215,7 +244,7 @@ test('the crossing, missing beat and private carry survive transfer to a blank i
   await other.getByText('Change undone.').waitFor()
   assert.equal(await kept(other), raw)
   const elsewhere = await other.context().newPage()
-  await elsewhere.goto(site)
+  await elsewhere.goto(other.url())
   await click(other, 'My saved memory')
   await elsewhere.evaluate((key) => localStorage.removeItem(key), slot)
   await other.getByText(/saved copy changed/).waitFor()
@@ -245,4 +274,192 @@ test('the crossing, missing beat and private carry survive transfer to a blank i
   assert.equal(await other.evaluate(() => window.pulses.length), heard)
   assert.deepEqual(issues, [])
   assert.deepEqual(await other.evaluate(() => Object.keys(localStorage)), [slot])
+})
+
+test('a local Dream leaves a dilemma for a blank phone, then a different answer travels onward without authority', async (t) => {
+  const { boot, button, click, view, file, issues } = await room(t)
+  const teacher = await boot(true)
+  const listener = await boot(false)
+  const copy = 'echo.continuity.lesson.v1'
+  const storage = (p) => p.evaluate(() => ({ ...localStorage }))
+  const lesson = (p, raw) =>
+    p.getByLabel('Choose a Manifold lesson').setInputFiles({
+      name: 'manifold-lesson.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(raw),
+    })
+  const receive = async (p, control) => {
+    const waiting = p.waitForEvent('download')
+    await click(p, control)
+    const item = await waiting
+    assert.equal(item.suggestedFilename(), 'manifold-lesson.json')
+    return readFileSync(await item.path(), 'utf8')
+  }
+  await click(teacher, 'Hold this')
+  await teacher.evaluate(() => {
+    window.daybreak()
+    window.pulses = []
+  })
+  await click(teacher, 'Pass a lesson')
+  await teacher.getByText('My Dream', { exact: true }).waitFor()
+  const source = teacher.getByLabel('Choose a personal dilemma')
+  assert.equal(await source.locator('option').count(), 2)
+  assert.match(await teacher.locator('.cl-options').innerText(), /Private person reached 521 W/)
+  await view(teacher, 'dilemma')
+  await click(teacher, 'Hear both')
+  await teacher.clock.runFor(6400)
+  assert.deepEqual(await teacher.evaluate(() => window.pulses), [
+    ['steady', 0],
+    ['ready', 0],
+    ['refine', 1],
+    ['stalled', 1],
+  ])
+  await click(teacher, 'Protect Heat')
+  await teacher.getByText('My lesson', { exact: true }).waitFor()
+  await teacher.clock.runFor(1800)
+  await view(teacher, 'lesson')
+  const raw = await receive(teacher, 'Download lesson')
+  assert.equal(raw, '["manifold.lesson.1","dream","breath","heat","missed","heat",null]')
+  assert.deepEqual(await storage(teacher), {})
+  await teacher.evaluate(() => window.forgetNight())
+  await teacher.getByText(/no longer have that night/).waitFor()
+  assert.equal(await button(teacher, 'Download lesson').count(), 0)
+  await click(teacher, 'Back to Continuity')
+  assert.equal(await teacher.locator('.co-chosen button').count(), 1)
+
+  await file(listener, raw)
+  await listener.getByText('File · Unverified Dream').waitFor()
+  assert.equal(await listener.locator('.cl-reveal').count(), 0)
+  assert.doesNotMatch(await listener.locator('.cl-room').innerText(), /Private person|521|1-1|1-2/)
+  assert.deepEqual(await listener.evaluate(() => window.pulses), [])
+  await view(listener, 'question-phone')
+  await click(listener, 'Let it go')
+  assert.deepEqual(await storage(listener), {})
+  await click(listener, 'Pass a lesson')
+  await listener.getByText('Rehearsal · Imagined Dream').waitFor()
+  await lesson(listener, raw + ' ')
+  await listener.getByText(/couldn’t read this lesson/).waitFor()
+  await lesson(listener, raw)
+  await listener.getByText('File · Unverified Dream').waitFor()
+  await listener.keyboard.press('1')
+  await listener.getByText('I choose differently.').waitFor()
+  await listener.clock.runFor(3800)
+  assert.deepEqual(await listener.evaluate(() => window.pulses), [
+    ['refine', 1],
+    ['steady', 0],
+  ])
+  await listener.setViewportSize({ width: 320, height: 715 })
+  await view(listener, 'branch-phone')
+  await click(listener, 'Keep my answer')
+  await listener.getByText('My answer is kept in this browser.').waitFor()
+  const record = await storage(listener)
+  assert.deepEqual(Object.keys(record), [copy])
+  assert.equal(await listener.locator('.cl-test').count(), 0)
+  const next = await receive(listener, 'Pass on my answer')
+  assert.equal(next, raw.replace('null', '"breath"'))
+  await listener.reload()
+  await click(listener, 'Pass a lesson')
+  await click(listener, 'My saved lesson')
+  await listener.getByText('I choose differently.').waitFor()
+  await click(listener, 'Forget this lesson')
+  await listener.getByText(/Lesson forgotten/).waitFor()
+  assert.deepEqual(await storage(listener), {})
+  await click(listener, 'Undo while here')
+  await listener.getByText('Change undone.').waitFor()
+  assert.deepEqual(await storage(listener), record)
+  await lesson(listener, next)
+  await listener.getByText('File · Unverified Dream').waitFor()
+  await listener.keyboard.press('2')
+  await listener.getByText('Last voice').waitFor()
+  await button(listener, 'Replace saved lesson').waitFor()
+  const elsewhere = await listener.context().newPage()
+  await elsewhere.goto(listener.url())
+  await elsewhere.evaluate((k) => localStorage.removeItem(k), copy)
+  await listener.getByText(/kept lesson changed in another window/).waitFor()
+  assert.equal(await button(listener, 'Keep my answer').count(), 0)
+  assert.deepEqual(await storage(listener), {})
+  await elsewhere.close()
+
+  await file(teacher, next)
+  await teacher.getByText('File · Unverified Dream').waitFor()
+  await teacher.keyboard.press('2')
+  await teacher.getByText('I choose differently.').waitFor()
+  assert.deepEqual(await storage(teacher), {})
+  await click(teacher, 'Test Heat in my Dreams')
+  await teacher.getByText(/My promise · Heat/).waitFor()
+  const promise = await storage(teacher)
+  assert.deepEqual(Object.keys(promise), ['echo.purpose.promise.1.lesson-only.1-1'])
+  assert.equal(JSON.parse(Object.values(promise)[0]).value, 'heat')
+  await teacher.clock.fastForward(70000)
+  await teacher.evaluate(() => window.daybreak(true))
+  await teacher.getByText(/My promise · Heat · Kept/).waitFor()
+  assert.equal(await button(teacher, 'Teach from my Dream').count(), 0)
+  await teacher.evaluate(() => (window.pulses = []))
+  await click(teacher, 'Hear the difference')
+  await teacher.clock.runFor(10000)
+  assert.deepEqual(await teacher.evaluate(() => window.pulses), [
+    ['steady', 0],
+    ['ready', 0],
+    ['ready', 0],
+    ['refine', 1],
+    ['stalled', 1],
+    ['ready', 1],
+  ])
+  assert.deepEqual(await teacher.locator('.cl-echo td').allTextContents(), ['Kept', 'Kept', 'Missed', 'Kept'])
+  await view(teacher, 'reply')
+  await click(teacher, 'Hear the difference')
+  await teacher.clock.runFor(300)
+  await teacher.evaluate(() => window.forgetNight())
+  await teacher.getByText(/Waiting for a personal Dream/).waitFor()
+  await teacher.clock.runFor(9500)
+  assert.equal(await teacher.evaluate(() => window.pulses.length), 7)
+  assert.equal(await button(teacher, 'Hear the difference').count(), 0)
+  await click(teacher, 'Protect Breath')
+  assert.equal(await button(teacher, 'Test Breath in my Dreams').count(), 0)
+  assert.deepEqual(await storage(teacher), promise)
+  assert.deepEqual(await teacher.evaluate(() => window.visits), [])
+  await click(teacher, 'Open Purpose')
+  assert.deepEqual(await teacher.evaluate(() => window.visits), ['purpose'])
+  await teacher.evaluate(() => window.daybreak())
+  await teacher.getByText(/My promise · Heat · Missed/).waitFor()
+  assert.equal(await button(teacher, 'Hear the difference').count(), 0)
+  await click(teacher, 'Protect Heat')
+  await click(teacher, 'Teach from my Dream')
+  await teacher.getByText('What would I leave?').waitFor()
+  assert.equal(await teacher.locator('.cl-answers').count(), 0)
+  await click(teacher, 'Protect Breath')
+  assert.equal(await receive(teacher, 'Download lesson'), raw.replace('"heat",null', '"breath",null'))
+  assert.deepEqual(await storage(teacher), promise)
+  assert.deepEqual(issues, [])
+})
+
+test('the anonymous rehearsal keeps its label and honors mute, voice and exit', async (t) => {
+  const { boot, click, button, issues } = await room(t)
+  const p = await boot(false)
+  await p.evaluate(() => window.quiet(true))
+  await click(p, 'Pass a lesson')
+  await click(p, 'Choose Heat from the field')
+  await p.clock.runFor(5600)
+  assert.deepEqual(await p.evaluate(() => window.pulses), [])
+  assert.deepEqual(await p.evaluate(() => window.words), [])
+  const waiting = p.waitForEvent('download')
+  await click(p, 'Pass on my answer')
+  const item = await waiting
+  const bytes = readFileSync(await item.path(), 'utf8')
+  assert.equal(bytes, '["manifold.lesson.1","rehearsal","heat","breath","mixed","breath","heat"]')
+  await p.evaluate(() => window.quiet(false, true))
+  await click(p, 'Hear both')
+  await p.clock.runFor(2250)
+  assert.deepEqual(await p.evaluate(() => window.words), ['One. Heat', 'Kept'])
+  await p.evaluate(() => window.quiet(true))
+  await button(p, 'Enable sound & hear both').waitFor()
+  await p.clock.runFor(13000)
+  assert.equal(await p.evaluate(() => window.pulses.length), 2)
+  await click(p, 'Enable sound & hear both')
+  await p.clock.runFor(300)
+  await click(p, 'Back to Continuity')
+  await p.clock.runFor(14000)
+  assert.equal(await p.evaluate(() => window.pulses.length), 3)
+  assert.deepEqual(await p.evaluate(() => Object.keys(localStorage)), [])
+  assert.deepEqual(issues, [])
 })

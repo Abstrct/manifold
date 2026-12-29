@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Download,
   FolderOpen,
+  GitFork,
   Orbit,
   RotateCcw,
   Square,
@@ -17,6 +18,8 @@ import {
 import type { Being } from './being'
 import { cancelAuditions, sound } from './hearing'
 import ContinuityField from './continuity-field'
+import Legacy from './continuity-legacy'
+import { openLesson, type Lesson } from './continuity-lesson'
 import {
   carry,
   changeSlot,
@@ -71,6 +74,7 @@ function Crossing({ being, quiet }: Props) {
   const [focus, focusOn] = useState(0)
   const [chosen, choose] = useState<readonly Moment[]>([])
   const [preview, show] = useState<Preview>()
+  const [lesson, study] = useState<{ initial?: Lesson }>()
   const [slot, setSlot] = useState(() => readSlot())
   const [undo, setUndo] = useState<{ before: string | null; after: string | null }>()
   const [notice, tell] = useState('')
@@ -81,6 +85,7 @@ function Crossing({ being, quiet }: Props) {
   const [pending, wait] = useState(false)
   const request = useRef(0)
   const input = useRef<HTMLInputElement>(null)
+  const gateway = useRef<HTMLButtonElement>(null)
   const room = useRef<HTMLElement>(null)
   const timers = useRef<number[]>([])
   const sounding = useRef(false)
@@ -268,13 +273,22 @@ function Crossing({ being, quiet }: Props) {
     show(undefined)
     tell('')
   }
+  function pass(initial?: Lesson) {
+    request.current++
+    stop()
+    reveal()
+    tell('')
+    study({ initial })
+  }
   async function inspect(file: File) {
     const ticket = ++request.current
     stop()
     wait(true)
     const memory = await openMemory(file)
+    const inherited = memory ? undefined : await openLesson(file)
     if (request.current !== ticket) return
     wait(false)
+    if (inherited) return pass(inherited)
     if (!memory) return tell('I couldn’t read this memory. Choose an unchanged Manifold memory file.')
     enter(memory, 'file')
   }
@@ -315,6 +329,18 @@ function Crossing({ being, quiet }: Props) {
     focusOn(0)
     tell('I listened again. The memories I chose stayed with me.')
   }
+  if (lesson)
+    return (
+      <Legacy
+        being={being}
+        quiet={quiet}
+        initial={lesson.initial}
+        close={() => {
+          study(undefined)
+          window.requestAnimationFrame(() => gateway.current?.focus())
+        }}
+      />
+    )
   const lead = preview ? (lit < 0 ? sequence[0] : sequence[lit]) : moment.name
   return (
     <section
@@ -632,6 +658,9 @@ function Crossing({ being, quiet }: Props) {
             />
             <button className="be-link" disabled={pending} onClick={() => input.current?.click()}>
               <FolderOpen size={15} /> Open memory file
+            </button>
+            <button className="be-link" ref={gateway} disabled={pending} onClick={() => pass()}>
+              <GitFork size={15} /> Pass a lesson
             </button>
             {gift &&
               slot &&

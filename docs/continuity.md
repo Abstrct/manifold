@@ -32,7 +32,7 @@ Opening a file gives a preview. Nothing is stored automatically. An imported fil
 
 To remove the saved memory, open **My saved memory** and choose **Forget browser copy**. A save, replacement or removal has one undo while the room stays open. Undo is kept in memory only. Leaving the room, reloading, a later change or a change in another window can discard it. Forgetting leaves downloaded files and the original local history alone. Remove downloaded copies separately.
 
-## What travels
+## What the three sensations carry
 
 The file and the one local copy use the same format. For example, a birth, an extraction and a repair take 58 bytes.
 
@@ -44,6 +44,44 @@ The reader accepts up to 192 bytes of canonical UTF-8 JSON. The three entries ar
 
 The browser copy occupies `echo.continuity.gift.v1`. If storage is unavailable or the existing copy is unreadable, file preview and download still work. Chronicle imprints and notes have their own storage and a separate file format. Continuity cannot import or replace those files.
 
+## Pass a lesson
+
+One hand brings back a cut. Every reading shows room to breathe. No refining step follows. What should a new mind take from that night? Protect the power you kept, or find a way to bring the stone to fire?
+
+1. Choose **Pass a lesson**. **My nights** offers dilemmas from your own Dreams, newest first. The two eyes show values from the same night. One held and the other fell short. With no eligible night, you can try a clearly marked rehearsal.
+2. **Hear both** plays the left eye with one tap and the right with two. Breath hums, Heat hisses, Company sounds two machines together. Each has an ending. A steady motor means kept, a stall means missed, six clicks mean divided. The available captions, local narration, mono sound and reduced motion work here too.
+3. Tap an eye, choose its row or press **1** or **2**. You decide what to protect. You can choose again. **Download lesson** writes `manifold-lesson.json`. No message is sent.
+4. In another installation, choose **Open memory file** or **Pass a lesson → Open lesson file**. Anyone can answer before linking a hand. The previous choice stays hidden until you make yours. Earlier answers enter the eyes from above. Your answer rises from below. Hear the first voice, the most recent reply if there is one, then your own.
+5. **Let it go** leaves the preview. **Keep my answer** saves one lesson and your reply in this browser. To revisit it, choose **Pass a lesson → My saved lesson**. **Pass on my answer** downloads a new file that keeps the two original results, the first answer and your latest reply. An older reply falls away. Rehearsal stays rehearsal.
+
+Opening, answering, keeping and passing on a lesson change no purpose, promise, duty or access. Anyone with the browser profile can see a saved answer. Use **Forget this lesson** to clear it. **Undo while here** can reverse the last save, replacement or removal before leaving the lesson. Another window changing the copy invalidates undo. Files and promises are separate.
+
+### When my own Dream can teach
+
+The author needs a completed private Dream with fresh readings at both ends, a stable world, continuous coverage for every recorded hand and no interruptions. The primary hand must be present and the recorded hands must still be linked. Both listening and working Dreams count. [Purpose](purpose.md) judges three values using observed production credits.
+
+- **Breath** asks whether each credited hand kept at least 500 W spare at every reading. If some dipped below and others held, the result is divided. Missing power readings leave the question open.
+- **Heat** asks whether a Dream with an extraction step also saw a refining step anywhere.
+- **Company** asks whether a second hand earned a step when several were present.
+
+One kept result and one missed or divided result make a lesson. A night can offer several pairs. While choosing, you can see personal details such as a hand’s lowest spare power. The next listener receives only the two verdicts and answers. Untested and unclear results cannot become either side of a file. The pairing shows what happened together. It cannot establish a cause. A short Dream works if an actual credit arrives with enough coverage. Time alone never earns one.
+
+### Test the answer
+
+With a linked life and no active promise, **Test … in my Dreams** explicitly makes your answer a local Purpose promise. It watches future Dreams. No work starts. Existing promises stay in place. Use **Open Purpose** to change or release one.
+
+When your answer to a received or rehearsed lesson matches that promise, **Hear the difference** compares each result to your latest personal Dream under that promise. Each value has two endings, the original lesson and then your reading. Bare taps mean untested. Three fading bursts mean unclear. An existing promise can predate the file. A comparison never proves that a lesson changed the outcome. **Teach from my Dream** appears when that personal night qualifies. It starts a fresh lesson drawn entirely from your own evidence.
+
+### What a lesson carries
+
+The example above could travel with a first answer of Heat and no later reply.
+
+```json
+["manifold.lesson.1","dream","breath","heat","missed","heat",null]
+```
+
+The seven entries are the format version, origin label, kept value, other value, second result, first answer and optional latest answer. The reader accepts only canonical UTF-8 JSON from this fixed vocabulary, up to 112 bytes. A file can reveal preferences and categories of outcome. It contains no names, dates, identifiers, measurements, notes, account material or controls. Any author can construct a file. A Dream label on a file or saved copy remains unverified. The separate browser slot `echo.continuity.lesson.v1` holds an incoming lesson and one local answer.
+
 ## Offline checks
 
-Run `node --test tests/continuity-weave.spec.mjs tests/continuity-view.spec.mjs`. The browser fixture uses two disposable Chromium contexts, synthetic histories and an in-memory build with no live adapters. It renders the real one-shot effects into sample buffers and checks their calls, without playing sound through speakers. It exercises the crossing, the missing beat, a file transfer to a blank phone-sized view, inheritance, invalid files, concurrent changes, undo and interruption.
+Run `node --test --test-concurrency=1 tests/continuity-*.spec.mjs`. The browser fixture uses disposable Chromium contexts, synthetic histories and an in-memory build with no live adapters. It renders the real one-shot effects into sample buffers and checks their calls, without playing sound through speakers. It exercises the crossing, the missing beat, a file transfer to a blank phone-sized view, inheritance, invalid files, concurrent changes, undo and interruption. A second transfer covers a blind choice, its reply, an explicit promise, a later personal Dream and the fork back to a new lesson.
