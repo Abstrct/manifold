@@ -291,6 +291,8 @@ export type GeneratorSupply = {
   rate: number
   fuel: number // micrograms
   output: number // mW credited to this hand
+  historical: number // existing output above or below today's rate, mW
+  onBurn: number | null // change to earlier fuel when the paying position is updated
 }
 
 // Changing even the shared part of the margin requires a fresh forecast.
@@ -407,7 +409,11 @@ export async function readGeneratorSupply(
   let fuel = 0,
     output = 0
   const seen = new Set<string>()
+  const changes = new Map<string, number>()
   for (const r of page.Infusion) {
+    const ratio = whole(r.ratio)
+    const amount = whole(r.fuel)
+    const active = whole(r.power)
     if (
       r.destinationType !== 'struct' ||
       r.destinationId !== u.id ||
@@ -419,15 +425,33 @@ export async function readGeneratorSupply(
       r.generatorDisabled !== false ||
       !/^0(?:\.0+)?$/.test(String(r.commission)) ||
       whole(r.defusing) !== 0 ||
-      whole(r.ratio) !== rate ||
-      whole(r.power) !== whole(r.fuel) * rate
+      ratio === 0 ||
+      active !== amount * ratio
     )
       throw hold
     seen.add(r.address)
-    fuel += whole(r.fuel)
-    output += whole(r.power)
+    fuel += amount
+    output += active
+    if (ratio !== rate) changes.set(r.address, amount * rate - active)
   }
-  if (whole(output) > mw(p.personalCapacity) || generatorSource(p, u) !== source) throw hold
+  if (whole(output) > mw(p.personalCapacity)) throw hold
+  // Old address positions retain their own rate. Adding fuel updates only
+  // the paying vault position to today's rate, including its previous fuel.
+  // An unknown payer can hold a burn without obscuring known active output.
+  const historical = output - whole(fuel * rate)
+  let onBurn: number | null = 0
+  if (changes.size) {
+    const vault = await request<{ ownerId: string; address: string; provisioned: boolean }>(
+      home + 'vault/' + p.id,
+    ).catch(() => null)
+    onBurn =
+      vault?.ownerId === p.id &&
+      typeof vault.provisioned === 'boolean' &&
+      /^structs1[a-z0-9]{38}$/.test(vault.address)
+        ? (changes.get(vault.address) ?? 0)
+        : null
+  }
+  if (generatorSource(p, u) !== source) throw hold
   // After preparation also verify the home and every live contribution to
   // the forecast independently of the UI's background refresh cadence.
   if (dispatch) {
@@ -466,7 +490,7 @@ export async function readGeneratorSupply(
     )
       throw hold
   }
-  return { observedAt, source, rate, fuel, output }
+  return { observedAt, source, rate, fuel, output, historical, onBurn }
 }
 
 function slots(row?: Slots) {

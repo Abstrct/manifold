@@ -137,6 +137,23 @@ test('a verified unfueled generator releases its whole load even in a shortage',
   assert.ok(view.consent)
 })
 
+test('old positions contribute at their own rates and a new burn changes only the paying position', async () => {
+  // 2g at rate 3 and 7g at rate 2. Repricing the first to 2 on the
+  // next burn costs 2kW. The second position lasts at its stored rate.
+  const { m, rest, supply, records } = engine({ fuels: [2000000, 7000000], rates: [3, 2] })
+  const paid = await supply()
+  assert.deepEqual([paid.fuel, paid.output, paid.onBurn], [9000000, 20000000, -2000000])
+  const view = shot(m, rest, [], { supply: paid })
+  assert.deepEqual([view.lostSupply, view.after], [20000, 500])
+  assert.ok(view.consent)
+  records.vault.address = records.page.Infusion[1].address
+  assert.equal((await supply()).onBurn, 0)
+  records.vault.ownerId = '1-8'
+  const missing = await supply()
+  assert.equal(missing.onBurn, null)
+  assert.ok(shot(m, rest, [], { supply: missing }).consent)
+})
+
 test('incomplete, inconsistent or foreign readings can never stand in for a quiet generator', async () => {
   for (const alter of [
     (r) => delete r.page.pagination,

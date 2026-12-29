@@ -18,7 +18,7 @@ export type Order =
   | { kind: 'move'; planetId: string; relief?: Relief }
   | { kind: 'shift'; structId: string; ambit: keyof typeof ambits }
   | { kind: 'build'; typeId: number; ambit: keyof typeof ambits; slot: number }
-  | { kind: 'infuse'; structId: string; microAlpha: string }
+  | { kind: 'infuse'; structId: string; microAlpha: string; verifySupply?: () => Promise<boolean> }
   | { kind: 'deactivate'; structId: string; verifySupply?: () => Promise<boolean> }
   | { kind: 'activate' | 'cloak' | 'uncloak' | 'clearDefense'; structId: string }
   | { kind: 'defend'; structId: string; targetId: string }

@@ -585,6 +585,25 @@ test('guest recovery, replicants, authenticated reads and verified order settlem
     [10, first.address, 18, '5-20'],
   )
   assert.equal(deactivate.pos, deactivate.len)
+  await assert.rejects(
+    page.evaluate(
+      (id) =>
+        api.submitOrderFor(
+          id,
+          {
+            kind: 'infuse',
+            structId: '5-20',
+            microAlpha: '500000',
+            verifySupply: async () => false,
+          },
+          { stillAuthorized: () => true },
+        ),
+      first.playerId,
+    ),
+    /Position changed/,
+  )
+  assert.equal(sends, 10)
+  assert.equal(await page.evaluate((a) => localStorage.getItem('structs.echo.pending.' + a), first.address), null)
   await assert.rejects(issue({ kind: 'explore' }, second.playerId), /identity mismatch/)
   await page.evaluate(() => api.disconnectWallet())
   await assert.rejects(direct(first.playerId), /Connection closed/)

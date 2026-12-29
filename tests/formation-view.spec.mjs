@@ -49,7 +49,6 @@ const fixture = `
     const activity=useActivities(m,frame=>assemblyGuard(frame,()=>window.live))
     const actor={...m,task:activity.task,tasks:{...m.tasks,...activity.tasks}}
     actor.issue=(order,description,id,after,scope)=>{
-      if(order.kind==='infuse') scope=()=>true
       if(!scope?.(window.live)) throw Error('Unscoped order')
       events.push('directed '+id)
       if(m.duties.plans[id])m.duties.plans[id].enabled=false
@@ -103,6 +102,10 @@ const fixture = `
     if(opts.held)promise(opts.held)
     if(opts.generator) {
       window.engine=generator(s,opts.generator)
+      if(opts.dormant){
+        p.load-=rig.draw
+        Object.assign(rig,{online:false,draw:0})
+      }
       if(opts.gap)engine.page.pagination.next_key='more'
       if(opts.restricted)owner.permissions='1'
       if(opts.dream)Object.assign(m.conductor,{active:true,dreaming:true})
@@ -452,4 +455,49 @@ test('forming a machine or hull on one hand while others work', async (t) => {
     await event(p, 'I lost a clear reading of my supply. I held the order to rest.')
     assert.deepEqual(await commands(p), [])
   })
+  await t.test('waking a generator requires its entire draw up front and two cycles of charge', async (t) => {
+    const p = await open(t, { unit: true, generator: { fuels: [] }, dormant: true, oneCycle: true })
+    await wait(p, /1 more cycle of charge/)
+    assert.ok(await button(p, /^Activate/).isDisabled())
+    assert.equal(await p.getByLabel('Alpha to burn in grams').count(), 0)
+    await p.evaluate(() => {
+      p.charge = 2
+      p.capacity = 574
+      render()
+    })
+    await wait(p, '-1 W')
+    assert.ok(await button(p, /^Activate/).isDisabled())
+    await p.evaluate(() => {
+      p.capacity = 575
+      render()
+    })
+    await wait(p, '0 W')
+    await fits(p)
+    await click(p, /^Activate/)
+    await event(p, 'Order · Complete')
+    assert.deepEqual(await commands(p), [{ id: '1-7', order: { kind: 'activate', structId: '5-19' } }])
+  })
+  await t.test(
+    'a lower current rate can consume the increase from a small burn, and a changed payer holds the next one',
+    async (t) => {
+      const p = await open(t, { unit: true, generator: { rates: [3, 2] }, suspend: true })
+      await wait(p, /frees 500 W.*removes 2,250 W/)
+      await wait(p, /250 W less/)
+      const input = p.getByLabel('Alpha to burn in grams')
+      await input.fill('0.125')
+      await wait(p, /without a clear gain/)
+      assert.ok(await button(p, /Burn 0.125 g/).isDisabled())
+      await input.fill('0.25')
+      await wait(p, 'Net change')
+      await fits(p)
+      await click(p, /Burn 0.25 g/)
+      await p.waitForFunction(() => !!window.resume)
+      await p.evaluate(() => {
+        engine.vault.address = engine.page.Infusion[1].address
+        resume()
+      })
+      await event(p, 'My fuel reading changed. I held the burn.')
+      assert.deepEqual(await commands(p), [])
+    },
+  )
 })

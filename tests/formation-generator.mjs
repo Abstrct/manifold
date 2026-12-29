@@ -10,10 +10,15 @@ export const generators = [500, 10000, 100000].map((watts, index) => ({
   generatingRate: String([2, 5, 10][index]),
 }))
 
-export function generator({ p, rig }, { type = 20, fuels = [250000, 750000], share = 575, other = 0 } = {}) {
+export function generator(
+  { p, rig },
+  { type = 20, fuels = [250000, 750000], rates = [], payer = 0, share = 575, other = 0 } = {},
+) {
   const design = generators[type - 20]
   const rate = Number(design.generatingRate)
-  const personal = other + fuels.reduce((sum, fuel) => sum + (rate * fuel) / 1000, 0)
+  const personal = other + fuels.reduce((sum, fuel, i) => sum + ((rates[i] ?? rate) * fuel) / 1000, 0)
+  const local = (i) => 'structs1' + String(i).padStart(38, 'a')
+  const vault = { ownerId: p.id, address: local(payer), provisioned: true }
   Object.assign(rig, {
     type,
     name: 'Field Generator',
@@ -32,16 +37,16 @@ export function generator({ p, rig }, { type = 20, fuels = [250000, 750000], sha
   })
   const page = {
     Infusion: fuels.map((n, i) => ({
-      address: 'local' + i,
+      address: local(i),
       ownerId: i ? '' : p.id,
       playerId: p.id,
       generatorDisabled: false,
       destinationType: 'struct',
       destinationId: rig.id,
       commission: '0.000000000000000000',
-      ratio: String(rate),
+      ratio: String(rates[i] ?? rate),
       fuel: String(n),
-      power: String(n * rate),
+      power: String(n * (rates[i] ?? rate)),
       defusing: '0',
     })),
     pagination: { next_key: null, total: '0' },
@@ -92,6 +97,7 @@ export function generator({ p, rig }, { type = 20, fuels = [250000, 750000], sha
   }
   const routes = {
     ['infusion_by_destination/' + rig.id + '?pagination.limit=1000']: page,
+    ['vault/' + p.id]: vault,
     ['struct/' + rig.id]: machine,
     ['player/' + p.id]: owner,
     ['substation/' + p.substationId]: station,
@@ -103,5 +109,5 @@ export function generator({ p, rig }, { type = 20, fuels = [250000, 750000], sha
     if (!target) throw Error('Unexpected read')
     return Response.json(target)
   }
-  return { rate, page, machine, owner, station, planet, fleet, answer }
+  return { rate, page, machine, owner, station, planet, fleet, vault, answer }
 }

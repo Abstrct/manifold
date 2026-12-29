@@ -417,7 +417,7 @@ export function UnitOrders({ unit }: { unit: Struct }) {
                   key={s.id}
                   unit={s}
                   rate={rate}
-                  fuel={power.forecast.lostSupply != null ? supply?.fuel : undefined}
+                  supply={power.forecast.lostSupply != null ? supply : undefined}
                 />
               )}
               {work && (
@@ -654,7 +654,7 @@ export function Route() {
   )
 }
 
-export function Fuel({ unit, rate, fuel }: { unit: Struct; rate?: number; fuel?: number }) {
+export function Fuel({ unit, rate, supply }: { unit: Struct; rate?: number; supply?: GeneratorSupply | null }) {
   const m = useMind()
   const {
     task,
@@ -672,6 +672,8 @@ export function Fuel({ unit, rate, fuel }: { unit: Struct; rate?: number; fuel?:
   const effect = commandEffects(m, player.id, 'infuse')
   let hold = ''
   if (!rate) return null
+  const adjustment = supply?.onBurn
+  const added = adjustment == null ? undefined : rate * Number(microAlpha) + adjustment
   if (
     m.preview ||
     !m.own ||
@@ -691,14 +693,82 @@ export function Fuel({ unit, rate, fuel }: { unit: Struct; rate?: number; fuel?:
       hold = 'I can’t use this hand’s Alpha.'
     }
   }
+  if (!hold && added == null) hold = 'I need a clear reading of earlier fuel before I spend Alpha.'
+  if (!hold && enough && (added == null || !Number.isSafeInteger(added) || added <= 0))
+    hold = 'That burn would spend Alpha without a clear gain in power.'
+  function burn() {
+    if (hold || !owner || !supply || !enough || task || !rate) return
+    const generation = m.conductor.current().generation
+    let verified: GeneratorSupply | null = supply
+    const verifySupply = async () => {
+      verified = null
+      const next = await readGeneratorSupply(player, unit, rate).catch(() => null)
+      if (
+        !next ||
+        next.source !== supply.source ||
+        next.output !== supply.output ||
+        next.fuel !== supply.fuel ||
+        next.onBurn !== supply.onBurn
+      )
+        return false
+      verified = next
+      return true
+    }
+    issue(
+      { ...order, verifySupply },
+      'Burning ' + amount + ' g of Alpha',
+      player.id,
+      (result) => {
+        if (result !== 'rejected' || verified) return
+        m.notify('My fuel reading changed. I held the burn.')
+        m.refresh(player.id)
+      },
+      (latest) => {
+        const hand = latest.state.bodies[player.id]
+        const target = hand?.structs.find((u) => u.id === unit.id)
+        const who = latest.identities.find((i) => i.playerId === player.id)
+        const age = Date.now() - (verified?.observedAt ?? NaN)
+        if (
+          !verified ||
+          !(age >= 0 && age <= 30_000) ||
+          !latest.own ||
+          latest.preview ||
+          latest.state.bodyStatus[player.id] !== 'live' ||
+          latest.conductor.current().generation !== generation ||
+          !who ||
+          who.address !== owner.address ||
+          !hand?.powerVerified ||
+          !target?.built ||
+          !target.online ||
+          !(target.hp > 0) ||
+          generatorSource(hand, target) !== verified.source ||
+          !(Math.round(hand.alpha * 1e6) >= Number(microAlpha))
+        )
+          return false
+        try {
+          checkPermission(who, order)
+          return true
+        } catch {
+          return false
+        }
+      },
+    )
+  }
   return (
     <>
       <Label>Generate power</Label>
-      {fuel != null && <Readout name="Fuel inside" value={num(fuel / 1e6, 6) + ' g'} />}
+      {supply && <Readout name="Fuel inside" value={num(supply.fuel / 1e6, 6) + ' g'} />}
       <p className="notice">
-        I have {num(player.alpha, 6)} g of Alpha. Each gram adds {watts(rate * 1000)} to this hand. The draw is
-        already paid. Burning takes no charge. The Alpha is spent forever. Losing the generator ends its supply.
+        I have {num(player.alpha, 6)} g of Alpha. Each new gram makes {watts(rate * 1000)}. The draw is already
+        paid. Burning takes no charge. The Alpha is spent forever. Losing the generator ends its supply.
       </p>
+      {!!adjustment && (
+        <p className="notice formation-effect">
+          Burning here would also change the rate on earlier fuel. It would make{' '}
+          {watts(Math.abs(adjustment) / 1000)}
+          {adjustment < 0 ? ' less.' : ' more.'}
+        </p>
+      )}
       <label>
         Alpha to burn in grams
         <input
@@ -709,17 +779,15 @@ export function Fuel({ unit, rate, fuel }: { unit: Struct; rate?: number; fuel?:
           onChange={(e) => set(e.target.value.trim())}
         />
       </label>
-      {enough && <Readout name="Added generation" value={watts((rate * Number(microAlpha)) / 1000)} />}
+      {enough && added != null && Number.isSafeInteger(added) && (
+        <Readout name={adjustment ? 'Net change' : 'Added generation'} value={watts(added / 1000)} />
+      )}
       {hold ? (
         <p className="notice problem">{hold}</p>
       ) : (
         effect && <p className="notice formation-effect">{effect}</p>
       )}
-      <button
-        className="primary"
-        disabled={!enough || !!task || !!hold}
-        onClick={() => issue(order, 'Burning ' + amount + ' g of Alpha', player.id)}
-      >
+      <button className="primary" disabled={!enough || !!task || !!hold} onClick={burn}>
         {enough ? 'Burn ' + amount + ' g of Alpha' : 'Enter available Alpha'}
       </button>
     </>

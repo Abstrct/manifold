@@ -234,8 +234,12 @@ export function FirstFire({ being, w: world, quiet }: { being: Being; w: World; 
                   : f.state === 'forming'
                     ? 'The frame draws ' + w(f.assembly) + '. When finished it draws '
                     : 'The generator would draw '}
-                {w(f.cost)}. {amount(f.hundredths)} would add {w(f.heat)} here alone.{' '}
-                {f.state === 'off' ? 'I leave any old fuel out of this estimate.' : ''}
+                {w(f.cost)}. At this design’s rate, {amount(f.hundredths)} makes {w(f.heat)} here alone.{' '}
+                {f.state === 'off'
+                  ? 'I leave any old fuel out of this estimate.'
+                  : f.state === 'online'
+                    ? 'I hold the output of earlier fuel steady in this rehearsal.'
+                    : ''}
               </p>
             </div>
             <div>

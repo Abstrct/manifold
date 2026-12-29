@@ -289,7 +289,8 @@ export function formation(
       supply.rate !== rate ||
       !integer(supply.fuel) ||
       !integer(supply.output) ||
-      supply.output !== supply.fuel * rate ||
+      !Number.isSafeInteger(supply.historical) ||
+      supply.output !== supply.fuel * rate + supply.historical ||
       !(supply.output <= mw(p.personalCapacity ?? NaN)) ||
       !integer(supply.observedAt) ||
       now < supply.observedAt ||

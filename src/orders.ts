@@ -189,9 +189,9 @@ function dispatch(session: Signer, order: Order, options: Progress): Promise<Rec
     intent.origin = { ...intent.origin }
     position = intent.origin.survey
   }
-  // A generator's output can change after the hand has chosen to rest it.
+  // A generator's output can change after the hand has chosen to rest or feed it.
   // Keep the local check in addition to the ordinary final authorization.
-  if (intent.kind === 'deactivate' && intent.verifySupply !== undefined) {
+  if ((intent.kind === 'deactivate' || intent.kind === 'infuse') && intent.verifySupply !== undefined) {
     if (!stillAuthorized || position || typeof intent.verifySupply !== 'function')
       throw Error('Generator supply changed.')
     position = intent.verifySupply

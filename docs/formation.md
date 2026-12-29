@@ -25,9 +25,11 @@ Open **Metabolism** and choose a hand. **Plan generator** starts with the Field 
 | Continental Power Plant |                             10,000 W |                     5,000 W |
 | World Engine            |                            100,000 W |                    10,000 W |
 
-**Inspect generator** shows the actual trade. A running Field Generator already draws 500 W. Giving it 1 g adds 2,000 W to that hand. Resting it would remove all 2,000 W and free the 500 W of draw, leaving 1,500 W less spare power. The forecast protects reserves, pledges and other frames. When the hand could safely rest but would lack enough power to restart, the forecast names the shortfall. Waking takes two cycles of charge and enough spare power for the full draw before the stored fuel helps.
+**Inspect generator** shows the actual trade. A running, empty Field Generator already draws 500 W. Giving it 1 g adds 2,000 W to that hand. Resting it would remove all 2,000 W and free the 500 W of draw, leaving 1,500 W less spare power. The forecast protects reserves, pledges and other frames. When the hand could safely rest but would lack enough power to restart, the forecast names the shortfall. Waking takes two cycles of charge and enough spare power for the full draw before the stored fuel helps.
 
 Resting takes no charge. Fuel stays inside and makes no power until the machine wakes. Burning also takes no charge, spends Alpha permanently and may release this hand from a watch. Destruction loses the fuel. Entering a quantity previews the increase. Only **Burn** gives the order.
+
+Earlier fuel can still produce at a different rate. A new burn brings the fuel from this hand’s vault to today’s rate. Older contributions from other addresses keep their original rates. In that case **Net change** includes the adjustment to earlier fuel. Manifold holds a burn if it cannot verify the change or the hand would gain no power. **My own fire** uses the design rate for imagined fuel and holds earlier output steady.
 
 ## Choosing what to interrupt
 
@@ -41,7 +43,7 @@ The workshop, body views, command palette, first landing and recovery controls s
 
 The forecast uses the latest readings in this view, including a cycle reading at most 20 seconds old and a body reading at most 105 seconds old. It cannot reserve future supply against other players. A stale reading or failed price lookup can be refreshed from the workshop. A visible receipt and the later change in the world can arrive at different times.
 
-The open inspector reads the selected generator and its infusion records. It counts every contributing address once. A complete empty list means zero output. An incomplete page, mixed ownership, inconsistent amounts or a reading older than 30 seconds holds **Deactivate**. Use **Listen again** to retry. Before sending, Manifold reads the generator and fuel again alongside the hand's own capacity, shared supply, load, home, fleet and position. A change can still hold the order. These readings cannot prevent a change after the final check.
+The open inspector reads the selected generator and its infusion records. It counts every contributing address once. A complete empty list means zero output. An incomplete page, mixed ownership, inconsistent amounts or a reading older than 30 seconds holds **Deactivate** and **Burn**. Use **Listen again** to retry. Before either order leaves, Manifold reads the generator and fuel again. Before resting it also checks the hand’s own capacity, shared supply, load, home, fleet and position. A change can still hold the order. These readings cannot prevent a change after the final check.
 
 The isolated checks in `tests/formation.spec.mjs`, `tests/formation-view.spec.mjs` and `tests/first-life.spec.mjs` use synthetic bodies. They cover exact margins, extra obligations, late changes, a paid frame, interrupted work, a group command and a second hand reaching while the first keeps working. The phone view uses the real workshop and activity controller with an inert order transport. These checks do not establish a live result.
 

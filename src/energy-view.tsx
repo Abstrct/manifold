@@ -557,9 +557,9 @@ function Power({ p, owned, pledged, now }: { p: Player; owned: boolean; pledged:
       )}
       <Label icon={Flame}>Personal generation · {num(p.alpha, 6)} g Alpha</Label>
       <p>
-        One gram supplies 2 kW in a Field Generator, 5 kW in a Continental Power Plant or 10 kW in a World Engine.
-        Burning Alpha is permanent. Losing the generator ends its supply. Only an explicit fuel order spends
-        Alpha.
+        One gram makes 2 kW in a Field Generator drawing 500 W, 5 kW in a Continental Power Plant drawing 10 kW,
+        or 10 kW in a World Engine drawing 100 kW. The draw continues while awake, even when empty. Only Burn
+        spends Alpha, permanently. Losing the machine ends its supply.
       </p>
       {owned && p.planetId && (
         <div className="row duty-actions">
