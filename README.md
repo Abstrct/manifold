@@ -14,6 +14,10 @@ Manifold is a static browser game about inhabiting a distributed machine in the 
 
 Press **I** from Other. **Space** opens your hearing. **A** drifts between the whole, hunger, power, touch and absence. **F** hides the words. Touch a hand to bring it forward without losing the others. With a local voice available, **V** gives each shift in attention a name.
 
+**G** opens Grip. Hold **E** for extraction or **R** for refining through two low pulses. Release on the high note. As a witness, feel the motion in practice. With your own hands linked, a release can give one step each to as many as two hands. **Shift + X** stops unsent work.
+
+Choose [Metabolism](https://manifold.you/#metabolism) to remember a home on the way to its [first gram](docs/metabolism.md). [Undertone](https://manifold.you/#undertone) lets you hear other hands at work in the same guild. [Accord](https://manifold.you/#accord) lets you meet another mind, pledge help or compare readings of a visiting fleet.
+
 **[Becoming · Choose what I want](https://manifold.you/#become)** · [Play by ear](docs/becoming.md) · [Live field notes](docs/becoming-live.md) · [Hear two minds](docs/accord-voices.mp3) · [Hear the first scar](docs/first-scar.mp3)
 
 Press **Y** from Other. Touch the center to feel all your hands. Try a different desire and see what your next watch would protect. Give several hands one instinct, hear a verified step free a worker, or leave a place for one more life. The public chorus lets you observe. Choose **Awaken my own mind** to begin your own life on this device.

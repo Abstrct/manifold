@@ -513,7 +513,7 @@ export function Circle(a: Lens) {
               {joint.count} voices overlap · {Math.ceil((joint.until - now) / 1000)} s to check again
             </b>
             <p>
-              {count(joint.guards, 'fleet')} at home · {num(joint.watts)} W held across their grids
+              {count(joint.guards, 'home fleet pledge')} · {num(joint.watts)} W pledged across their grids
             </p>
             <small>Each was sampled in the last 90 seconds. Only my own reserve can feed my growth.</small>
           </div>

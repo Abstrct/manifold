@@ -2,7 +2,7 @@
 
 29 December 2026, UTC · [Play](https://manifold.you/#become) · [Listening guide](becoming.md)
 
-The original 33 stayed together in one Dream. A smaller mind grew from Tern and Wren to include Morrow and Fennec. A different installation held Cinder, in another guild. Quill began alone in a fourth installation. The players we directed were development hands under our control on the Structs testnet. No other person was asked to participate.
+The original 33 stayed together in one Dream. A smaller mind grew from Tern and Wren to include Morrow and Fennec. A different installation held Cinder and later Briar, in another guild. Quill began alone in a fourth installation. The players we directed were development hands under our control on the Structs testnet. No other person was asked to participate.
 
 ## The long watch
 
@@ -15,8 +15,9 @@ The 33 entered **Work & dream** at 15:29 on the earlier Dreaming release. The ne
 | 17:31:00 | Pale | One of three extraction steps. Load fell by 500 W. |
 | 17:39:52 | Iona | One of three extraction steps. Load fell by 500 W. |
 | 18:13:43 | Nadir | One of three extraction steps. Load fell by 500 W. |
+| 18:27:01 | Dawn | One of three extraction steps. Load fell by 500 W. |
 
-Sable and Caelum were independently visible at cycle 5,099,893. Pale followed at 5,101,995, Iona at 5,102,314 and Nadir at 5,103,589. The power belongs to each hand separately. No step here paid ore. A production window spans a day. Progress in one window cannot prove a streak across later days.
+Sable and Caelum were independently visible at cycle 5,099,893. Pale followed at 5,101,995, Iona at 5,102,314, Nadir at 5,103,589 and Dawn at 5,104,097. The power belongs to each hand separately. No step here paid ore. A production window spans a day. Progress in one window cannot prove a streak across later days.
 
 ## A smaller mind
 
@@ -26,6 +27,7 @@ Sable and Caelum were independently visible at cycle 5,099,893. Pale followed at
 - **17:04:42** · Tern earned an extraction step. Morrow was offered the opening immediately and was working six seconds later. Wren kept its turn. At 17:05:31, cycle 5,101,020, Tern’s load had fallen from 575 W to 75 W. The animated connection and paired sounds for this event were added after this observation.
 - **17:39:38** · Morrow earned a step on the borrowed turn. At 17:42:53, cycle 5,102,424, Tern and Morrow each had one of three steps, both drawing 75 W. Wren still drew 575 W. Neither credit had produced ore.
 - **18:00:42** · Wren earned a step after almost seventy minutes. At 18:01:07, cycle 5,103,109, all three miners showed one of three steps at 75 W each. No stored ore yet.
+- **18:21:11** · The watch ended by itself. We saw three accepted steps and no evidence that a patrol sent a fleet.
 
 ## The first cut
 
@@ -37,6 +39,10 @@ At 18:03:45 our test driver mistook the move into Inhabit for a stopped watch an
 
 At 18:08:32 Cinder heard 100 tasks from 51 other hands in Orbital Hydro. Ninety-one were waiting on assembly and nine on extraction. Cinder's own queue was empty. We ended the listening session at 18:09:16. These are samples of open work, with no claim about the number of active workers or successful outcomes.
 
+At 18:25:38 Briar answered Cinder. The new hand found its first world at 18:25:44. The first login reading was unavailable. Both hands returned together after a reload. Our next test browser stalled while opening on a sleeping display. We retried with software rendering.
+
+Cinder placed one extractor at 18:30:07 and Briar another at 18:30:19. At 18:30:32 Undertone picked up both tasks alongside 98 others. At 18:30:51 neither remained on the first page. We looked for the actual machines on their own worlds. At cycle 5,104,233 both were complete and unpowered, with six hull. Both hands drew 75 W.
+
 ## The other clock
 
 ![Two different positions and independent rhythms in Accord](accord-two.jpg)
@@ -44,6 +50,8 @@ At 18:08:32 Cinder heard 100 tasks from 51 other hands in Orbital Hydro. Ninety-
 [Hear the exchange in stereo](accord-voices.mp3) · [Try Accord](https://manifold.you/#accord)
 
 At 16:29:47 Tern called through air. At 16:29:50 Cinder answered from water. Both returned to land, confirmed at cycle 5,099,692. The two profiles also exchanged a 100 W pledge and its release. We observed three matching readings over 31 seconds. This held room for a promise on the sending device. Cinder received no purchased power.
+
+At 18:21:28 Tern promised 1 W for five minutes. Wren followed at 18:22:16. Both passed their marks by private file to Cinder. Each had at least three matching observations spanning about 38 seconds. At 18:23:04 the two voices overlapped in Circle, with 42 seconds left before the oldest observation needed a fresh reading. Wren released first, Tern second. The joint reading disappeared by 18:23:06. This measured commitments across two hands of one mind, witnessed by another. Both fleets were home. Neither made a fleet pledge.
 
 ## The first scar
 
@@ -62,6 +70,14 @@ Fennec approached Cinder by invitation. The store was empty. Times below are whe
 | 16:46:17 | Cinder began rebuilding at cycle 5,100,303. |
 | 16:47:59 | After a reload, Cinder resumed the unfinished work through Memory. |
 | 16:49:35 | The replacement was awake. Both Command Ships were home with six hull at cycle 5,100,440. Fennec’s artillery had three. |
+
+## Meeting again
+
+![A second hand independently sees the same guard and visitor](relief.jpg)
+
+Fennec and Cinder returned to the same world for [Relief](accord.md#five-minutes-together). Both were home with six hull before departure at cycle 5,103,820. At 18:23:55 Fennec departed. Cycle 5,103,970 showed Fennec away, Cinder home and the visitor in orbit. Cinder's first request reached the screen. Our input driver missed it. We opened a new watch on the same visit.
+
+At 18:25:00 the two readings agreed that the shield held and work credit was blocked. Fennec withdrew its own fleet at 18:25:01. Both sides saw clearance at 18:25:10 and compared their final observations a second later. The host sent a farewell to the visiting profile. At cycle 5,104,016 both Command Ships were home with six hull each. Fennec's artillery retained all three hull. Neither side fired or collected ore. This tested one brief visit between our own players. No one was waiting on a production step at that world.
 
 ## What these observations leave open
 
