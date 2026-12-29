@@ -18,22 +18,24 @@ const names = 'node scripts/night-companion.mjs'
 const choices = [1, 4, 6, 8, 10, 12]
 const help = [
   'Keep Dreaming uses this Mac’s private Chorus profile for one silent watch.',
-  names + ' [--hours 1|4|6|8|10|12] [--field]    Default 8 hours',
+  names + ' [--hours 1|4|6|8|10|12] [--field] [--while-awake]    Default 8 hours',
   names + ' --status',
   names + ' --wake    Wake the current companion and open its linked morning',
   names + ' --stop <watch-id>',
   names + ' --clear-stale <watch-id>',
+  '--while-awake leaves idle sleep unchanged. This watch can be interrupted if the Mac sleeps.',
   'Keep the lid up. Press Control+C to wake early. No restart on interruption.',
 ].join('\n')
 
 export function parse(args) {
   if (!args.length) return { mode: 'watch', minutes: 480 }
-  if (args.includes('--field')) {
-    const rest = args.filter((v) => v !== '--field')
+  const option = args.find((v) => v === '--field' || v === '--while-awake')
+  if (option) {
+    const rest = args.filter((v) => v !== option)
     if (rest.length !== args.length - 1) throw new NightError(help)
     const plan = parse(rest)
     if (plan.mode !== 'watch') throw new NightError(help)
-    return { ...plan, field: true }
+    return option === '--field' ? { ...plan, field: true } : { ...plan, whileAwake: true }
   }
   const [flag, value] = args
   if (args.length === 1 && ['--status', '--help', '--wake'].includes(flag)) return { mode: flag.slice(2) }
@@ -44,12 +46,37 @@ export function parse(args) {
   throw new NightError(help)
 }
 
+// Only an explicit choice can skip the assertion. A failed hold must
+// never silently start a less reliable watch.
+export async function holdForWatch(plan, failed, hold = keepAwake) {
+  if (plan.whileAwake === true) return
+  return hold(plan.minutes, failed)
+}
+
 // Executed in the local static page. Only inspect Manifold's private Dream
 // checkpoint keys. Never return a roster, text, identities or individual records.
 export function checkpoint(arg) {
   if (location.origin !== 'http://127.0.0.1:5173') return { invalid: true }
-  const since = typeof arg === 'number' ? arg : arg?.since
+  let since = typeof arg === 'number' ? arg : arg?.since
   const valid = (n) => Number.isSafeInteger(n) && n >= 0
+  // The audible viewer follows only the watch actually displayed in its
+  // window. Never export a prior recording opened directly from memory.
+  const windowWatch = arg?.windowWatch === true
+  let dawn = false
+  if (windowWatch) {
+    if (location.pathname !== '/' || location.hash !== '#dream' || !valid(since) || !since) return null
+    const rooms = document.querySelectorAll(
+      '.dream[data-private="true"][data-started], .dm-black[data-private="true"][data-started]',
+    )
+    if (rooms.length !== 1) return null
+    const room = rooms[0]
+    const started = Number(room.dataset.started)
+    if (!valid(started) || started < since) return null
+    dawn = room.dataset.phase === 'dawn'
+    if (dawn ? started !== arg.current : room.dataset.phase !== 'night' && !room.classList.contains('dm-black'))
+      return null
+    since = started
+  }
   let result = null
   for (let i = 0; i < localStorage.length; i++) {
     const key = localStorage.key(i)
@@ -60,10 +87,13 @@ export function checkpoint(arg) {
       if (!valid(log.ended)) return { unfinished: true }
       continue
     }
-    if (log.started < since) continue
+    if (windowWatch ? log.started !== since : log.started < since) continue
+    // A timed ending stays dark until the player returns. Accept that
+    // closing checkpoint only if we followed this exact Dream while live.
+    if (windowWatch && (log.ended === undefined ? dawn : arg.current !== log.started)) return null
     if (
       result ||
-      log.working !== true ||
+      (windowWatch ? typeof log.working !== 'boolean' : log.working !== true) ||
       !valid(log.last) ||
       !valid(log.until) ||
       log.last < log.started ||
@@ -93,6 +123,7 @@ export function checkpoint(arg) {
       unknown: 0,
       discarded: log.discarded,
     }
+    if (windowWatch) result.mode = log.working ? 'work' : 'listen'
     if (arg?.field) result.field = []
     const linked = new Set()
     for (const hand of log.hands) {
@@ -394,7 +425,7 @@ export async function main(args) {
     }
   }
   const stopped = async () => {
-    if (broken) throw new NightError('The Mac released its idle sleep hold early.')
+    if (broken) throw new NightError('The Mac could not stay awake. Check Dreaming before trying another watch. See --while-awake in --help.')
     return stop.signal.aborted || (await lock.stopped())
   }
   try {
@@ -405,6 +436,8 @@ export async function main(args) {
     )
     console.log('Keep the lid up. Control+C stops here. Wake Manifold.command stops and opens the linked memory.')
     console.log('This watch uses the local linked Chorus. Public hands can never start work.')
+    if (command.whileAwake)
+      console.log('While awake only. If this Mac sleeps, work can stop and the night can have gaps.')
     if (command.field)
       console.log('Tactile field enabled. This Mac keeps one anonymous reading per hand until the next watch.')
     console.log('Stop this instance with ' + names + ' --stop ' + lock.ticket)
@@ -421,7 +454,7 @@ export async function main(args) {
           if (!stop.signal.aborted) throw err
         }),
       hold: async () => {
-        release = await keepAwake(minutes, () => {
+        release = await holdForWatch(command, () => {
           if (!stop.signal.aborted) broken = true
           cancel()
         })

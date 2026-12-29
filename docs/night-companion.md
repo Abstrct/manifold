@@ -2,6 +2,8 @@
 
 **Keep Dreaming.command** starts one silent, eight-hour work watch on Mac. **Wake Manifold.command** ends a running companion watch and opens its recording. The two commands use the same linked hands and local morning memory as **Dream with Manifold.command**. The display can sleep. Terminal and its background Chrome process must stay alive, with the Mac powered and its lid up. The static site works without either command.
 
+For sound and a companion you can touch, open [Dream and Feel.command](field.md#fall-asleep-to-a-real-watch) instead. The ordinary game window plays your Dream. Mark a reading in the second window with **T**, then press **D** to feel how things have changed since you closed your eyes.
+
 ## Start
 
 Use a Mac with the existing Chorus installation, Google Chrome and the project's Node dependencies. After updating the source, run `npm run build` to include the linked-watch and morning controls in `dist`. Open **Dream with Manifold.command** and look for **My hands**. Public chorus is observation only.
@@ -9,6 +11,10 @@ Use a Mac with the existing Chorus installation, Google Chrome and the project's
 1. Wake any active Dream and finish or stop outstanding work in the ordinary launcher. Close that window normally. The companion will leave a busy or recovering Chrome installation alone.
 2. Double-click **Keep Dreaming.command** to grant one eight-hour watch. From Terminal in the project directory, `node scripts/night-companion.mjs --hours 4` selects a different duration. Accepted whole-hour choices are 1, 4, 6, 8, 10 and 12, matching the Dream menu.
 3. Leave Terminal running. An idle-sleep assertion applies only while this watch runs. A closed lid, empty battery or OS restart can still interrupt it.
+
+### When the Mac cannot hold off sleep
+
+If the Mac refuses the idle-sleep request, check **Last dream** for any work before trying again. For a supervised hour while using your Mac, run `node scripts/night-companion.mjs --hours 1 --while-awake`. This leaves idle sleep alone. You can pair it with `--field`. The Mac needs to stay awake for work to continue. A clock gap can end the watch early. The normal launcher never selects this mode on its own.
 
 The launcher waits up to two minutes for every saved hand to reconnect and answer. Manifold checks the original order and identity of each completed hand inside the browser. An unfinished awakening does not count. The companion sees only the count. If a hand is missing, the companion tries **Reach again** once, then waits for the complete list. It cannot start on a smaller group, a changed list, more than 128 hands or an older build without the roster check. Rebuild the local site after updating.
 

@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, readFile, rm, stat, symlink, unlink, writeFile } from '
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { compileFunction } from 'node:vm'
-import { checkpoint, dreamPage, parse, runWatch } from '../scripts/night-companion.mjs'
+import { checkpoint, dreamPage, holdForWatch, parse, runWatch } from '../scripts/night-companion.mjs'
 import { snapshot, requireProfile } from '../scripts/night-browser.mjs'
 import { acquire, duringLaunch, lease, ownerNotice, readReport, signalNight } from '../scripts/night-state.mjs'
 import { revealMorning, waitForMorning } from '../scripts/night-wake.mjs'
@@ -36,6 +36,29 @@ test('night options have one bounded duration and never accept a hostname, guest
     assert.throws(() => parse(input))
   assert.equal(parse(['--status']).mode, 'status')
   assert.equal(parse(['--wake']).mode, 'wake')
+})
+
+test('only a deliberate while-awake watch leaves sleep alone. Failed holds do not fall back', async () => {
+  for (const args of [
+    ['--while-awake', '--status'],
+    ['--wake', '--while-awake'],
+    ['--while-awake', '--while-awake'],
+    ['--while-awake', '--field', '--stop', '0'.repeat(32)],
+    ['--while-awake', '--hours', '0'],
+  ])
+    assert.throws(() => parse(args))
+  const short = parse(['--field', '--hours', '1', '--while-awake'])
+  assert.deepEqual(short, { mode: 'watch', minutes: 60, field: true, whileAwake: true })
+  assert.deepEqual(parse(['--while-awake', '--hours', '1', '--field']), short)
+  let attempts = 0
+  const denied = async (minutes) => {
+    attempts++
+    assert.equal(minutes, 480)
+    throw Error('Unavailable')
+  }
+  await assert.rejects(holdForWatch(parse([]), () => {}, denied), /Unavailable/)
+  assert.equal(await holdForWatch(short, () => {}, denied), undefined)
+  assert.equal(attempts, 1)
 })
 
 test('a regular launch excludes the companion until Chrome has opened, and wake can never stop this launcher', async (t) => {

@@ -6,6 +6,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { acquire } from '../scripts/night-state.mjs'
+import { windowReading } from '../scripts/night-window.mjs'
 
 const binary = process.argv[2]
 assert.ok(binary, 'Pass a freshly compiled Field executable.')
@@ -60,10 +61,45 @@ try {
     edit(sample)
     assert.equal(spawnSync(binary, ['--inspect'], { input: JSON.stringify(sample), timeout: 5000 }).status, 2)
   }
+  // The window path is an ephemeral pipe. Neither reader may accept data
+  // intended for the other, including a one-minute paired Dream.
+  const at = Date.now()
+  const listening = windowReading(
+    { started: at - 5000, last: at, until: at + 55000, mode: 'listen', interrupted: false, hands: 128, field },
+    at - 6000,
+    at,
+  )
+  const working = { ...listening, mode: 'work', until: listening.started + 3600000 }
+  const stream = (...rows) => rows.map((r) => JSON.stringify(r) + '\n').join('')
+  assert.doesNotMatch(stream(listening), /hidden|playerId|ticket|name/)
+  const hear = (...rows) => run(['--inspect-window'], stream(...rows))
+  assert.match(hear(listening), /Window · Listening.*Chrome.*Wake now/)
+  assert.match(hear(working), /Window · Dreaming.*Chrome.*Wake now/)
+  const done = { ...listening, state: 'stopped', ended: at }
+  const tally = hear(listening, done)
+  assert.match(tally, /Window · Stopped.*128 extraction and 128 refining.*Chrome/)
+  assert.doesNotMatch(tally, /Wake Manifold/)
+  assert.match(hear(listening, { signal: 'clear' }), /Waiting.*Chrome/)
+  assert.match(hear(listening, { signal: 'missing' }), /Last signal.*unknown/)
+  assert.match(hear(listening, { signal: 'missing' }, listening), /Window · Listening/)
+  assert.match(hear({ ...listening, last: listening.started, state: 'interrupted' }), /Interrupted.*unknown/)
+  assert.match(hear({ ...working, last: at - 100000, started: at - 130000, until: at + 3470000 }), /Last signal/)
+  for (const [mode, input] of [
+    ['--inspect', stream(working)],
+    ['--inspect-window', stream(stored)],
+    ['--inspect-window', stream({ ...working, mode: 'hidden' })],
+    ['--inspect-window', stream({ ...listening, until: at + 75000 })],
+    ['--inspect-window', JSON.stringify(listening)],
+    ['--inspect-window', 'x'.repeat(32768) + '\n'],
+  ]) {
+    assert.equal(spawnSync(binary, [mode], { input, timeout: 5000 }).status, 2)
+  }
   for (const [mode, n] of [
     ['--render', 33],
     ['--render', 128],
     ['--render-tally', 33],
+    ['--render-window', 33],
+    ['--render-since', 128],
   ]) {
     const png = join(folder, mode + n + '.png')
     run([mode, png, String(n)])
@@ -72,7 +108,7 @@ try {
     assert.ok(buf.length > 100000)
   }
   console.log(
-    'Checked one anonymous projection, three wake states, eight malformed inputs and three offscreen renders.',
+    'Checked file and pipe projections, wake states, stale readings, fourteen refused inputs and five offscreen renders.',
   )
 } finally {
   await session.release()

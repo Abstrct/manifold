@@ -58,14 +58,22 @@ enum Phase: String, Codable {
   case dreaming, stopped, dawn, interrupted
 }
 
+enum WindowMode: String, Codable {
+  case listen, work
+}
+
 struct Reading: Codable, Equatable {
   let version: Int, state: Phase, started: Int, last: Int, until: Int, ended: Int?
   let field: [Hand]
+  var mode: WindowMode? = nil
   var valid: Bool {
     guard version == 1, (1...128).contains(field.count), field.allSatisfy(\.valid),
-      started > 0, started <= last, last <= until, until < 5_000_000_000_000,
-      (3_600_000...43_200_000).contains(until - started)
+      started > 0, started <= last, last <= until, until < 5_000_000_000_000
     else { return false }
+    if mode != nil {
+      guard [1, 15, 30, 60, 240, 360, 480, 600, 720].contains(where: { $0 * 60_000 == until - started })
+      else { return false }
+    } else if !(3_600_000...43_200_000).contains(until - started) { return false }
     if let end = ended, !(last...until).contains(end) { return false }
     switch state {
     case .dreaming: return ended == nil
@@ -92,11 +100,57 @@ struct Reading: Codable, Equatable {
   }
 }
 
-func parse(_ data: Data) -> Reading? {
+func parse(_ data: Data, paired: Bool = false) -> Reading? {
   guard data.count <= 32768, let value = try? JSONDecoder().decode(Reading.self, from: data),
-    value.valid
+    value.valid, (value.mode != nil) == paired
   else { return nil }
   return value
+}
+
+// A paired window has no file fallback and no outbound channel. Read only
+// from a pipe created for this launch. Never touch a terminal's flags.
+final class WindowFeed {
+  enum Result { case open, closed, invalid }
+  private var pending = Data()
+  private(set) var current: Reading?
+  private(set) var clears = 0
+  private(set) var missing = false
+  init?() {
+    var info = stat()
+    let flags = fcntl(STDIN_FILENO, F_GETFL)
+    guard flags >= 0, fstat(STDIN_FILENO, &info) == 0,
+      [S_IFIFO, S_IFSOCK].contains(info.st_mode & S_IFMT),
+      fcntl(STDIN_FILENO, F_SETFL, flags | O_NONBLOCK) == 0
+    else { return nil }
+  }
+  func poll() -> Result {
+    var chunk = [UInt8](repeating: 0, count: 8192)
+    for _ in 0..<8 {
+      let count = Darwin.read(STDIN_FILENO, &chunk, 8192)
+      if count < 0 { return errno == EAGAIN || errno == EINTR ? .open : .invalid }
+      if count == 0 { return pending.isEmpty ? .closed : .invalid }
+      pending.append(contentsOf: chunk.prefix(count))
+      while let newline = pending.firstIndex(of: 10) {
+        let row = pending.prefix(upTo: newline)
+        guard row.count < 32768 else { return .invalid }
+        if row == Data("{\"signal\":\"clear\"}".utf8) {
+          current = nil
+          missing = false
+          clears += 1
+        } else if row == Data("{\"signal\":\"missing\"}".utf8) {
+          missing = true
+        } else if let reading = parse(row, paired: true) {
+          current = reading
+          missing = false
+        } else {
+          return .invalid
+        }
+        pending.removeSubrange(...newline)
+      }
+      if pending.count >= 32768 { return .invalid }
+    }
+    return .open
+  }
 }
 
 func privateReading() -> Reading? {
@@ -133,9 +187,10 @@ func practice(_ n: Int, _ step: Int) -> Reading {
     }
     let watts =
       state == .lost ? nil : (state == .blocked ? -75 : (state == .rest ? 525 : 25 + 25 * (i % 7)))
+    let visits = (step + i * 13 % 37) / 37 + (i * 13 % 37 == 0 ? 1 : 0)
     return Hand(
       state: state, watts: watts, mine: (i + step) / 24, refine: (step + 2 * i) / 48,
-      gaps: (i * 13 + step + 35) / 37, visits: state == .visitor ? 1 : 0)
+      gaps: (i * 13 + step + 35) / 37, visits: visits)
   }
   return Reading(
     version: 1, state: .dreaming, started: 1000, last: 1000 + step * 3000, until: 43_201_000,
@@ -147,7 +202,8 @@ struct Change {
 }
 
 func changes(_ previous: Reading?, _ next: Reading) -> [Change] {
-  guard let previous, previous.started == next.started, previous.field.count == next.field.count
+  guard let previous, previous.started == next.started, previous.mode == next.mode,
+    previous.field.count == next.field.count
   else { return [] }
   var result: [Change] = []
   for i in next.field.indices {
@@ -182,15 +238,49 @@ func changes(_ previous: Reading?, _ next: Reading) -> [Change] {
   return result.sorted { $0.rank == $1.rank ? $0.slot < $1.slot : $0.rank > $1.rank }
 }
 
+// A single voluntary mark outlasts the moving history. Compare only recorded
+// counters in the same watch. Never manufacture events in a blind interval.
+struct SinceMark {
+  let earlier: Reading, later: Reading
+  let credited: Int, leader: Int?
+  var mining: Int { later.mining - earlier.mining }
+  var refining: Int { later.refining - earlier.refining }
+  var visits: Int { later.visits - earlier.visits }
+  var gaps: Int { later.gaps - earlier.gaps }
+  var elapsed: Int { later.last - earlier.last }
+  init?(_ a: Reading?, _ b: Reading?) {
+    guard let a, let b, a.started == b.started, a.until == b.until, a.mode == b.mode,
+      a.field.count == b.field.count, a.last <= b.last else { return nil }
+    var hands = 0, best = 0, index: Int?
+    for i in a.field.indices {
+      let old = a.field[i], new = b.field[i]
+      guard new.mine >= old.mine, new.refine >= old.refine, new.visits >= old.visits,
+        new.gaps >= old.gaps else { return nil }
+      let gained = new.mine - old.mine + new.refine - old.refine
+      if gained > 0 { hands += 1 }
+      if gained > best {
+        best = gained
+        index = i
+      }
+    }
+    earlier = a
+    later = b
+    credited = hands
+    leader = index
+  }
+}
+
 struct Tape {
   var frames: [Reading] = []
+  var mark: Reading?
+  var comparing = false
   var following = true
   var index = 0
   var current: Reading? { frames.isEmpty ? nil : frames[index] }
   var deltas: [Change] { index > 0 ? changes(frames[index - 1], frames[index]) : [] }
   @discardableResult mutating func accept(_ next: Reading) -> Bool {
     if let prev = frames.last {
-      if next.started != prev.started || next.field.count != prev.field.count {
+      if next.started != prev.started || next.mode != prev.mode || next.field.count != prev.field.count {
         self = Tape()
       } else if next.last < prev.last {
         return false
@@ -226,6 +316,7 @@ func stamp(_ ms: Int) -> String {
 
 struct Scene {
   var tape = Tape(), focus = 0
+  var paired = false
   var practicing = false, missing = false, motion = true, contrast = false, voice = false,
     taps = false
   var practiceCount = 33, practiceStep = 4
@@ -234,6 +325,31 @@ struct Scene {
   var selected: Hand? {
     guard let row = tape.current, row.field.indices.contains(focus) else { return nil }
     return row.field[focus]
+  }
+  var canMark: Bool { status == "Dreaming" || status == "Practice" }
+  var interval: SinceMark? { SinceMark(tape.mark, tape.current) }
+  var markedSummary: String {
+    guard let span = interval else { return "I cannot compare this reading with the mark." }
+    let hands = span.credited == 1 ? "one hand" : "\(span.credited) hands"
+    let minutes = span.elapsed / 60000
+    let time = minutes == 0 ? "under one minute" : (minutes == 1 ? "one minute" : "\(minutes) minutes")
+    let count = "\(span.mining) extraction and \(span.refining) refining credits across \(hands)."
+    let visits = "\(span.visits) visits. \(span.gaps) hand gaps."
+    let limits = status == "Interrupted" || status == "Last signal" ? " Later changes are unknown." : ""
+    return "\(source). Since the marked reading, \(time). \(count) \(visits)\(limits)"
+  }
+  mutating func mark() {
+    if tape.mark != nil {
+      tape.mark = nil
+      tape.comparing = false
+    } else if canMark {
+      tape.mark = tape.current
+    }
+  }
+  mutating func compare() {
+    guard tape.mark != nil else { return }
+    tally = false
+    tape.comparing.toggle()
   }
   var status: String {
     if replaying { return practicing ? "Practice replay" : "Replay" }
@@ -250,11 +366,17 @@ struct Scene {
     }
   }
   var source: String {
-    if practicing || tape.current == nil { return status }
-    return "Linked · " + status
+    if practicing { return status }
+    if paired {
+      return "Window · " + (status == "Dreaming" && tape.current?.mode == .listen ? "Listening" : status)
+    }
+    return tape.current == nil ? status : "Linked · " + status
   }
   var summary: String {
     guard let frame = tape.current else {
+      if paired {
+        return "Waiting for this Chrome window. Begin a private Dream there or press P to practice."
+      }
       return "Waiting. Start a linked watch with the field option or press P to practice."
     }
     if status == "Dreaming" || status == "Practice" { return source + ". " + frame.summary }
@@ -264,16 +386,19 @@ struct Scene {
   var recap: String {
     guard let frame = tape.current else { return summary }
     let minutes = (frame.last - frame.started) / 60_000
-    let span = minutes == 0 ? "Under one minute." : "\(minutes) minutes since the start."
+    let span = minutes == 0 ? "Under one minute." :
+      (minutes == 1 ? "One minute since the start." : "\(minutes) minutes since the start.")
     let details =
       "\(frame.mining) extraction and \(frame.refining) refining credits across \(frame.credited) hands. \(frame.visits) visits. \(frame.gaps) hand gaps."
     let result =
       "\(source). \(span) At this reading \(frame.reach) of \(frame.field.count) hands were in reach. \(details)"
     if practicing { return result + " These hands are simulated." }
     if status == "Dreaming" {
+      if paired { return result + " Return to Chrome and choose Wake now to hear this night." }
       return result + " Open Wake Manifold to end this watch and hear the night."
     }
     if status == "Morning" || status == "Stopped" {
+      if paired { return result + " Return to Dreaming in Chrome for the full memory." }
       return result + " Open Wake Manifold for the full memory."
     }
     return result + " Later changes are unknown from this reading."
@@ -424,6 +549,7 @@ func paintLattice(_ c: CGContext, _ scene: Scene, _ time: CGFloat) {
   c.saveGState()
   c.translateBy(x: center.x, y: center.y)
   let sample = scene.tape.current
+  let span = scene.tape.comparing ? scene.interval : nil
   let n = sample?.field.count ?? 0
   let live = scene.status == "Dreaming" || scene.status == "Practice"
   let t = live && scene.motion ? time : 0
@@ -493,6 +619,15 @@ func paintLattice(_ c: CGContext, _ scene: Scene, _ time: CGFloat) {
       let focused = i == scene.focus
       if hand.active && !strong { shade(c, p, 22, hand.state.tone, 0.42) }
       glyph(c, hand, p, r, hand.state.tone)
+      if let span {
+        let mark = span.earlier.field[i]
+        if hand.mine > mark.mine {
+          path(c, polar(a, 191), polar(a, 203), 3.6, ink(copper))
+        }
+        if hand.refine > mark.refine {
+          path(c, polar(a, 209), polar(a, 217), 3.6, ink(ice))
+        }
+      }
       if focused {
         circle(c, p, r + 5, ink(pearl), 1.3)
         path(c, polar(a, 246), polar(a, 264), 1.5, ink(pearl))
@@ -526,9 +661,9 @@ func paintLattice(_ c: CGContext, _ scene: Scene, _ time: CGFloat) {
     let pulse = i % 8 == 0 ? 6.0 : 2.0
     path(c, polar(a, 65), polar(a, 65 + pulse), 1, ink(gold, 0.35))
   }
-  label(
-    c, sample.map { String($0.reach) } ?? "—", 0, -8, n > 99 ? 42 : 52, ink(pearl), .regular, 0.5)
-  label(c, "IN REACH", 0, 27, 10, ink(gold), .mono, 0.5, 1.6)
+  let total = span?.credited ?? sample?.reach
+  label(c, total.map(String.init) ?? "—", 0, -8, n > 99 ? 42 : 52, ink(pearl), .regular, 0.5)
+  label(c, span != nil ? "CREDITED" : "IN REACH", 0, 27, 10, ink(gold), .mono, 0.5, 1.6)
   c.restoreGState()
 }
 
@@ -561,15 +696,31 @@ func paint(_ c: CGContext, _ scene: Scene, _ time: Double) {
   }
   paintLattice(c, scene, time)
   line(c, 674, 80, 1080, 80, fine)
-  if let frame = current, scene.tally {
-    label(c, "NIGHT TALLY", 674, 116, 13, dim, .mono, 0, 2)
-    label(c, "\(frame.reach) answered", 671, 171, 47, text, .regular)
+  if scene.tape.comparing && scene.interval == nil {
+    label(c, "SINCE MY MARK", 674, 116, 13, dim, .mono, 0, 2)
+    label(c, "Out of reach", 671, 171, 47, text, .regular)
+    label(c, "I can’t compare this reading with my mark.", 674, 225, 18, dim, .regular)
+    label(c, "D   Return to one hand", 674, 282, 16, ink(ice), .mono)
+  } else if let frame = current, scene.tally || scene.tape.comparing {
+    let span = scene.tape.comparing ? scene.interval : nil
+    let credited = span?.credited ?? frame.credited
+    let mining = span?.mining ?? frame.mining
+    let refining = span?.refining ?? frame.refining
+    label(c, span == nil ? "NIGHT TALLY" : "SINCE MY MARK", 674, 116, 13, dim, .mono, 0, 2)
+    if let span {
+      label(c, "+" + stamp(span.elapsed), 1080, 116, 13, ink(ice), .mono, 1)
+      let steps = mining + refining
+      let title = steps == 1 ? "One new step" : "\(steps) new steps"
+      label(c, title, 671, 171, steps > 99999 ? 34 : 47, text, .regular)
+    } else {
+      label(c, "\(frame.reach) answered", 671, 171, 47, text, .regular)
+    }
     label(
-      c, "\(frame.credited) of \(frame.field.count) hands earned credit.", 674, 225, 18, ink(ice),
+      c, "\(credited) of \(frame.field.count) hands earned credit.", 674, 225, 18, ink(ice),
       .regular)
     for (i, pair) in [
-      ("Extraction steps", frame.mining), ("Refining steps", frame.refining),
-      ("Arriving visitors", frame.visits), ("Gaps across hands", frame.gaps),
+      ("Extraction steps", mining), ("Refining steps", refining),
+      ("Arriving visitors", span?.visits ?? frame.visits), ("Gaps across hands", span?.gaps ?? frame.gaps),
     ].enumerated() {
       let y = CGFloat(291 + i * 55)
       line(c, 674, y - 27, 1080, y - 27, fine)
@@ -579,19 +730,28 @@ func paint(_ c: CGContext, _ scene: Scene, _ time: Double) {
     line(c, 674, 482, 1080, 482, fine)
     let live = status == "Dreaming"
     let saved = status == "Morning" || status == "Stopped"
-    if scene.practicing {
+    if let span {
+      let uncertain = status == "Interrupted" || status == "Last signal"
+      let guidance = uncertain ? "Later changes may be missing." :
+        (span.leader == nil ? "No new steps reached this reading." : "F   Find the hand with the most new steps")
+      label(c, guidance, 674, 526, 17, uncertain ? ink(copper) : dim, .regular)
+      label(c, "A   Hear these changes", 674, 558, 17, ink(ice), .regular)
+    } else if scene.practicing {
       label(c, "These hands are simulated.", 674, 526, 17, dim, .regular)
       label(c, "P   Return to the linked field", 674, 558, 16, ink(ice), .regular)
     } else if live || saved {
       label(
         c, live ? "Wake early and hear this watch" : "Hear the full memory in Dreaming", 674, 526,
         17, dim, .regular)
-      label(c, "Open Wake Manifold.command", 674, 558, 17, ink(ice), .regular)
+      let origin = scene.paired
+        ? (live ? "In Chrome, choose Wake now" : "Return to Dreaming in Chrome")
+        : "Open Wake Manifold.command"
+      label(c, origin, 674, 558, 17, ink(ice), .regular)
     } else {
       label(c, "Only this reading is known here.", 674, 526, 17, dim, .regular)
       label(c, "Later changes may be missing.", 674, 558, 17, ink(copper), .regular)
     }
-    label(c, "B   Return to one hand", 674, 600, 14, text, .mono)
+    label(c, (span == nil ? "B" : "D") + "   Return to one hand", 674, 600, 14, text, .mono)
   } else if let frame = current, let selected = scene.selected {
     let tint = ink(selected.state.tone)
     label(
@@ -631,10 +791,24 @@ func paint(_ c: CGContext, _ scene: Scene, _ time: Double) {
     }
   } else {
     label(c, "No reading yet", 671, 164, 46, text, .regular)
-    label(c, "Keep Dreaming needs the --field option.", 674, 226, 18, dim, .regular)
-    label(c, "Press P to practice with 33 synthetic hands.", 674, 260, 18, ink(copper), .regular)
-    label(c, "This view can listen, pause and replay.", 674, 332, 17, text, .regular)
-    label(c, "It cannot give an order.", 674, 365, 17, text, .regular)
+    if scene.paired {
+      label(c, "Begin a Dream in the paired Chrome window.", 674, 226, 18, dim, .regular)
+      label(c, "Choose Listen only or Work & dream.", 674, 260, 18, ink(ice), .regular)
+      label(c, "Only linked hands can reach this field.", 674, 332, 17, text, .regular)
+      label(c, "Chrome holds the sound and every order.", 674, 365, 17, text, .regular)
+    } else {
+      label(c, "Keep Dreaming needs the --field option.", 674, 226, 18, dim, .regular)
+      label(c, "For sound, open Dream and Feel.command.", 674, 260, 18, ink(ice), .regular)
+      label(c, "This view can listen, pause and replay.", 674, 332, 17, text, .regular)
+      label(c, "It cannot give an order.", 674, 365, 17, text, .regular)
+    }
+    label(c, "Press P to practice with 33 synthetic hands.", 674, 440, 18, ink(copper), .regular)
+  }
+  if let mark = scene.tape.mark {
+    label(c, "T  clear " + stamp(mark.last - mark.started), 48, 617, 13, dim)
+    label(c, scene.tape.comparing ? "D  return" : "D  since my mark", 48, 641, 13, ink(ice))
+  } else if scene.canMark {
+    label(c, "T  mark this reading", 48, 641, 13, ink(ice))
   }
   line(c, 48, 663, 1080, 663, fine)
   let frames = scene.tape.frames
@@ -665,7 +839,7 @@ func paint(_ c: CGContext, _ scene: Scene, _ time: Double) {
     1080, 692, 13, dim, .mono, 1)
 }
 
-func render(_ path: String, _ count: Int, _ tally: Bool) throws {
+func render(_ path: String, _ count: Int, _ mode: String) throws {
   let scale: CGFloat = 1.5
   guard
     let c = CGContext(
@@ -677,8 +851,14 @@ func render(_ path: String, _ count: Int, _ tally: Bool) throws {
   c.translateBy(x: 0, y: canvas.height * scale)
   c.scaleBy(x: scale, y: -scale)
   var scene = Scene()
-  scene.train(count)
-  scene.tally = tally
+  scene.paired = mode == "--render-window"
+  if !scene.paired { scene.train(count) }
+  if mode == "--render-since" {
+    scene.mark()
+    scene.tape.accept(practice(count, 14))
+    scene.compare()
+  }
+  scene.tally = mode == "--render-tally"
   scene.focus = min(6, count - 1)
   paint(c, scene, 5)
   let data = NSMutableData()
@@ -696,7 +876,15 @@ final class FieldView: NSView {
   private var scene = Scene()
   private var lastSample = 0.0, lastStep = 0.0, lastCue = 0.0
   private var status = ""
-  private lazy var speech = AVSpeechSynthesizer()
+  private var stream: WindowFeed?, clears = 0
+  private var screenAsleep = false
+  private var speaking: AVSpeechSynthesizer?
+  private var speech: AVSpeechSynthesizer {
+    if let speaking { return speaking }
+    let synth = AVSpeechSynthesizer()
+    speaking = synth
+    return synth
+  }
   private lazy var speaker = AVSpeechSynthesisVoice.speechVoices().first {
     $0.identifier.hasPrefix("com.apple.") && $0.language.hasPrefix("en")
   }
@@ -705,21 +893,54 @@ final class FieldView: NSView {
     CGPoint(
       x: (bounds.width - canvas.width * scale) / 2, y: (bounds.height - canvas.height * scale) / 2)
   }
-  func start(practice: Bool) {
+  func start(practice: Bool, feed: WindowFeed?) {
+    stream = feed
+    scene.paired = feed != nil
+    let center = NotificationCenter.default
+    center.addObserver(self, selector: #selector(inactive), name: NSWindow.didResignKeyNotification, object: window)
+    center.addObserver(self, selector: #selector(inactive), name: NSApplication.didResignActiveNotification, object: nil)
+    center.addObserver(self, selector: #selector(exposure), name: NSWindow.didChangeOcclusionStateNotification, object: window)
+    let workspace = NSWorkspace.shared.notificationCenter
+    workspace.addObserver(self, selector: #selector(rest), name: NSWorkspace.screensDidSleepNotification, object: nil)
+    workspace.addObserver(self, selector: #selector(returning), name: NSWorkspace.screensDidWakeNotification, object: nil)
     scene.motion = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     scene.contrast = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
     setAccessibilityElement(true)
     setAccessibilityRole(.group)
     setAccessibilityLabel("Manifold tactile field")
     setAccessibilityHelp(
-      "A gives a spoken summary. B opens the spoken night tally. S toggles speech. H toggles touch. Arrows move between hands. F finds the strongest change. Brackets step through readings. R replays. Space pauses or follows. P toggles practice."
+      "A speaks the summary. B speaks a night tally. T marks the latest reading or clears the mark. D compares changes since the mark. A speaks the comparison. S toggles speech. H toggles touch. Arrows move between hands. F finds the strongest change or most new steps. Brackets step through readings. R replays. Space pauses or follows. P toggles practice."
     )
     if practice { scene.train(33) }
     tick()
     present()
   }
+  private var canCue: Bool {
+    !screenAsleep && NSApp.isActive && window?.isKeyWindow == true &&
+      window?.occlusionState.contains(.visible) == true
+  }
+  private func quiet() {
+    if let speaking, speaking.isSpeaking { speaking.stopSpeaking(at: .immediate) }
+    if scene.paired && (scene.voice || scene.taps) {
+      scene.voice = false
+      scene.taps = false
+      present()
+    }
+  }
+  @objc private func inactive(_ note: Notification) { quiet() }
+  @objc private func exposure(_ note: Notification) {
+    if !canCue { quiet() }
+  }
+  @objc private func rest(_ note: Notification) {
+    screenAsleep = true
+    quiet()
+  }
+  @objc private func returning(_ note: Notification) {
+    screenAsleep = false
+    present()
+  }
   private func announce(_ value: String, spoken: Bool = false, interrupt: Bool = true) {
-    guard window?.isKeyWindow == true else { return }
+    guard canCue else { return }
     if spoken || scene.voice, let speaker {
       if speech.isSpeaking {
         if !interrupt { return }
@@ -738,14 +959,17 @@ final class FieldView: NSView {
     }
   }
   private func touch(_ alert: Bool = false) {
-    if scene.taps && window?.isKeyWindow == true {
+    if scene.taps && canCue {
       NSHapticFeedbackManager.defaultPerformer.perform(
         alert ? .levelChange : .alignment, performanceTime: .now)
     }
   }
   private func present() {
+    guard !screenAsleep else { return }
     needsDisplay = true
-    setAccessibilityValue(scene.tally ? scene.recap : scene.summary + " " + scene.detail)
+    let marker = scene.tape.mark == nil ? "" : " Reading marked. D compares changes."
+    let plain = scene.tally ? scene.recap : scene.summary + " " + scene.detail
+    setAccessibilityValue(scene.tape.comparing ? scene.markedSummary : plain + marker)
   }
   private func notice(_ now: Double) {
     if let first = scene.tape.deltas.first, now - lastCue >= 2.5 {
@@ -760,25 +984,42 @@ final class FieldView: NSView {
     var changed = false
     if now - lastSample >= (scene.practicing ? 3 : 1) {
       lastSample = now
+      if let stream {
+        guard stream.poll() == .open else {
+          quiet()
+          NSApp.terminate(nil)
+          return
+        }
+        if clears != stream.clears {
+          clears = stream.clears
+          if !scene.practicing && scene.tape.current != nil {
+            quiet()
+            scene.tape = Tape()
+            scene.focus = 0
+            scene.tally = false
+            scene.replaying = false
+          }
+        }
+      }
       if scene.practicing {
         if scene.tape.following {
           scene.practiceStep = (scene.practiceStep + 1) % 14_399
           if scene.practiceStep == 0 { scene.train(scene.practiceCount) }
           changed = scene.tape.accept(practice(scene.practiceCount, scene.practiceStep))
         }
-      } else if let next = privateReading() {
-        scene.missing = false
+      } else if let next = scene.paired ? stream?.current : privateReading() {
+        scene.missing = stream?.missing ?? false
         changed = scene.tape.accept(next)
         scene.focus = min(scene.focus, next.field.count - 1)
       } else {
         scene.missing = true
       }
-      if scene.status != status {
+      if scene.source != status {
         if !status.isEmpty {
           if scene.voice { announce(scene.summary) }
           touch(scene.missing)
         }
-        status = scene.status
+        status = scene.source
       } else if changed && scene.tape.following {
         notice(now)
       }
@@ -794,7 +1035,7 @@ final class FieldView: NSView {
       }
       present()
     }
-    if scene.motion && scene.tape.following && window?.occlusionState.contains(.visible) == true
+    if !screenAsleep && scene.motion && scene.tape.following && window?.occlusionState.contains(.visible) == true
       && (scene.status == "Dreaming" || scene.status == "Practice")
     {
       needsDisplay = true
@@ -823,6 +1064,7 @@ final class FieldView: NSView {
   }
   private func focus(_ value: Int) {
     scene.tally = false
+    scene.tape.comparing = false
     scene.focus = value
     present()
     touch(scene.selected?.alarming == true)
@@ -874,8 +1116,11 @@ final class FieldView: NSView {
       case "]":
         seek(scene.tape.index + 1)
         return
-      case "a": announce(scene.summary, spoken: true)
+      case "a": announce(scene.tape.comparing ? scene.markedSummary : scene.summary, spoken: true)
+      case "t": scene.mark()
+      case "d": scene.compare()
       case "b":
+        scene.tape.comparing = false
         if scene.tape.current != nil { scene.tally.toggle() }
         if scene.tally || scene.tape.current == nil {
           announce(scene.recap, spoken: true)
@@ -926,7 +1171,9 @@ final class FieldView: NSView {
         scene.train([8: 33, 33: 64, 64: 128, 128: 8][scene.practiceCount] ?? 33)
         announce(scene.summary)
       case "f":
-        if let first = scene.tape.deltas.first {
+        if scene.tape.comparing {
+          if let leader = scene.interval?.leader { focus(leader) }
+        } else if let first = scene.tape.deltas.first {
           focus(first.slot)
         } else if let alert = scene.tape.current?.field.firstIndex(where: \.alarming) {
           focus(alert)
@@ -964,6 +1211,24 @@ func inspect(_ tally: Bool) {
     print(value.summary)
   }
 }
+// Offline protocol check. Never opens an app or consults the file source.
+func inspectWindow() {
+  guard let input = WindowFeed() else { exit(2) }
+  for _ in 0..<500 {
+    switch input.poll() {
+    case .invalid: exit(2)
+    case .open: usleep(10_000)
+    case .closed:
+      var scene = Scene()
+      scene.paired = true
+      scene.missing = input.missing
+      if let final = input.current { scene.tape.accept(final) }
+      print(scene.recap)
+      return
+    }
+  }
+  exit(2)
+}
 func exercise() {
   for count in [1, 8, 33, 64, 128] {
     var scene = Scene()
@@ -973,30 +1238,48 @@ func exercise() {
     precondition(scene.focus == count - 1)
     scene.move(1)
     precondition(scene.focus == 0)
+    scene.mark()
+    precondition(scene.tape.mark == scene.tape.current)
     scene.tape.select(1)
     precondition(scene.tape.index == 1 && !scene.tape.following)
+    scene.compare()
+    precondition(scene.tape.comparing && scene.interval == nil)
     for i in 5...500 { scene.tape.accept(practice(count, i)) }
     precondition(scene.tape.frames.count == 64)
     scene.tape.toggle()
     precondition(scene.tape.following && scene.tape.index == 63)
+    let span = scene.interval!
+    precondition(span.elapsed == (500 - 4) * 3000 && span.credited == count && span.leader != nil)
+    precondition(span.mining == scene.tape.current!.mining - practice(count, 4).mining)
+    precondition(span.refining == scene.tape.current!.refining - practice(count, 4).refining)
+    precondition(scene.markedSummary.contains("Since the marked reading"))
+    scene.mark()
+    precondition(scene.tape.mark == nil && !scene.tape.comparing && !scene.voice && !scene.taps)
+    scene.mark()
+    scene.train(count)
+    precondition(scene.tape.mark == nil)
     precondition(scene.tape.current!.stale(90_001 + scene.tape.current!.last))
   }
-  print("Verified wrapping, bounded history, pause, follow and stale detection for 1–128 hands.")
+  print("Verified wrapping, a mark across 496 changes, bounded history, pause, follow and stale detection for 1–128 hands.")
 }
 let args = Array(CommandLine.arguments.dropFirst())
 if args == ["--inspect"] || args == ["--inspect-tally"] {
   inspect(args == ["--inspect-tally"])
+} else if args == ["--inspect-window"] {
+  inspectWindow()
 } else if args == ["--exercise"] {
   exercise()
-} else if args.count == 3 && ["--render", "--render-tally"].contains(args[0]),
+} else if args.count == 3 && ["--render", "--render-tally", "--render-window", "--render-since"].contains(args[0]),
   let count = Int(args[2]),
   (1...128).contains(count)
 {
-  do { try render(args[1], count, args[0] == "--render-tally") } catch {
+  do { try render(args[1], count, args[0]) } catch {
     fputs("Cannot create preview. Choose a new local filename.\n", stderr)
     exit(2)
   }
-} else if args.isEmpty || args == ["--practice"] {
+} else if args.isEmpty || args == ["--practice"] || args == ["--window"] {
+  let feed = args == ["--window"] ? WindowFeed() : nil
+  if args == ["--window"] && feed == nil { exit(2) }
   let app = NSApplication.shared
   app.setActivationPolicy(.regular)
   let lens = FieldView(frame: CGRect(origin: .zero, size: canvas))
@@ -1004,14 +1287,14 @@ if args == ["--inspect"] || args == ["--inspect-tally"] {
     contentRect: lens.frame, styleMask: [.titled, .closable, .miniaturizable, .resizable],
     backing: .buffered, defer: false)
   window.isReleasedWhenClosed = false
-  window.title = "Manifold · Tactile field"
+  window.title = feed == nil ? "Manifold · Tactile field" : "Manifold · This Dream"
   window.contentAspectRatio = canvas
   window.contentMinSize = CGSize(width: 852, height: 570)
   window.contentView = lens
   window.center()
-  window.makeKeyAndOrderFront(nil)
+  if feed == nil { window.makeKeyAndOrderFront(nil) } else { window.orderFront(nil) }
   window.makeFirstResponder(lens)
-  lens.start(practice: !args.isEmpty)
+  lens.start(practice: args == ["--practice"], feed: feed)
   let _ = NotificationCenter.default.addObserver(
     forName: NSWindow.willCloseNotification, object: window, queue: .main
   ) { _ in NSApp.terminate(nil) }

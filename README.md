@@ -30,6 +30,8 @@ Press **Y** from Other. Touch the center to feel all your hands. Try a different
 
 Press **Z** to rest with your hands. On the original playtest Mac, open [Dream with Manifold.command](Dream%20with%20Manifold.command) to use the linked 33. **Listen only** follows live readings. **Work & dream** takes on production in a linked profile. At dawn, tap the dark field and choose **Feel the night**. [How the watch works](#dreaming).
 
+On the playtest Mac, [Dream and Feel.command](Dream%20and%20Feel.command) pairs the game with the [tactile field](docs/field.md#fall-asleep-to-a-real-watch). Mark one reading with **T** before you sleep. At dawn, use **D** to compare the two, **A** to hear the changes and **F** to find the most work. For a silent background watch, see [Keep Dreaming](docs/night-companion.md).
+
 **[Start a life](https://manifold.you/#life)** · [The sound of a name](docs/river-answer.mp3) · [Take root](docs/inhabit.md#take-root) · [Hear Wren answer Tern](docs/first-answer.mp3) · [Two hands in one mind](docs/first-pair.jpg) · [Reach clockwise](docs/reach-clockwise.jpg)
 
 Choose **Awaken my own mind** after the opening. A name and a supply give you your first body. Follow the impulse below the core to find a world, build an extractor and work one cut. While it works, grow another hand. With headphones on, listen for two knocks at the center and a third at the new hand's position. Your first rig can keep working while your second hand explores.
