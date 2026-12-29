@@ -155,13 +155,13 @@ async function bundle() {
 }
 const button = (p, name) => p.getByRole('button', { name, exact: typeof name === 'string' })
 const waitFor = (p, text) => p.getByText(text).first().waitFor()
-const ready = (p) => p.locator('button[type=submit]:enabled').waitFor()
+const ready = (p) => p.locator('form button.primary:enabled').waitFor()
 const click = (p, name) => button(p, name).click()
 const fact = (p) => p.evaluate(() => ({ issued, entered, saved, visible: records.filter((r) => !r.unclaimed) }))
 async function submit(p, hold) {
   await ready(p)
   if (hold) await p.evaluate((k) => pause(k), hold)
-  await p.locator('button[type=submit]').click()
+  await button(p, /^(Awaken|Awaken replicant|Repeat this request)$/).click()
   if (hold) await p.waitForFunction(() => !!window.resume)
 }
 async function settle(p) {
@@ -210,6 +210,40 @@ test('manual birth and interruption recovery are scoped to the hand, supply, ges
     await p.evaluate((o) => setup(o), opts)
     return p
   }
+  await t.test('typing a public name cannot wake a hand until I activate the named button', async (t) => {
+    const p = await open(t)
+    const name = p.getByLabel('Designation')
+    const awaken = button(p, 'Awaken')
+    await ready(p)
+    await name.press('Enter')
+    assert.ok(await button(p, /SN Corp/).evaluate((el) => el === document.activeElement))
+    for (const invalid of ['  ', '1-352', 'Two voices']) {
+      await name.fill(invalid)
+      assert.ok(await awaken.isDisabled())
+    }
+    await name.fill('Tide')
+    await name.press('Enter')
+    await p.locator('form').evaluate((f) => f.requestSubmit())
+    await settle(p)
+    assert.ok(await button(p, /SN Corp/).evaluate((el) => el === document.activeElement))
+    assert.deepEqual(await fact(p), { issued: [], entered: [], saved: [], visible: [] })
+    await awaken.press('Enter')
+    await settle(p)
+    assert.deepEqual((await fact(p)).issued, [{ address: 'new1', name: 'Tide', guild: '0-5' }])
+  })
+  await t.test('a named secondary hand also needs a deliberate activation after choosing power', async (t) => {
+    const p = await open(t, { linked: true })
+    await ready(p)
+    await click(p, /Orbital Hydro/)
+    await p.getByLabel('Designation').fill('Estuary-2')
+    await p.getByLabel('Designation').press('Enter')
+    await settle(p)
+    assert.ok(await button(p, /Orbital Hydro/).evaluate((el) => el === document.activeElement))
+    assert.equal((await fact(p)).issued.length, 0)
+    await button(p, 'Awaken replicant').press('Space')
+    await settle(p)
+    assert.deepEqual((await fact(p)).issued, [{ address: 'new2', name: 'Estuary-2', guild: '0-1' }])
+  })
   await t.test(
     'the first name stays optional, weak power is disclosed and no birth uses an unknown share',
     async (t) => {
@@ -228,6 +262,7 @@ test('manual birth and interruption recovery are scoped to the hand, supply, ges
       assert.equal(result.issued.length, 1)
       assert.match(result.issued[0].name, /^Manifold-/)
       assert.equal(result.saved[0].label, 'First awakening')
+      assert.equal(result.saved[0].detail, 'My first hand · SN Corp')
       assert.equal(result.entered[0].playerId, '1-1')
     },
   )
@@ -279,7 +314,7 @@ test('manual birth and interruption recovery are scoped to the hand, supply, ges
       assert.equal(result.visible.length, 1)
     })
   }
-  for (const cause of ['manifold-rest', 'panel', 'pagehide', 'freeze', 'hash', 'withdraw']) {
+  for (const cause of ['manifold-rest', 'panel', 'pagehide', 'freeze', 'hash', 'withdraw', 'visibility']) {
     await t.test('before dispatch, ' + cause + ' releases the unsent birth', async (t) => {
       const p = await open(t)
       await submit(p, 'local')
@@ -290,7 +325,11 @@ test('manual birth and interruption recovery are scoped to the hand, supply, ges
       } else
         await p.evaluate((e) => {
           if (e === 'hash') history.replaceState(null, '', '#mind')
-          else (e === 'freeze' ? document : window).dispatchEvent(new Event(e))
+          else if (e === 'visibility') {
+            Object.defineProperty(document, 'hidden', { value: true, configurable: true })
+            document.dispatchEvent(new Event('visibilitychange'))
+            delete document.hidden
+          } else (e === 'freeze' ? document : window).dispatchEvent(new Event(e))
         }, cause)
       await settle(p)
       assert.deepEqual(await fact(p), { issued: [], entered: [], saved: [], visible: [] })

@@ -237,6 +237,10 @@ test('On a phone, Other and a direct life link offer enrollment without sending 
     assert.equal(count, 0)
   }
   await inspect()
+  await form.getByRole('button', { name: 'Close', exact: true }).tap()
+  await page.waitForURL(origin + '/#other')
+  await begin.tap()
+  await inspect()
   await page.reload()
   await inspect()
   await form.getByRole('button', { name: 'Close', exact: true }).tap()

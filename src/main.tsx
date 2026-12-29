@@ -101,6 +101,14 @@ function App({ replay, listen, muted }: { replay: () => void; listen: boolean; m
   const { mind, request, waiting, roster } = usePresence(notify, selectPage)
   const { panel } = request
   const starting = panel === 'identity' && location.hash === '#life' && !mind.identities.length && !mind.preview
+  // Only an in-session room can be returned to. A fresh #life link, the
+  // command menu and the ordinary identity panel still close into Mind.
+  const beforeLife = useRef<typeof panel>(null)
+  useLayoutEffect(() => {
+    if (!starting)
+      beforeLife.current =
+        isBecoming(panel) || isInnerRoom(panel) || panel === 'dream' || panel === 'reach' ? panel : null
+  }, [panel, starting])
   const inner = isInnerRoom(panel)
   const extended =
     panel === 'chorus' ||
@@ -110,6 +118,7 @@ function App({ replay, listen, muted }: { replay: () => void; listen: boolean; m
     panel === 'collective' ||
     panel === 'energy'
   const { go, state, identity, assembly, open, distributed, bodies, refresh } = mind
+  const dismiss = useCallback(() => open(starting ? beforeLife.current : null), [open, starting])
   useEffect(() => {
     const changeFull = () => setFull(!!document.fullscreenElement)
     const click = (e: MouseEvent) => {
@@ -250,11 +259,14 @@ function App({ replay, listen, muted }: { replay: () => void; listen: boolean; m
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if (e.repeat || e.defaultPrevented || e.altKey || e.metaKey || e.ctrlKey) return
+      if (starting && e.isComposing) return
       if (panel === 'dream') return
       if (e.key === 'Escape') {
         if (isBecoming(panel) && panel !== 'become') return open('become')
-        if (panel) open(null)
-        else if (focused) setFocus(false)
+        if (panel) {
+          if (starting) e.preventDefault()
+          dismiss()
+        } else if (focused) setFocus(false)
         else go('Mind')
         return
       }
@@ -308,7 +320,7 @@ function App({ replay, listen, muted }: { replay: () => void; listen: boolean; m
     }
     document.addEventListener('keydown', key)
     return () => document.removeEventListener('keydown', key)
-  }, [page, panel, focused, go, toggleSound, identity, waiting, open, hearing.scan])
+  }, [page, panel, focused, go, toggleSound, identity, waiting, open, hearing.scan, starting, dismiss])
   const patrolling = Object.values(campaign.fleets).filter((f) => f.enabled).length
   const daylight = useDaylight(mind, chronicle.records)
   const ctx: Mind = {
@@ -608,6 +620,7 @@ function App({ replay, listen, muted }: { replay: () => void; listen: boolean; m
         {panel && (
           <Popup
             key={JSON.stringify(request)}
+            dismiss={dismiss}
             starting={starting}
             wide={panel === 'strategy'}
             listening={panel === 'listen'}
@@ -715,6 +728,7 @@ function App({ replay, listen, muted }: { replay: () => void; listen: boolean; m
 
 function Popup({
   children,
+  dismiss,
   starting,
   wide,
   listening,
@@ -722,6 +736,7 @@ function Popup({
   inner,
   extended,
 }: PropsWithChildren<{
+  dismiss: () => void
   starting: boolean
   inner: boolean
   reaching: boolean
@@ -729,7 +744,7 @@ function Popup({
   listening: boolean
   extended: boolean
 }>) {
-  const { open, distributed } = useMind()
+  const { distributed } = useMind()
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const node = dialog.current!
@@ -740,7 +755,7 @@ function Popup({
   }, [])
   return (
     <dialog
-      aria-label="Mind interface"
+      aria-label={starting ? 'First life' : 'Mind interface'}
       className={
         starting
           ? 'life-dialog'
@@ -760,15 +775,15 @@ function Popup({
       }
       ref={dialog}
       onClick={(e) => {
-        if (e.target === dialog.current) open(null)
+        if (e.target === dialog.current) dismiss()
       }}
       onCancel={(e) => {
         e.preventDefault()
-        open(null)
+        dismiss()
       }}
     >
       <section className="popup">
-        <button className="icon-button close" aria-label="Close" onClick={() => open(null)}>
+        <button className="icon-button close" aria-label="Close" onClick={dismiss}>
           <X size={20} />
         </button>
         {children}

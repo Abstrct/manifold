@@ -19,6 +19,14 @@ The opening is a composed memory. It never reports a live player count. The last
 
 Select the Manifold wordmark to replay. The game stays mounted under the replay, keeping its sense and any ongoing work. Existing room links bypass the opening. The direct main entry is `#mind`. **Awaken my own mind** or `#life` opens a new body's designation or reconnects a returning mind. **Dream the Crossing** or `#drift` starts the private listening game.
 
+## A first life
+
+In [Inhabit](https://manifold.you/#inhabit), choose **Awaken my own mind**. Type a name and choose **Hear this name**. Try changing a vowel. Until you ask to join, the name stays here. You can also leave the field empty for a generated name. A living hand’s name and actions are permanently public.
+
+Pressing **Enter** in Designation takes you to the selected supply. Compare the two estimates, then activate **Awaken** by touch, click, or **Enter** or **Space** on that button. Only this choice asks for your first hand. Its identity lives in this browser. If a request is already on its way, listen for that same hand before asking again.
+
+**Escape** or **Close** brings you back to the room you came from. A direct [first life](https://manifold.you/#life) link or a visit from the command menu closes into Mind. Leaving the room or hiding the tab stops an unsent request. A hand already in motion can still arrive.
+
 ## Release
 
 The production address in metadata is `https://manifold.you/`. Build with `npm ci` and `npm run build`. Serve the contents of `dist/` at the root of one stable HTTPS origin. A static archive should have `index.html` at its root. Use the host's domain assignment and DNS values. Serve MP3 files as `audio/mpeg` with byte-range support. Keep unversioned sound, icon, preview and HTML assets revalidatable. Verify the root, `#awaken`, `#inhabit`, `#other`, a skipped opening and a complete playback before sharing the URL.

@@ -81,3 +81,68 @@ test('I can audition a name and go back to every hand without enrolling', async 
   assert.equal(await p.evaluate(() => localStorage.getItem('echo.active')), null)
   assert.deepEqual(errors, [])
 })
+
+test('a small screen keeps the public name deliberate and returns me to the room I left', async (t) => {
+  const { p, errors } = await room(t)
+  const btn = (name) => p.getByRole('button', { name, exact: typeof name === 'string' })
+  await p.setViewportSize({ width: 320, height: 568 })
+  // Make Awaken genuinely available. Every other request remains intercepted
+  // by room(), which records a failure for any write or missing local file.
+  await p.route('**/structs/guild/*', (r) => {
+    const id = new URL(r.request().url()).pathname.split('/').at(-1)
+    return r.fulfill({ json: { Guild: { id, entrySubstationId: '4-9' } } })
+  })
+  await p.route('**/structs/substation/4-9', (r) =>
+    r.fulfill({
+      json: {
+        Substation: { id: '4-9', deletion_pending: false },
+        gridAttributes: {
+          capacity: 100000000,
+          load: 0,
+          connectionCount: 9,
+          connectionCapacityMaximum: 0,
+          connectionCapacity: 10000000,
+        },
+      },
+    }),
+  )
+  await p.keyboard.press('i')
+  await btn('Awaken my own mind').tap()
+  const name = p.getByLabel('Designation')
+  await name.fill('Harbor')
+  await p.locator('.life-dialog .primary:enabled').waitFor()
+  const note = p.getByText(/permanent public record/)
+  assert.equal(await name.getAttribute('aria-describedby'), await note.getAttribute('id'))
+  assert.ok(await note.evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight))
+  await name.press('Enter')
+  assert.ok(await btn(/SN Corp/).evaluate((el) => el === document.activeElement))
+  const wake = p.getByRole('dialog', { name: 'First life' }).getByRole('button', { name: 'Awaken', exact: true })
+  assert.ok(await wake.isEnabled())
+  assert.ok(await wake.evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight))
+  assert.ok(
+    await btn(/SN Corp/).evaluate((el) =>
+      document.getElementById(el.getAttribute('aria-describedby'))?.textContent.includes('9,000 W'),
+    ),
+  )
+  await btn('Learn my sounds').tap()
+  await btn('Close sound guide').waitFor()
+  await p.keyboard.press('Escape')
+  await btn('Close sound guide').waitFor({ state: 'detached' })
+  assert.equal(await name.inputValue(), 'Harbor')
+  await p.keyboard.press('Escape')
+  await btn('Awaken my own mind').waitFor()
+  assert.equal(new URL(p.url()).hash, '#inhabit')
+  await btn('Awaken my own mind').tap()
+  await btn('Close').tap()
+  await btn('Awaken my own mind').waitFor()
+  assert.equal(new URL(p.url()).hash, '#inhabit')
+  await p.keyboard.press('Escape')
+  await p.getByRole('navigation', { name: 'Becoming' }).waitFor()
+  await btn('Awaken my own mind').tap()
+  await name.waitFor()
+  await btn('Close').tap()
+  await p.getByRole('navigation', { name: 'Becoming' }).waitFor()
+  assert.equal(new URL(p.url()).hash, '#become')
+  assert.equal(await p.evaluate(() => localStorage.getItem('echo.active')), null)
+  assert.deepEqual(errors, [])
+})

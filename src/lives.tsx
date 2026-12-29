@@ -1,6 +1,6 @@
 import EarGuide from './ear-guide'
 import { awaitFirstVoice } from './named-hand'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type Ref } from 'react'
 import {
   Check,
   Fingerprint,
@@ -27,6 +27,7 @@ import { Meter, num, read, Row, useMind, Label, type Mind } from './model'
 import { useInheritance } from './lineage-choice'
 import { entry, origins, type Origin, type Gate } from './growth'
 import { birthRoom, wakeTier } from './birth-safety'
+import { designation } from './birth-model'
 import { readPledges, usePledges } from './collective'
 
 type Gates = Partial<Record<Origin, Gate | null>>
@@ -64,6 +65,7 @@ function PowerChoice({
   listen,
   busy,
   fixed,
+  selected,
 }: {
   value: Origin
   choose: (id: Origin) => void
@@ -71,12 +73,14 @@ function PowerChoice({
   listen: () => void
   busy: boolean
   fixed: boolean
+  selected: Ref<HTMLButtonElement>
 }) {
   const r = rooms[value]
+  const forecast = useId()
   return (
     <>
       <Label icon={Zap}>My share after I join</Label>
-      <div className="origin-select row">
+      <div className="origin-select row" role="group" aria-label="Choose a power supply">
         {origins.map(({ id, label }) => {
           const supply = rooms[id]
           const watts = supply?.next ?? 0
@@ -84,8 +88,10 @@ function PowerChoice({
             <button
               type="button"
               key={id}
+              ref={id === value ? selected : undefined}
               disabled={busy || fixed}
               aria-pressed={id === value}
+              aria-describedby={id === value && r ? forecast : undefined}
               onClick={() => choose(id)}
             >
               <span>{label}</span>
@@ -99,7 +105,7 @@ function PowerChoice({
         })}
       </div>
       {r && (
-        <p className="notice">
+        <p className="notice" id={forecast}>
           This line gives {num(r.now, 3)} W per hand now. After I join I expect {num(r.next, 3)} W.{' '}
           {r.next >= 1075
             ? 'I can run a ship and both rigs.'
@@ -131,7 +137,7 @@ function PowerChoice({
   )
 }
 
-type Attempt = { abort: AbortController; sent: boolean; hash: string }
+type Attempt = { abort: AbortController; joining: boolean; sent: boolean; hash: string }
 
 function present(m: Mind) {
   const active = read<string>('active', '')
@@ -156,6 +162,9 @@ export function Identities({
   const [guild, setGuild] = useState<Origin>(identity?.guildId === '0-1' ? '0-1' : '0-5')
   const [loading, setLoading] = useState(false)
   const [problem, setProblem] = useState('')
+  const selectedSupply = useRef<HTMLButtonElement>(null)
+  const publicNote = useId()
+  const localNote = useId()
   const active = useRef<Attempt | null>(null)
   const lookupId = useRef(0)
   const latest = useRef({ m, pledges })
@@ -189,15 +198,20 @@ export function Identities({
     setStart(replicate)
     setResume(undefined)
     void lookup()
+    function hidden() {
+      if (document.hidden && active.current?.joining && !active.current.sent) withdraw()
+    }
     window.addEventListener('manifold-rest', withdraw)
     window.addEventListener('pagehide', withdraw)
     window.addEventListener('hashchange', withdraw)
     document.addEventListener('freeze', withdraw)
+    document.addEventListener('visibilitychange', hidden)
     return () => {
       window.removeEventListener('manifold-rest', withdraw)
       window.removeEventListener('pagehide', withdraw)
       window.removeEventListener('hashchange', withdraw)
       document.removeEventListener('freeze', withdraw)
+      document.removeEventListener('visibilitychange', hidden)
       active.current?.abort.abort()
       active.current = null
       lookupId.current++
@@ -218,7 +232,9 @@ export function Identities({
   }
   const supply = rooms[guild]
   const detached = !present(m)
-  const allowed = forming && !detached && !!supply && !supply.holds.length
+  const typed = name.trim().normalize('NFC')
+  const invalid = !again && !!name && !designation(typed)
+  const allowed = forming && !invalid && !detached && !!supply && !supply.holds.length
   const count = Object.keys(tasks).length + assembly.frames.length
   useLayoutEffect(() => {
     onDesign?.(forming ? (again?.name ?? name) : '')
@@ -233,8 +249,8 @@ export function Identities({
 
   async function awaken(target?: Guest | 'together') {
     const selected = gates[guild]
-    if (active.current || !guests || (!target && (!allowed || !selected))) return
-    const attempt: Attempt = { abort: new AbortController(), sent: false, hash: location.hash }
+    if (active.current || !guests || (!target && (!allowed || !selected || document.hidden))) return
+    const attempt: Attempt = { abort: new AbortController(), joining: !target, sent: false, hash: location.hash }
     active.current = attempt
     const { signal } = attempt.abort
     const at = Date.now()
@@ -266,7 +282,7 @@ export function Identities({
       let fresh: Gate | undefined
       const current = () => {
         const now = Date.now()
-        if (!here() || !family() || now < at || now - at >= 90_000) return false
+        if (!here() || document.hidden || !family() || now < at || now - at >= 90_000) return false
         if (!fresh) return true
         const room = birthRoom(latest.current.m, fresh, latest.current.pledges, now, readPledges())
         if (fresh.id !== selected.id || now - fresh.at >= 20000 || room.next < wakeTier(supply.next))
@@ -274,7 +290,7 @@ export function Identities({
         else changed = room.holds[0] || ''
         return !changed
       }
-      const who = await joinGuest(again?.name ?? name, guild, !!members.length, undefined, {
+      const who = await joinGuest(again?.name ?? typed, guild, !!members.length, undefined, {
         signal,
         manual: {
           members,
@@ -297,12 +313,12 @@ export function Identities({
       if (!family() || who.guildId !== guild || members.some((i) => i.playerId === who.playerId))
         throw Error('Saved player inventory changed.')
       const live = latest.current.m
+      const voice = again?.name || typed || (members.length ? 'Another hand' : 'My first hand')
       live.save({
         id: 'born.' + who.playerId,
         label: members.length ? 'Mind replicated' : 'First awakening',
         time: new Date().toISOString(),
-        detail:
-          (again?.name || name || who.playerId) + ' · ' + (origins.find((o) => o.id === guild)?.label ?? guild),
+        detail: voice + ' · ' + (origins.find((o) => o.id === guild)?.label ?? 'My guild'),
         height: live.state.height,
         planetId: '',
         structId: '',
@@ -400,8 +416,12 @@ export function Identities({
       {forming ? (
         <form
           onSubmit={(e) => {
+            // A keyboard's Next/Enter can implicitly submit a single-field
+            // form. Only the separate Awaken button may ask a guild to join.
             e.preventDefault()
-            void awaken()
+            if (invalid || loading) return
+            selectedSupply.current?.focus({ preventScroll: true })
+            selectedSupply.current?.scrollIntoView({ block: 'center', inline: 'nearest' })
           }}
         >
           {!again && (
@@ -418,14 +438,30 @@ export function Identities({
             <input
               className="field"
               value={again?.name ?? name}
-              placeholder="Generate a name"
+              placeholder="Leave blank for a name"
+              enterKeyHint="next"
+              aria-describedby={publicNote}
+              aria-invalid={invalid || undefined}
               autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
               minLength={3}
               maxLength={20}
               disabled={loading || !!again}
               onChange={(e) => setName(e.target.value)}
             />
           </label>
+          <p className="notice" id={publicNote}>
+            My name and actions leave a permanent public record.
+            {invalid && (
+              <span className="problem">
+                {' '}
+                {/^[0-9]+-[0-9]+$/.test(typed)
+                  ? 'I need more than two numbers separated by a hyphen.'
+                  : 'Use 3–20 letters, digits, hyphens or underscores.'}
+              </span>
+            )}
+          </p>
           {again && (
             <button className="text-link" type="button" disabled={loading} onClick={() => void awaken(again)}>
               Listen for this hand
@@ -434,6 +470,7 @@ export function Identities({
           <PowerChoice
             value={guild}
             choose={setGuild}
+            selected={selectedSupply}
             rooms={rooms}
             busy={loading}
             fixed={!!again}
@@ -443,9 +480,8 @@ export function Identities({
             }}
           />
           {!!known.length && inheritance.choice(loading)}
-          <p className="notice">
-            My name and actions leave a permanent public record. My identity lives in this browser. Clearing site
-            data will sever my link.
+          <p className="notice" id={localNote}>
+            My identity lives in this browser. Clearing site data will sever my link.
           </p>
           {detached && (
             <p className="notice problem" role="alert">
@@ -456,7 +492,15 @@ export function Identities({
             </p>
           )}
           {feedback}
-          <button className="primary" type="submit" disabled={loading || !allowed}>
+          <button
+            className="primary"
+            type="button"
+            aria-describedby={publicNote + ' ' + localNote}
+            disabled={loading || !allowed}
+            onClick={(e) => {
+              if (e.currentTarget.form?.reportValidity()) void awaken()
+            }}
+          >
             {loading
               ? 'Synchronizing…'
               : again
