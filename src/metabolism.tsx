@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, AudioLines, ChevronDown, Pause, RotateCcw, Waypoints } from 'lucide-react'
+import { ArrowLeft, AudioLines, ChevronDown, Flame, Pause, RotateCcw, Waypoints } from 'lucide-react'
 import type { Being } from './being'
 import { sound } from './hearing'
 import { readVow } from './last-ore'
@@ -12,6 +12,7 @@ import { Duty } from './metabolism-duty'
 import { FirstGram, focus, GramElsewhere, oneStep } from './first-gram'
 import { useGramMemory, type GramMemory } from './first-gram-track'
 import { GramGuide } from './first-gram-guide'
+import { FirstFire } from './first-fire-view'
 import { guidedStep, type Proposal } from './first-gram-route'
 import './metabolism.css'
 
@@ -99,6 +100,7 @@ function WorldView({
   memory,
   proposal,
   release,
+  imagine,
 }: {
   being: Being
   world: World
@@ -107,6 +109,7 @@ function WorldView({
   memory: GramMemory
   proposal?: Proposal
   release: () => void
+  imagine: () => void
 }) {
   const { m } = being
   const h = m.hearing
@@ -319,6 +322,11 @@ function WorldView({
                   </>
                 )}
               </p>
+              {!view && (
+                <button className="be-link fr-open" onClick={imagine}>
+                  <Flame size={16} /> Feel one gram
+                </button>
+              )}
             </div>
           ) : (
             old && (
@@ -528,6 +536,7 @@ export default function Metabolism({ being, quiet = false }: { being: Being; qui
   const { m, hands, linked } = being
   const [chosen, choose] = useState(being.attention?.id ?? '')
   const [planning, guide] = useState(false)
+  const [fire, imagine] = useState(false)
   const [proposal, prepare] = useState<Proposal>()
   function follow(id: string, step?: Proposal) {
     choose(id)
@@ -564,7 +573,7 @@ export default function Metabolism({ being, quiet = false }: { being: Being; qui
   const { latest } = totals
   return (
     <section className="mt-room" aria-label="Metabolism">
-      <div className="mt-head" data-route={linked && planning}>
+      <div className="mt-head" data-route={linked && planning} data-fire={fire}>
         <div className="mt-head-state">
           <div className="be-brow">
             {linked ? 'My hands' : 'Public chorus'} · {totals.live}/{totals.total} heard
@@ -598,21 +607,30 @@ export default function Metabolism({ being, quiet = false }: { being: Being; qui
               </select>
               <ChevronDown size={16} />
             </label>
-            {linked && worlds.length > 0 && (
-              <button
-                className="be-link"
-                onClick={() => {
-                  if (world) choose(world.id)
-                  guide(true)
-                }}
-              >
-                <Waypoints size={17} /> Find a gram
+            {fire ? (
+              <button className="be-link" onClick={() => imagine(false)}>
+                <ArrowLeft size={15} /> Back to furnace
               </button>
+            ) : (
+              linked &&
+              worlds.length > 0 && (
+                <button
+                  className="be-link"
+                  onClick={() => {
+                    if (world) choose(world.id)
+                    guide(true)
+                  }}
+                >
+                  <Waypoints size={17} /> Find a gram
+                </button>
+              )
             )}
           </div>
         )}
       </div>
-      {linked && planning ? (
+      {fire && world ? (
+        <FirstFire key={world.id} being={being} w={world} quiet={quiet} />
+      ) : linked && planning ? (
         <GramGuide being={being} worlds={worlds} quiet={quiet} memory={memory} follow={follow} />
       ) : (
         <>
@@ -627,6 +645,10 @@ export default function Metabolism({ being, quiet = false }: { being: Being; qui
               quiet={quiet}
               memory={memory}
               proposal={proposal}
+              imagine={() => {
+                choose(world.id)
+                imagine(true)
+              }}
               release={() => prepare(undefined)}
               pin={() => choose(world.id)}
             />

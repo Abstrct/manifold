@@ -127,6 +127,12 @@ At 21:29:14, while we were still listening to the guild, Undertone confirmed the
 
 At 21:36:11 we took a new reading through Mist and chose **Keep this reading**. The profile reopened. A second watch returned another page at 21:37:20. [Guild memory](guild-memory.md) matched all 19 other voices. Both pages held 98 building tasks and two mining tasks. We tried the comparison at 1,440 and 390 px. [Hear the echo](nineteen.mp3). A repeated hand and matching totals cannot prove continuous work or even that the same tasks were running.
 
+### What a gram could keep alive
+
+At 21:56:33 Mira’s public reading showed 150 W in use. Sixteen of the 33 hands were on her supply. [My own fire](metabolism.md#my-own-fire) stripped away the shared 7,330.862 W in imagination. No hand on that branch could cover its draw. With one gram in an imagined Field Generator, only Mira could answer. A World Engine using that gram would still be 90,150 W short afterward. It also needed far more than the available power to build. We used **Just enough** and heard the difference. No machine was placed or fuel spent on any of the 33.
+
+At 21:58:59 we opened the live plan on Mist through the same rehearsal. Its fleet was home, its extractor was off, and it held no Alpha. One Field Generator (5-1239207) took the next free land slot. At cycle 5,112,029 the frame already drew 500 W. Mist’s load rose from 75 to 575 W. Its one extraction step was still there.
+
 ## A command by ear
 
 At 18:42:17 a single release in [Grip](inhabit.md) started Cinder's first booking. Our driver stopped the session when the next screen showed the number of the planet instead of Cinder's name. The new build keeps the name. At cycle 5,104,666 Cinder drew 575 W. Briar was idle at 75 W.

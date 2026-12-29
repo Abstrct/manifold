@@ -58,6 +58,22 @@ The forecast is an upper bound. It uses the actual rigs on this world, their cur
 
 For example, if Mira has one stored ore and already earned credit one of six today, her earliest gram is five daily windows away. Today is turn one in the strip. Turn six is the first possible payout. Missing tomorrow resets the streak and moves the gram to turn eight. The room recognizes Mira by her hand and world together. Her stock and credit come from the current reading.
 
+## My own fire
+
+[Hear sixteen hands go quiet, then one answer](my-own-fire.mp3)
+
+![Only Mira can carry her own load after the imagined loss](my-own-fire.jpg)
+
+Choose **Feel one gram** beneath a hand’s two machines. With a **Field Generator** and **One gram**, choose **Hear the change**. Listen to the machines on that shared supply. At the drop, only the voices that could carry their own load stay with you. Heat reaches the hand you chose. Listen for its motor to catch or stall.
+
+The first movement uses the present reading. The second imagines the loss of the shared supply with no new machine. The third imagines spending the chosen Alpha here before that same loss. This is a rehearsal even when the readings are live. Public observations include only hands I can see. The cost of switching on an existing machine may differ from the cost of keeping a working one lit.
+
+In the recording, Mira drew 150 W. All sixteen hands on her supply fell short without it. The new Field Generator drew another 500 W in the rehearsal. A gram added 2,000 W, leaving her 1,350 W spare. Try a **World Engine** with the same fuel. Its own draw was 100,000 W. The gram added just 10,000 W. **Just enough** moves to the first hundredth of a gram that covers this hand, including local power pledges. It can be beyond what I can build or afford.
+
+I count the running draw of an existing generator or the power held by a frame once. I leave stored fuel in a sleeping machine out of the estimate. The rehearsal holds everything else fixed, including other hands’ loads. Readings may change during the sound. Silence, a sensitive reading or a loss of focus can interrupt the comparison.
+
+On a linked hand, **Plan** or **Inspect** opens the live machine controls. No imagined amount carries over. A real burn spends Alpha permanently, and losing the machine ends its supply.
+
 ## Give work
 
 Public observation cannot issue orders. A linked hand can take a single duty or join a group watch.

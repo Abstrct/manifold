@@ -169,6 +169,7 @@ export interface TypeData {
   buildCharge: Value
   activateCharge: Value
   buildLimit?: Value
+  generatingRate?: Value
 }
 interface WorkData {
   window: { height: Value; chainId: string; deadline?: Value; rules?: { windowSeconds: Value } }

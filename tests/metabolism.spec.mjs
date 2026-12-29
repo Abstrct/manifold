@@ -73,7 +73,14 @@ test('a read-only Mira separates her present from an interrupted fourteen-turn f
           planetAttributes: { planetaryShield: 0 },
         })
       if (path === '/structs/struct_type')
-        return send({ StructType: [14, 15].map((type) => ({ id: type, maxHealth: 6 })) })
+        return send({
+          StructType: [14, 15]
+            .map((type) => ({ id: type, maxHealth: 6 }))
+            .concat([
+              { id: '20', maxHealth: 8, passiveDraw: '500000', buildDraw: '500000', generatingRate: '2' },
+              { id: '22', maxHealth: 10, passiveDraw: '100000000', buildDraw: '100000000', generatingRate: '10' },
+            ]),
+        })
       if (path.startsWith('/structs/struct/'))
         return send({
           Struct: {
@@ -123,6 +130,28 @@ test('a read-only Mira separates her present from an interrupted fourteen-turn f
   assert.equal(await button(p, 'Refine ore').count(), 0)
   const viewport = async () => assert.ok(await room.evaluate((el) => el.clientWidth >= el.scrollWidth))
   await viewport()
+  await button(p, 'Feel one gram').click()
+  const fire = room.locator('.fr-room')
+  await fire.getByText(/8,445 W spare/i).waitFor()
+  assert.equal(await button(p, 'Plan Field Generator').count(), 0)
+  await p.setViewportSize({ width: 320, height: 599 })
+  await viewport()
+  await p.getByLabel('Imagine a generator').selectOption('22')
+  assert.match(await fire.innerText(), /83,055 W short/)
+  await p.getByRole('button', { name: /Just enough/ }).click()
+  assert.equal(await p.getByLabel('Imagined Alpha').inputValue(), '931')
+  await button(p, 'Hear the change').click()
+  await fire.locator('text=Stop listening').waitFor()
+  await room.locator('.fr-room[data-stage="1"]').waitFor({ timeout: 5200 })
+  await button(p, 'Stop listening').click()
+  await button(p, 'Hear the change').waitFor()
+  await button(p, 'Hear the change').click()
+  await room.locator('.fr-room[data-stage="0"]').waitFor()
+  await p.evaluate(() => window.dispatchEvent(new Event('manifold-rest')))
+  await button(p, 'Hear the change').waitFor()
+  await button(p, 'Back to furnace').click()
+  assert.equal(await p.getByLabel('Feel a world').inputValue(), mira)
+  await p.setViewportSize({ width: 1380, height: 830 })
   await p.keyboard.press('ArrowRight')
   await p.keyboard.press('ArrowRight')
   await button(p, 'Miss turn 2').click()
