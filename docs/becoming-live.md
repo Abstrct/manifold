@@ -62,6 +62,10 @@ At 19:44:16 River submitted its first extraction step. Two seconds later the inv
 
 At cycle 5,106,991 River had one of three extraction steps and zero stored ore. Rain had no machinery for production yet. Both were drawing 75 W in SN Corp. The 24-second stereo capture ends just before we sent Rain to look for land.
 
+At 19:45:51 we chose **Breath** in [Purpose](purpose.md). A one-minute listening Dream and a one-minute production Dream left the question open. The second ended with both hands still in reach. The old message treated any missing evidence as a broken connection. We changed it to describe what was missing. A quiet hand could also go longer than the entire Dream between readings.
+
+At 19:49:05 we placed a frame for Rain's first extractor. The third watch began at 19:49:25. At cycle 5,107,218 Rain was mining, drawing 575 W. It had no extraction step yet.
+
 ## Hearing a guild
 
 At 18:08:32 Cinder heard 100 tasks from 51 other hands in Orbital Hydro. Ninety-one were waiting on assembly and nine on extraction. Cinder's own queue was empty. We ended the listening session at 18:09:16. These are samples of open work, with no claim about the number of active workers or successful outcomes.
@@ -155,6 +159,18 @@ These were two live hand identities in separate test profiles. We carried the re
 At 19:43:41 we released early and gave no order. At 19:43:45 the high note sounded. We released again, asking Tern, Wren, Morrow and Fennec to share a 30-minute watch with two workers, 575 W held per hand and one new rig allowed. Only Fennec had an opening.
 
 At cycle 5,106,971 a new frame was visible there, with 650 W in use. Assembly and activation followed at 19:44:48 and 19:44:50. Fennec was mining at cycle 5,107,039. No extraction step had landed at that reading.
+
+At 19:50:06 Fennec submitted its step. At cycle 5,107,218 one step had arrived, the extractor had gone quiet and the load had returned from 650 to 150 W. No ore entered storage.
+
+## From a cut to a gram
+
+[Hear the two forecasts](two-paths.mp3) · [See where they divide](kite-gram.jpg)
+
+At 19:52:28 **Find a gram** saw Kite with one of three extraction steps, no stored ore and no refinery. The projection gave a first possible gram on 5 January. Putting the refinery one turn late moved it to 6 January. These dates assume uninterrupted work and no loss of stores. The two paths are imagined from a live starting point.
+
+At 19:52:48 we retried a one-minute listening Dream with the new checks. Each hand had one reading from before the watch. At 16.051 seconds Quill recorded a new one. At 16.052 seconds Kite did. Neither lost contact. At dawn both hands supplied a full span with no change.
+
+At 19:54:11 we chose **Plan refinery** on Kite's world and placed one frame. At cycle 5,107,361 Kite drew 575 W and Quill 75 W. Our initial attempt to start a Dream found a separate assembly in progress. The control held. We reopened the pair and began **Work & dream** at 19:54:57.
 
 ## A single answer
 
