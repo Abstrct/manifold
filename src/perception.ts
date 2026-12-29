@@ -13,6 +13,7 @@ export type CueKind =
   | 'fleet'
   | 'arrival'
   | 'linked'
+  | 'newborn'
   | 'mine'
   | 'refine'
   | 'paired'
@@ -283,6 +284,7 @@ function reports(events: NetworkEvent[], emit: Emit) {
  * establish a baseline and are never replayed as new evidence on reload. */
 export class Perception {
   private samples = new Map<string, Sample>()
+  private arriving = new Set<string>()
   private seen?: Set<string>
   private evidence = new Map<string, { height: number; profile: boolean }>()
   private mode = ''
@@ -299,7 +301,14 @@ export class Perception {
     const seen = this.seen
     const added = mode === 'linked' && seen ? orders.filter((e) => !seen.has(e.id)) : []
     const incoming = seen ? signals.filter((e) => !seen.has(e.id)) : []
-    this.seen = new Set([...orders, ...signals].map((e) => e.id))
+    const births = m.memories.filter((e) => e.id === 'born.' + e.playerId)
+    this.seen = new Set([...orders, ...signals, ...births].map((e) => e.id))
+    // Enrollment and first contact are separate events. Only a birth in
+    // this session can sound, and only once its own live profile arrives.
+    if (mode !== 'linked') this.arriving.clear()
+    else if (seen)
+      for (const e of births)
+        if (!seen.has(e.id) && m.identities.some((i) => i.playerId === e.playerId)) this.arriving.add(e.playerId)
     if (mode !== this.mode) {
       this.samples.clear()
       this.evidence.clear()
@@ -349,7 +358,9 @@ export class Perception {
         continue
       }
       if (!before) {
-        if (prior?.lost) emit('recovery', 'Contact restored.', 66)
+        if (this.arriving.delete(id))
+          emit('newborn', m.identities.length === 1 ? 'I have a body.' : 'I am here, too.', 68)
+        else if (prior?.lost) emit('recovery', 'Contact restored.', 66)
         else emit('linked', 'In reach.', 24)
       }
       vitals(p, before, emit)

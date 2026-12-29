@@ -383,6 +383,7 @@ class SoundField {
         work: [22, 105, 22, 105, 22, 105, 22, 105, 22, 105, 22],
         damage: [74, 130, 74, 130, 74],
         recovery: [110],
+        newborn: [40, 235, 40, 235, 145],
         done: [44],
         ready: [68],
         mine: [41, 188, 41, 127, 41, 74, 41],
@@ -415,6 +416,13 @@ class SoundField {
     const pan = ui || kind === 'yes' || kind === 'no' ? 0 : bearing(slot) * this.settings.width
     const t = ctx.currentTime + 0.012
     panner.pan.value = pan
+    if (kind === 'newborn') {
+      const pace = source.playbackRate.value
+      panner.pan.setValueAtTime(pan, t + 0.2 / pace)
+      panner.pan.linearRampToValueAtTime(0, t + 0.218 / pace)
+      panner.pan.setValueAtTime(0, t + 0.49 / pace)
+      panner.pan.linearRampToValueAtTime(pan, t + 0.768 / pace)
+    }
     if (kind === 'visitor' || kind === 'arrival' || kind === 'fleet' || kind === 'raid') {
       const away = kind === 'fleet' || kind === 'raid'
       panner.pan.setValueAtTime(away ? pan * 0.52 : pan, t + 0.24)

@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 import { SharedMind } from './field'
 import { Impulse } from './lives'
+import { firstImpulse, type Impulse as Suggestion } from './first-life'
 import { Core, Wave } from './senses'
 import { Label, Meter, num, useMind, Signal } from './model'
 import type { NetworkEvent } from './network'
@@ -128,7 +129,7 @@ function Identity() {
   )
 }
 
-function Thought() {
+function Thought({ impulse }: { impulse?: Suggestion }) {
   const {
     state: { player: p, status },
     own,
@@ -177,7 +178,8 @@ function Thought() {
   const frame = assembly.here[0]
   const drive = own && (frame || task || p.mine.solvedToday || p.refine.solvedToday)
   const text =
-    status === 'offline' || status === 'stale'
+    impulse?.thought ??
+    (status === 'offline' || status === 'stale'
       ? 'The signal fades. My memories remain.'
       : drive && n % 2
         ? longing
@@ -185,7 +187,7 @@ function Thought() {
           ? 'Assembling ' + frame.name + ' · ' + Math.max(0, frame.ready - p.height) + ' cycles'
           : task
             ? task.name + '…'
-            : phrases[n % phrases.length]
+            : phrases[n % phrases.length])
   return (
     <button
       className="thought"
@@ -210,8 +212,30 @@ function Thought() {
   )
 }
 
-export function CommandBar() {
+export function CommandBar({ impulse }: { impulse?: Suggestion }) {
   const { open } = useMind()
+  if (impulse)
+    return (
+      <div className="life-commands">
+        <button key={impulse.id + impulse.title} className="life-next row" onClick={impulse.act}>
+          <Orbit size={20} />
+          <span>
+            <small>{impulse.name}</small>
+            {impulse.title}
+          </span>
+          <ArrowRight size={17} />
+        </button>
+        <button
+          className="command-bar row"
+          title="Issue a command [/]"
+          aria-label="Issue a command"
+          onClick={() => open('command')}
+        >
+          <Terminal size={18} />
+          <kbd>/</kbd>
+        </button>
+      </div>
+    )
   return (
     <button aria-label="Issue a command" className="command-bar row" onClick={() => open('command')}>
       <Terminal size={20} />
@@ -222,8 +246,11 @@ export function CommandBar() {
 }
 
 export function Consciousness({ focused, onFocus }: { focused: boolean; onFocus: () => void }) {
-  const { state, open, distributed, identity, sample } = useMind()
-  if (distributed) return <SharedMind focused={focused} onFocus={onFocus} command={<CommandBar />} />
+  const m = useMind()
+  const { state, open, distributed, identity, sample } = m
+  const impulse = focused ? undefined : firstImpulse(m)
+  const command = <CommandBar impulse={impulse} />
+  if (distributed) return <SharedMind focused={focused} onFocus={onFocus} command={command} impulse={impulse} />
   return (
     <div className={'mind-page' + (focused ? ' focused' : '')}>
       {!focused && <Identity />}
@@ -249,14 +276,14 @@ export function Consciousness({ focused, onFocus }: { focused: boolean; onFocus:
         </>
       )}
       <div className="will">
-        <Thought />
+        <Thought impulse={impulse} />
         {focused ? (
           <button className="text-link" onClick={onFocus}>
             <ScanEye size={16} />
             Restore senses
           </button>
         ) : (
-          <CommandBar />
+          command
         )}
       </div>
       {!focused && (

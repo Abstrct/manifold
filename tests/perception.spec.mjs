@@ -272,3 +272,25 @@ test('urgent events precede a profile sweep without double alerts or confusing v
   m.state.events = fresh.state.events
   assert.deepEqual(d.update(m), [])
 })
+
+test('a new hand answers on its first live signal, never on enrollment, replay or reconnect', () => {
+  const { Perception } = api()
+  const d = new Perception()
+  d.update(link([a]))
+  const memories = [{ id: 'born.' + b.id, playerId: b.id, label: 'Mind replicated' }]
+  const joining = { ...link(), memories }
+  delete joining.state.bodies[b.id]
+  joining.bodies = [a]
+  joining.state.bodyStatus[b.id] = 'connecting'
+  assert.deepEqual(d.update(joining), [])
+  const together = { ...link(), memories }
+  const answers = d.update(together)
+  assert.deepEqual(
+    answers.map(({ kind, slot, id }) => [kind, slot, id]),
+    [['newborn', 1, b.id]],
+  )
+  assert.deepEqual(d.update(together), [])
+  assert.deepEqual(kinds(new Perception().update(together)), ['linked', 'linked'])
+  d.update(joining)
+  assert.deepEqual(kinds(d.update(together)), ['recovery'])
+})

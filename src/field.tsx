@@ -18,6 +18,7 @@ import { Wave, Reticle } from './senses'
 import { point, sound } from './hearing'
 import { slotFor } from './perception'
 import { Sphere } from './sphere'
+import type { Impulse } from './first-life'
 
 function local(bodies: Player[], e: NetworkEvent) {
   return (
@@ -374,10 +375,12 @@ export function SharedMind({
   focused,
   onFocus,
   command,
+  impulse,
 }: {
   focused: boolean
   onFocus: () => void
   command: React.ReactNode
+  impulse?: Impulse
 }) {
   const m = useMind()
   const { bodies, state, go, save, notify, preview, open, sample } = m
@@ -387,7 +390,7 @@ export function SharedMind({
     const timer = setInterval(() => next((x) => x + 1), 13500)
     return () => clearInterval(timer)
   }, [])
-  const text = sharedThought(m, accent, n)
+  const text = !accent && impulse ? impulse.thought : sharedThought(m, accent, n)
   const feel = (id: string) => {
     if (id && id !== accent) {
       const i = bodies.findIndex((p) => p.id === id)
@@ -396,7 +399,7 @@ export function SharedMind({
     choose(id)
   }
   const follow = () => {
-    const p = bodies.find((p) => p.id === accent)
+    const p = bodies.find((p) => p.id === (accent || impulse?.id))
     save({
       id: 'thought-' + Date.now(),
       time: new Date().toISOString(),

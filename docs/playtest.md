@@ -1,5 +1,15 @@
 # Live testnet playthrough
 
+## First life · 29 December 2026 UTC
+
+[Hear the first answer](first-answer.mp3) · [Two hands](first-pair.jpg) · [Clockwise Reach](reach-clockwise.jpg)
+
+In a separate Chrome profile running the static build, Tern-1229 awakened with 25 W in SN Corp. Discovery placed the fleet on 2-137100 with five ore below ground. Tern built extractor 5-1239097. The frame finished automatically. One mining duty brought the draw to 575 W. I closed the first watch and resumed the same powered rig from Mind.
+
+At cycle 5,095,435 the new hand Wren-1229 came into reach while Tern was extracting. The shared field showed one world, two bodies and 600 W. At 5,095,440 Wren had explored 2-137101 and the two worlds drew 650 W together. The second hand's two taps and three knocks are audible around six seconds into the recording. The recording uses the live stereo output with 6 dB of gain, a short fade and MP3 conversion.
+
+After reopening, both worlds returned and Tern's rig was still online. Local work had stopped. No mining credit, ore payout or refining was observed in this run. The pre-existing chorus stayed in its own profile.
+
 ## Manifold · 29 December 2026 UTC
 
 The new [title and opening](awakening.md) were played in a fresh Chrome profile using the production files. The browser allowed public game reads and blocked gameplay writes. The four thoughts appeared in order. The full run entered Other 33.4 seconds after pressing Awaken. At 35.8 seconds the observation showed 33 hands and both Vela and Iris at home on land. The game audio context was running. No orders were sent and no guest was created. A separate relaunch of the linked playtest installation found all 33 saved hand positions and a paused 33-second opening.

@@ -10,6 +10,10 @@ Manifold is a static browser game about inhabiting a distributed machine in the 
 
 **Space** pauses or resumes the memory. **R** restarts it. **M** mutes. **Esc** skips. Choose the Manifold mark in the main HUD to replay from your current sense. Use [Mind](http://127.0.0.1:5173/#mind) for direct entry.
 
+**[Start a life](https://manifold.you/#life)** · [Hear Wren answer Tern](docs/first-answer.mp3) · [Two hands in one mind](docs/first-pair.jpg) · [Reach clockwise](docs/reach-clockwise.jpg)
+
+Choose **Awaken my own mind** after the opening. A name and a supply give you your first body. Follow the impulse below the core to find a world, build an extractor and work one cut. While it works, grow another hand. With headphones on, listen for two knocks at the center and a third at the new hand's position. Your first rig can keep working while your second hand explores.
+
 **[The Crossing · Play by ear](https://manifold.you/#drift)** · [18-second preview](docs/crossing.mp3) · [Year-five field guide](docs/year-five.md)
 
 From Other, press **D**, then **Space** to enter a private dream. Hold for a rising signal. Release when it falls. Carry six sparks across the storm and decide what to do when a stranger needs your light. The dream needs no account. **All senses** also leads to Lineage, Last ore, Eclipse, the empty Chair and the first steps of your own live mind.
@@ -61,10 +65,10 @@ Keep [Pages settings](https://github.com/abstrct/manifold/settings/pages) on **G
 
 ## First life
 
-1. From Other, press **Esc** to reach the main HUD. Press **L** to hear your bodies or **H** to learn the sounds. A low pulse follows the game clock. In Chassis the machine itself becomes louder. Change the mix or reduce motion in Settings.
-2. Choose **Awaken**, pick a designation and compare the two guild supplies. Completing the designation and guild form creates a public player. A name left blank is generated. The blue-green status light indicates a current reading.
-3. Press **/** and explore a world. The first expedition gives you a fleet and Command Ship. Build an Ore Extractor, then look in **Processes**. Automatic assembly handles the wait. Activate the machine and start extraction.
-4. Press **R** to replicate. Your worlds appear together around one core. Hover or touch a world to feel its bearing and reach its machinery. An ongoing job stays with its original body in this tab. While it runs, **Scout worlds**, classify a world and keep the reading. Scan it again later to compare what changed.
+1. In Other choose **Awaken my own mind**, or visit [First life](http://127.0.0.1:5173/#life) directly. Returning minds can choose **Return to my hands**. Turn on sound with **M**, hear your bodies with **L** and learn their signals with **H** in Mind.
+2. Pick a designation and compare the two guild supplies. Only submitting **Awaken** creates a public player. A name left blank is generated. Your identity stays in this browser.
+3. Choose **Find my world** to receive a fleet and Command Ship. **Build extractor** starts automatic assembly. **Mine one step** gives that hand one production window, including waking a dormant rig. If you leave, the next command reflects what happened to the world. You can resume an unfinished frame or a powered rig. **/** keeps all the other commands available.
+4. Choose **Grow a second hand** while the first one works or press **R** to replicate. Your worlds appear together around one core. Each suggested command names its hand. Hover or touch a world to feel its bearing and reach its machinery. An ongoing job stays with its original body in this tab. While it runs, **Scout worlds**, classify a world and keep the reading. Scan it again later to compare what changed.
 5. Build a Refinery for stored ore. Each rig uses 500 W while working. Production runs in daily windows, with three consecutive steps for ore and six for Alpha under the current rules. A successful step turns the rig off. Activate and start it again in the next eligible window.
 
 Each mind draws its own guild share. A body alone draws 25 W. Its ship raises that to 75 W. With both rigs booked, total demand reaches 1,075 W. The guild selector reads current power per connection from the guild's entry substation. It can change as players arrive. Spare capacity in one body is not charged as a fee for another. Power generation and burning refined Alpha are real game actions. Fuel is consumed permanently.

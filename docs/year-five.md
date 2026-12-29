@@ -6,7 +6,7 @@
 
 ## Play with your eyes closed
 
-From Other, choose **Cross the dark** or press **D**. Press **Space** once to begin. Rest your finger on the key. On a phone, use the moving field below the pause button.
+From Other, choose **Dream the Crossing** or press **D**. Press **Space** once to begin. Rest your finger on the key. On a phone, use the moving field below the pause button.
 
 The mind says “Something followed me out of the dark.” Listen for three upward chirps. **Hold** the sky or Space until the light breaks across your hands. Two falling growls mean **release**. The rushing air gets brighter as you open. In mono, pitch and rhythm still tell you what is coming. **M** toggles sound. The orbit control reduces motion. **P** pauses and resumes. Opening All senses or leaving the tab pauses the crossing. Resume gives you a fresh approach to the current encounter.
 

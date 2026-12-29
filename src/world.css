@@ -1025,3 +1025,60 @@ select.field {
     padding-bottom: 20px;
   }
 }
+.life-commands {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+.life-commands .command-bar {
+  width: auto;
+  gap: 9px;
+}
+.app:has(.life-commands) > .flash,
+.app:has(.life-commands) > .hearing-caption {
+  bottom: auto;
+  top: calc(var(--top) + 9px);
+}
+.app:has(.life-commands) > .hearing-caption:has(+ .flash) {
+  top: calc(var(--top) + 65px);
+}
+.life-next {
+  flex: 1;
+  min-width: 0;
+  background: linear-gradient(112deg, #ff9c60, #ffda9f);
+  color: #191511;
+  font: 600 16px/1.2 var(--head);
+  padding: 0 18px;
+  gap: 12px;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
+}
+.life-next:hover,
+.life-next:focus-visible {
+  background: #ffe3ba;
+}
+.life-next span {
+  min-width: 0;
+}
+.life-next small {
+  display: block;
+  font: 10px var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.life-next svg:last-child {
+  margin-left: auto;
+}
+@media (max-width: 1050px) {
+  .life-next {
+    gap: 8px;
+    padding: 0 11px;
+    font-size: 14px;
+  }
+  .life-next svg:first-child,
+  .life-commands kbd {
+    display: none;
+  }
+}

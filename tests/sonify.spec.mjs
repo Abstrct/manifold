@@ -66,6 +66,7 @@ const effects = [
   'stalled',
   'generation',
   'linked',
+  'newborn',
   'damage',
   'done',
   'arrival',

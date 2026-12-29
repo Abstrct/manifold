@@ -17,7 +17,7 @@ Press **Awaken** or **Space** once. The first pulse arrives in just under a seco
 
 The opening is a composed memory. It never reports a live player count. Once it ends, Other uses current readings. A new browser observes the public 33. The original Chorus profile keeps control of its bodies. An installation with other linked players returns to its own Mind. Skipping, muting or missing audio leaves live listening off. **Space** in Other starts live sensing. **H** holds your breath. **Esc** returns to the main game.
 
-Select the Manifold wordmark to replay. The game stays mounted under the replay, keeping its sense and any ongoing work. Existing room links bypass the opening. The direct main entry is `#mind`.
+Select the Manifold wordmark to replay. The game stays mounted under the replay, keeping its sense and any ongoing work. Existing room links bypass the opening. The direct main entry is `#mind`. **Awaken my own mind** or `#life` opens a new body's designation or reconnects a returning mind. **Dream the Crossing** or `#drift` starts the private listening game.
 
 ## Release
 

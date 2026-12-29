@@ -11,6 +11,7 @@ const labels: Partial<Record<Reading['kind'], string>> = {
   damage: 'Hull damage',
   lost: 'Out of reach',
   linked: 'In reach',
+  newborn: 'New hands',
   mine: 'Extractors',
   refine: 'Refineries',
   paired: 'Both rigs online',

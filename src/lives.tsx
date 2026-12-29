@@ -288,7 +288,7 @@ export function Impulse({ compact = false }: { compact?: boolean }) {
   if (!own) return null
   const occupied = !!task || !!assembly.here.length || p.mine.solvedToday || p.refine.solvedToday
   const deficit = p.load > p.capacity
-  const explore = !p.planetId && !task
+  const explore = !compact && !p.planetId && !task
   const hungry = p.capacity - p.load < 500
   const Icon = deficit || hungry ? Zap : explore ? Orbit : Waypoints
   const onClick = () =>

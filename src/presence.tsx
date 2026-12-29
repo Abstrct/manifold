@@ -52,9 +52,23 @@ export function usePresence(notify: Mind['notify'], selectPage: (page: Page) => 
   const [identities, link] = useState<Identity[]>([])
   const [concert, changeConcert] = useState(observingChorus)
   const [preview, previewMode] = useState(() => (location.hash === '#shared' || !!entry()) && !read('active', ''))
-  const [request, present] = useState<Request>({ panel: entry() })
+  const [request, present] = useState<Request>(() => ({
+    panel: location.hash === '#life' && !read('active', '') ? 'identity' : entry(),
+  }))
+  // A life begins outside the public chorus. Even when the observers have
+  // no signal, a visitor can name a mind or recover a saved one.
+  const enterLife = useCallback(() => {
+    changeConcert(false)
+    previewMode(false)
+    selectPage('Mind')
+    present({ panel: read('active', '') ? null : 'identity' })
+  }, [selectPage])
   const open = useCallback(
     (panel: Overlay) => {
+      if (panel === 'identity' && !identities.length && !read('active', '')) {
+        history.replaceState(null, '', location.pathname + location.search + '#life')
+        return enterLife()
+      }
       if (panel === 'replicate' && identities.length === 32) panel = 'birth'
       if (isInnerRoom(panel)) {
         if (!read('active', '')) {
@@ -66,7 +80,9 @@ export function usePresence(notify: Mind['notify'], selectPage: (page: Page) => 
         changeConcert(true)
         previewMode(true)
         history.replaceState(null, '', location.pathname + location.search + '#reach')
-      } else if (entry() && panel !== entry())
+      } else if (location.hash === '#life')
+        history.replaceState(null, '', location.pathname + location.search + '#mind')
+      else if (entry() && panel !== entry())
         history.replaceState(
           null,
           '',
@@ -74,10 +90,11 @@ export function usePresence(notify: Mind['notify'], selectPage: (page: Page) => 
         )
       present({ panel })
     },
-    [preview, concert, identities.length],
+    [preview, concert, identities.length, enterLife],
   )
   useEffect(() => {
     function enter() {
+      if (location.hash === '#life') return enterLife()
       if (entry()) {
         if (!read('active', '')) {
           changeConcert(observingChorus())
@@ -88,7 +105,7 @@ export function usePresence(notify: Mind['notify'], selectPage: (page: Page) => 
     }
     window.addEventListener('hashchange', enter)
     return () => window.removeEventListener('hashchange', enter)
-  }, [])
+  }, [enterLife])
   const direct = useCallback((source: string, panel: Overlay) => present({ panel, source }), [])
   const go = useCallback(
     (page: Page) => {

@@ -9,7 +9,7 @@ import './other.css'
 import { RemoteVoice, tide } from './other-sound'
 import { together } from './present'
 import { project } from './reach-model'
-import { Sparkles, AudioLines, Square, Orbit, Repeat2, Scan, Radio, Ear } from 'lucide-react'
+import { Fingerprint, Sparkles, AudioLines, Square, Orbit, Repeat2, Scan, Radio, Ear } from 'lucide-react'
 import imprint from './contact-record.json'
 import type { Hand } from './reach-types'
 
@@ -379,13 +379,19 @@ function Encounter({ quiet, muted, train, waking }: Input & { train: () => void 
           ))}
         </div>
         <h3 aria-live="polite">{description}</h3>
-        <div className="ot-row">
-          {!memory && (
+        {!memory && (
+          <div className="ot-doors">
+            <button className="ot-life" onClick={() => (owners.length ? m.go('Mind') : m.open('identity'))}>
+              <Fingerprint />
+              {owners.length ? 'Return to my hands' : 'Awaken my own mind'}
+            </button>
             <button className="ot-cross" onClick={() => m.open('drift')}>
               <Sparkles />
-              Cross the dark<kbd>D</kbd>
+              Dream the Crossing<kbd>D</kbd>
             </button>
-          )}
+          </div>
+        )}
+        <div className="ot-row">
           <button ref={startBtn} className="ot-play" onClick={() => (active ? stop() : run('live'))}>
             {active ? <Square /> : <AudioLines />}
             {active ? 'Release' : 'Feel both'}

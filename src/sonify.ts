@@ -128,6 +128,17 @@ export function renderEffect(kind: Effect, slot: number, foley?: Texture) {
       part(0, t, 0.8, 0.84, 0.25, 0.44)
       burst(t, 0.8, 0.18, 116, 126, 0.095, 0.66)
       break
+    case 'newborn':
+      // A chassis knock returns twice. The last one locks into the pitch
+      // of this hand's bearing and rings through the rest of the breath.
+      for (const start of [t, t + 0.275]) {
+        burst(start, 0.21, 0.24, 146, 58, 0.007, 3)
+        part(3, start, 0.14, 1.38, 0.24)
+      }
+      part(3, t + 0.55, 0.31, 0.91, 0.31)
+      burst(t + 0.55, 0.34, 0.23, markPitch * 0.5, markPitch * 0.5, 0.015, 1.7)
+      burst(t + 0.55, 0.34, 0.15, 148, 146, 0.04, 1.5)
+      break
     case 'linked':
     case 'steady':
       burst(t, 0.47, 0.125, markPitch * 0.69, markPitch * 0.711, 0.042, 3)

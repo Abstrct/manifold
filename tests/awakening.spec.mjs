@@ -69,19 +69,27 @@ async function opening(t, hash = '', mobile = false, soundUnavailable = false) {
   const phase = (name) => page.locator('.awakening[data-phase="' + name + '"]').waitFor()
   const button = (name) => stage.getByRole('button', { name, exact: true })
   const choose = (name) => (mobile ? button(name).tap() : button(name).click())
-  const clean = async () => {
+  const unlinked = async () => {
     assert.deepEqual(
-      await page.evaluate(async () => ({
+      await page.evaluate(() => ({
         active: localStorage.getItem('echo.active'),
         gameplay: ['bodyBearings', 'memories', 'first.pending', 'first.answer', 'watch'].filter(
           (key) => localStorage.getItem('echo.' + key) !== null,
         ),
         pending: Object.keys(localStorage).filter((k) => k.startsWith('structs.echo.pending.')),
-        guests: (await indexedDB.databases()).filter((db) => db.name === 'structs.echo.guest'),
       })),
-      { active: null, gameplay: [], pending: [], guests: [] },
+      { active: null, gameplay: [], pending: [] },
     )
     assert.deepEqual(errors, [])
+  }
+  const clean = async () => {
+    await unlinked()
+    assert.equal(
+      await page.evaluate(async () =>
+        (await indexedDB.databases()).some((db) => db.name === 'structs.echo.guest'),
+      ),
+      false,
+    )
   }
   const ready = async () => {
     await phase('ready')
@@ -99,7 +107,7 @@ async function opening(t, hash = '', mobile = false, soundUnavailable = false) {
     assert.equal(await page.locator('.ot-signal').count(), 0)
     await clean()
   }
-  return { page, stage, ready, phase, button, choose, clean, other }
+  return { page, stage, ready, phase, button, choose, clean, unlinked, other }
 }
 
 test('Manifold stays quiet until invited, plays the opening and enters Other as an observer', async (t) => {
@@ -175,6 +183,46 @@ test('Escape from a fresh title enters Other silently without creating a profile
   await page.keyboard.press('Escape')
   await other()
   assert.equal(await page.getByTitle('Toggle sound [M]').getAttribute('aria-pressed'), 'false')
+})
+
+test('On a phone, Other and a direct life link offer enrollment without sending an order', async (t) => {
+  const { page, other, unlinked } = await opening(t, '#other', true)
+  await other()
+  const begin = page.locator('.ot-life')
+  assert.ok(await begin.evaluate((el) => el.getBoundingClientRect().right <= innerWidth))
+  await begin.tap()
+  await page.waitForURL(origin + '/#life')
+  const form = page.getByRole('dialog')
+  const inspect = async () => {
+    await form.getByLabel('Designation').waitFor()
+    await form.getByRole('button', { name: 'Awaken', exact: true }).waitFor()
+    assert.equal(await page.locator('.waiting, .shared-mind').count(), 0)
+    await unlinked()
+    // Listing saved minds opens the guest store. Only a submitted name can fill it.
+    const count = await page.evaluate(
+      () =>
+        new Promise((resolve, reject) => {
+          const open = indexedDB.open('structs.echo.guest')
+          open.onerror = () => reject(open.error)
+          open.onsuccess = () => {
+            const db = open.result
+            const rows = db.transaction('devices').objectStore('devices').count()
+            rows.onsuccess = () => resolve(rows.result)
+            rows.onerror = () => reject(rows.error)
+            db.close()
+          }
+        }),
+    )
+    assert.equal(count, 0)
+  }
+  await inspect()
+  await page.reload()
+  await inspect()
+  await form.getByRole('button', { name: 'Close', exact: true }).tap()
+  await page.waitForURL(origin + '/#mind')
+  await page.getByText('Observer mode', { exact: true }).waitFor()
+  assert.equal(await page.locator('.waiting, .shared-mind').count(), 0)
+  await unlinked()
 })
 
 test('A direct game link bypasses the title and HUD replay restores the same sense', async (t) => {
