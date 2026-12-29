@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { ArrowRight, ArrowUpRight, ChevronRight, Shield } from 'lucide-react'
 import type { Being } from './being'
 import { num } from './model'
-import type { RaidPolicy } from './strategy'
+import type { RaidPolicy, RaidTarget } from './strategy'
+import type { Forecast } from './raid-log'
+import HoldStudy from './predation-study-memory'
 import type { Row } from './predation-field'
 import { changes, choice, compare, history, stricter, teach, type Journey } from './predation-history'
 
@@ -78,7 +80,19 @@ function Return({ trip, trial }: { trip: Journey; trial: RaidPolicy }) {
     </section>
   )
 }
-export function Study({ b, row, watching }: { b: Being; row: Row; watching: boolean }) {
+export function Study({
+  b,
+  row,
+  watching,
+  closed,
+  remembered,
+}: {
+  b: Being
+  row: Row
+  watching: boolean
+  closed: Forecast[]
+  remembered?: RaidTarget
+}) {
   const { m } = b,
     c = m.campaign
   const [selected, pick] = useState(''),
@@ -131,8 +145,11 @@ export function Study({ b, row, watching }: { b: Being; row: Row; watching: bool
     choose('')
   }
   const compareTo = compare(trips, base, trial)
+  const holds = !!closed.length && <HoldStudy b={b} closed={closed} remembered={remembered} />
+  const pending = scope.open > 0 || scope.missing > 0
   return (
     <div className="pr-lessons">
+      {!pending && holds}
       <div className="pr-total">
         <div>
           <b>{scope.trips.length}</b>
@@ -183,6 +200,7 @@ export function Study({ b, row, watching }: { b: Being; row: Row; watching: bool
           )}
         </div>
       ))}
+      {pending && holds}
       <div className="pr-study">
         <section>
           <span className="be-brow">What can I change?</span>

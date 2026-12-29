@@ -58,7 +58,7 @@ const intent = {
   Ore: 'Find the most visible ore. Prefer lower risk when stores tie.',
   Shelter: 'Expose the least ore, then the fewest working rigs, then the least risk.',
 }
-function Listen({
+export function Listen({
   m,
   phrases,
   name,

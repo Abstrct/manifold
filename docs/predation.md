@@ -59,6 +59,22 @@ Every row starts with the campaign controller’s existing judgment for that fle
 
 ## Lessons
 
+### Why did I stay?
+
+After a sweep with no opening, choose a world and **Study this hold**. Later, use **Hunt → Lessons → Held sweep**. The left side remembers each hand’s actual reason for staying. **Hear the hold** plays the reasons at those hands’ bearings. **Trace the hold** follows them silently.
+
+Try **Guard leaves**. Did I see the ground under that ship? A quick sweep can end at the guard. If the surface was hidden, I still need another reading. “Even bare” tests whether I would have a reason to stay even with no active cannon. A second hand might need more ore. A third might be protecting its last step of refinement.
+
+Change the visitor, stores, contact or risk ceiling. **Hear both answers** contrasts the observation with those assumptions. **Smallest change** tries the combinations for the selected hand, keeping the recorded risk limit if an equally short line exists. It can ask for another look. No experiment changes my orders, requests new readings, moves a fleet, or counts toward a win or a rule change.
+
+When a later reading exists, try to predict the guard and stores before choosing **Reveal the next reading**. **Hear the sequence** adds that observation to the comparison. Only another sighting through this hand of the same owner and world counts. The interval between sightings remains unknown.
+
+The exercise reads the existing local campaign history. Every line must have been closed in the recorded sweep and still reproduce its original reading under the captured rules, commitments and learned risk. Other linked hands join only when they shared that exact observation, recorded it within two seconds and also saw no opening. A repeated observation from the cache does not become a fresh sighting. Protected worlds, unresolved returns and missing evidence remain closed.
+
+Run `node --test --test-concurrency=1 tests/predation-study.spec.mjs tests/predation-study-view.spec.mjs` to check the shortest changes, a three-hand sweep, two separate observations, interruptions and a reload with isolated fixtures.
+
+### Confirmed returns
+
 The history is scoped to one linked player. A measured return requires the campaign’s stored forecast, a real player and world format, a departure height, a later terminal event, the original destination among the alternatives and a valid numeric result. A confirmed zero seizure is still a win. Duplicate fleet events count once. Conflicting or incomplete outcomes give no credit. Observed home loss is a lower bound. Hull damage and duration stay unknown when the return cannot establish them.
 
 At least three measured returns are needed to propose a change. The first two thirds supply examples. An example whose outcome arrived after the later comparison set began is excluded. Only an originally chosen destination selected again by the current rule is comparable. Candidate changes tighten one threshold at a time, either maximum risk, minimum ore or exposed home ore. A costly route means a lost ship, a known home loss exceeding the gain, or measured hull damage with no gain. The proposal must change a costly departure without dropping a comparable productive visit.

@@ -12,6 +12,7 @@ import {
   Waypoints,
 } from 'lucide-react'
 import { num, read } from './model'
+import { CHAIN } from './orders/protocol'
 import type { Being } from './being'
 import { delayBand } from './raid-log'
 import type { RaidTarget } from './strategy'
@@ -25,6 +26,7 @@ import Eye from './predation-eye'
 import Challenge from './challenge-view'
 import { DuelView } from './duel-view'
 import { Study } from './predation-study'
+import { holds, sameView } from './predation-study-holds'
 import { PackRoom } from './predation-pack-view'
 import { crossing, memoryLine } from './predation-timing'
 import './predation.css'
@@ -33,7 +35,12 @@ type Props = { being: Being; quiet: boolean }
 type Mode = 'Openings' | 'Pack' | 'Replies' | 'Lessons'
 const time = (at: number) =>
   new Date(at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' })
-const place = (row: Row) => row.slot + 1 + ' · ' + row.name
+const place = (row: Row) =>
+  row.slot +
+  1 +
+  ' · ' +
+  ([row.name, row.body?.name].find((label) => label && !/^(?:\d+-)?\d+$/.test(label.trim())) ||
+    'Hand ' + (row.slot + 1))
 const count = (row: Row) => row.targets.filter((v) => !v.blocked).length
 const status = (row: Row) =>
   !row.body
@@ -312,6 +319,16 @@ export default function Predation({ being: b, quiet }: Props) {
     if (p === 'Lessons' || p === 'Pack' || panel === 'Pack') stop()
   }
   const current = target && stamped(target, now)
+  const closed =
+    mine &&
+    row &&
+    (panel === 'Openings' || panel === 'Lessons') &&
+    m.state.chainId === CHAIN &&
+    read<string>('active', '') === 'linked' &&
+    m.identities.some((h) => h.playerId === row.id)
+      ? holds(m.campaign.records, row.id, now)
+      : []
+  const remembered = target && closed.some((f) => f.options.some((t) => sameView(t, target))) ? target : undefined
   const headline = !mine
     ? 'What do they see in me?'
     : !row?.body
@@ -373,7 +390,9 @@ export default function Predation({ being: b, quiet }: Props) {
         <div className="pr-select">
           <h2 className="be-heading">
             {panel === 'Lessons'
-              ? 'Which loss should change me?'
+              ? closed.length
+                ? 'Why did I stay?'
+                : 'Which loss should change me?'
               : panel === 'Replies'
                 ? 'I rehearse their answer.'
                 : headline}
@@ -574,6 +593,11 @@ export default function Predation({ being: b, quiet }: Props) {
                         <Waypoints size={16} />
                         Rehearse their replies <ArrowRight size={15} />
                       </button>
+                      {remembered && !watching && (
+                        <button className="be-link" onClick={() => turn('Lessons')}>
+                          <Shield size={16} /> Study this hold <ArrowRight size={15} />
+                        </button>
+                      )}
                     </>
                   ) : (
                     <p className="be-small">
@@ -602,7 +626,7 @@ export default function Predation({ being: b, quiet }: Props) {
         )}
       </div>
       {panel === 'Lessons' && row ? (
-        <Study key={row.id} b={b} row={row} watching={!!run} />
+        <Study key={row.id} b={b} row={row} watching={!!run} closed={closed} remembered={remembered} />
       ) : (
         <>
           {panel === 'Replies' && row && target ? (
