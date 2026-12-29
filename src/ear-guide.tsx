@@ -4,6 +4,7 @@ import { AudioLines, Check, Pause, Play, RotateCcw, Volume2, VolumeX, X } from '
 import { audition, cancelAuditions, localVoice, sound } from './hearing'
 import { marker, renderEffect, type Effect } from './sonify'
 import { read, useMind } from './model'
+import { useCreditEar } from './credit-ear'
 import './ear-guide.css'
 
 // Use one bearing for the cutter, the other for the refinery. Keep each pair
@@ -233,10 +234,19 @@ function LessonRoom({ close, quiet }: { close: () => void; quiet?: boolean }) {
       if (enabled) cancelAuditions()
     }
   }, [step, enabled])
+  const credit = useCreditEar(enabled, voice, ms)
+  // A disabled answer or a muted Replay can release keyboard focus to
+  // the page. Keep number keys and the next unmute inside the lesson.
+  useLayoutEffect(() => {
+    const modal = box.current
+    if (modal && (!modal.contains(document.activeElement) || document.activeElement?.matches(':disabled')))
+      modal.focus({ preventScroll: true })
+  }, [credit.trial, enabled])
   function key(e: KeyboardEvent<HTMLDialogElement>) {
     const k = e.key.toLowerCase()
     if (e.shiftKey && k === 'x') {
       pause()
+      credit.interrupt()
       return
     }
     e.stopPropagation()
@@ -244,6 +254,7 @@ function LessonRoom({ close, quiet }: { close: () => void; quiet?: boolean }) {
     if (k === 'escape') close()
     else if (k === 'm') mute()
     else if (e.target instanceof HTMLInputElement) return
+    else if (credit.trial) return credit.key(e)
     else if (k === 'r') choose(at)
     else if (k === 'arrowleft' || k === 'arrowright') choose(at + (k === 'arrowleft' ? -1 : 1))
     else if (/^[1-8]$/.test(k)) choose(Number(k) - 1)
@@ -258,8 +269,8 @@ function LessonRoom({ close, quiet }: { close: () => void; quiet?: boolean }) {
       aria-labelledby="eg-title"
       aria-describedby="eg-about"
       data-quiet={still}
-      data-bearing={current.slot}
-      data-mode={mode}
+      data-bearing={credit.step?.slot ?? current.slot}
+      data-mode={credit.trial?.stage ?? mode}
       onClick={(e) => {
         e.stopPropagation()
         if (e.target === box.current) close()
@@ -284,49 +295,66 @@ function LessonRoom({ close, quiet }: { close: () => void; quiet?: boolean }) {
             <X size={20} />
           </button>
         </div>
-        <p id="eg-about">The taps tell me which hand. The sound that follows tells me why.</p>
-        <div className="eg-reading" aria-live={playing && voice && enabled ? 'off' : 'polite'} aria-atomic="true">
-          <Trace key={pulse.current + '/' + at} lesson={current} play={playing && !still} ms={ms} />
-          <div className="eg-mark">
-            {marker(current.slot)}{' '}
-            <span>
-              Example {at + 1} / {count}
-            </span>
-          </div>
-          <h3>{current.title}</h3>
-          <p>{current.detail}</p>
-        </div>
-        <div className="eg-transport">
-          <button type="button" ref={main} className="eg-start" onClick={toggle}>
-            {mode === 'all' ? <Pause size={17} /> : <Play size={17} />}
-            {mode === 'all'
-              ? 'Pause'
-              : mode === 'paused'
-                ? 'Continue'
-                : enabled
-                  ? 'Hear all eight'
-                  : 'Read all eight'}
-          </button>
-          <button type="button" aria-keyshortcuts="R" title="Replay this signal [R]" onClick={() => choose(at)}>
-            <RotateCcw size={16} />
-            {enabled ? 'Replay' : 'See again'}
-          </button>
-        </div>
-        <div className="eg-bank" role="group" aria-label="Practice signals">
-          {lessons.map((lesson, i) => (
-            <button
-              type="button"
-              key={lesson.kind}
-              aria-current={i === at ? 'step' : undefined}
-              aria-keyshortcuts={String(i + 1)}
-              title={lesson.title + ' [' + (i + 1) + ']'}
-              onClick={() => choose(i)}
+        <p id="eg-about">
+          {credit.trial
+            ? 'Listen for the moment the machine finishes.'
+            : 'The taps tell me which hand. The sound that follows tells me why.'}
+        </p>
+        {credit.body ?? (
+          <>
+            <div
+              className="eg-reading"
+              aria-live={playing && voice && enabled ? 'off' : 'polite'}
+              aria-atomic="true"
             >
-              <kbd aria-hidden="true">{i + 1}</kbd>
-              {lesson.name}
-            </button>
-          ))}
-        </div>
+              <Trace key={pulse.current + '/' + at} lesson={current} play={playing && !still} ms={ms} />
+              <div className="eg-mark">
+                {marker(current.slot)}{' '}
+                <span>
+                  Example {at + 1} / {count}
+                </span>
+              </div>
+              <h3>{current.title}</h3>
+              <p>{current.detail}</p>
+            </div>
+            <div className="eg-transport">
+              <button type="button" ref={main} className="eg-start" onClick={toggle}>
+                {mode === 'all' ? <Pause size={17} /> : <Play size={17} />}
+                {mode === 'all'
+                  ? 'Pause'
+                  : mode === 'paused'
+                    ? 'Continue'
+                    : enabled
+                      ? 'Hear all eight'
+                      : 'Read all eight'}
+              </button>
+              <button
+                type="button"
+                aria-keyshortcuts="R"
+                title="Replay this signal [R]"
+                onClick={() => choose(at)}
+              >
+                <RotateCcw size={16} />
+                {enabled ? 'Replay' : 'See again'}
+              </button>
+            </div>
+            <div className="eg-bank" role="group" aria-label="Practice signals">
+              {lessons.map((lesson, i) => (
+                <button
+                  type="button"
+                  key={lesson.kind}
+                  aria-current={i === at ? 'step' : undefined}
+                  aria-keyshortcuts={String(i + 1)}
+                  title={lesson.title + ' [' + (i + 1) + ']'}
+                  onClick={() => choose(i)}
+                >
+                  <kbd aria-hidden="true">{i + 1}</kbd>
+                  {lesson.name}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
         <div className="eg-mix">
           <button
             type="button"
@@ -364,6 +392,7 @@ function LessonRoom({ close, quiet }: { close: () => void; quiet?: boolean }) {
             disabled={!local}
             onClick={() => {
               pause()
+              credit.interrupt()
               h.patch({ voice: !mix.voice })
             }}
           >
@@ -372,14 +401,29 @@ function LessonRoom({ close, quiet }: { close: () => void; quiet?: boolean }) {
           </button>
         </div>
         <p className="eg-end" role="status">
-          {mode === 'finished'
-            ? 'In Mind, press L to hear my hands.'
-            : playing && enabled
-              ? 'Practice · Live alerts pause while the examples play.'
-              : !enabled
-                ? 'Sound is off. I can follow the signals in silence.'
-                : 'Practice · Choose a signal or follow all eight.'}
+          {credit.trial
+            ? credit.active
+              ? 'Practice · Live alerts pause during each example.'
+              : 'Practice · No work is issued or recorded.'
+            : mode === 'finished'
+              ? 'In Mind, press L to hear my hands.'
+              : playing && enabled
+                ? 'Practice · Live alerts pause while the examples play.'
+                : !enabled
+                  ? 'Sound is off. I can follow the signals in silence.'
+                  : 'Practice · Choose a signal or follow all eight.'}
         </p>
+        {enabled && !credit.trial && (
+          <button
+            className="eg-test-start"
+            onClick={() => {
+              pause()
+              credit.start()
+            }}
+          >
+            Test my ear
+          </button>
+        )}
         <p className="eg-note">
           {!local ? 'No local English voice available. ' : ''}My sound settings carry into play.
         </p>

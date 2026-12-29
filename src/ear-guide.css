@@ -307,3 +307,58 @@ dialog.ear-guide[data-quiet='true'] {
     margin-top: 10px;
   }
 }
+.ear-guide button.eg-test-start {
+  display: flex;
+  min-height: 38px;
+  margin: 3px auto 0;
+  padding: 0 17px;
+  color: var(--eg-light);
+  border-bottom: 1px solid currentColor;
+}
+.eg-test .eg-bank {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.eg-test .eg-transport {
+  margin: 15px auto 0;
+}
+.eg-test .eg-transport button {
+  padding: 0 13px;
+  min-width: 0;
+}
+.eg-test button:disabled {
+  opacity: 0.4;
+}
+.ear-guide .eg-test-keys {
+  text-align: center;
+  font-size: 12px;
+  margin: 10px auto;
+  color: var(--eg-faint);
+}
+.eg-cuts {
+  margin: 20px auto 4px;
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  align-items: center;
+  height: 46px;
+}
+.eg-cuts i {
+  background: #68808c60;
+  height: 8px;
+  width: clamp(16px, 6vw, 45px);
+  border-radius: 50%;
+}
+.eg-cuts i[data-now='true'] {
+  border: 1px solid var(--eg-light);
+  height: 28px;
+}
+.eg-cuts i[data-hit='true'] {
+  background: var(--eg-light);
+  box-shadow: 0 0 15px #80fde857;
+  height: 24px;
+}
+.eg-cuts i[data-hit='false'] {
+  background: transparent;
+  border: 1px dashed #f6b878;
+  height: 18px;
+}
