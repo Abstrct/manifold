@@ -61,6 +61,7 @@ const effects = [
   'refined',
   'paired',
   'raid',
+  'volley',
   'raidWon',
   'raidLost',
   'stalled',

@@ -207,6 +207,18 @@ export function renderEffect(kind: Effect, slot: number, foley?: Texture) {
       }
       break
     }
+    case 'volley':
+      // The bolt seats before the recoil. Leave the forward half of the
+      // sound dry, with a much softer reflected tail. There is no hit cue.
+      part(3, t, 0.096, 1.6, 0.3, 0.052)
+      burst(t, 0.065, 0.145, 710, 230, 0.003, 1.4)
+      hiss(t + 0.082, 0.147, 0.19, 0.72)
+      burst(t + 0.079, 0.51, 0.352, 189, 40, 0.006, 3.9)
+      burst(t + 0.092, 0.29, 0.167, 385, 84, 0.007, 4.6)
+      part(0, t + 0.144, 0.33, 1.74, 0.154)
+      hiss(t + 0.334, 0.41, 0.167, 0.2)
+      part(3, t + 0.441, 0.32, 0.63, 0.097)
+      break
     case 'raid':
     case 'raidWon':
     case 'raidLost':

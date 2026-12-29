@@ -294,3 +294,35 @@ test('a new hand answers on its first live signal, never on enrollment, replay o
   d.update(joining)
   assert.deepEqual(kinds(d.update(together)), ['recovery'])
 })
+
+test('a confirmed artillery volley has its own recoil. A duel return cannot sound like a scored raid', () => {
+  const { Perception } = api()
+  const d = new Perception(),
+    m = link()
+  d.update(m)
+  const event = {
+    id: 'sortie.' + b.id + '.1999.1',
+    playerId: b.id,
+    height: b.height,
+    label: 'Sortie',
+    detail: 'Artillery volley 1 of 3.',
+  }
+  m.memories.push(event)
+  const hits = d.update(m)
+  assert.equal(hits.filter((c) => c.kind === 'volley' && c.id === b.id && c.slot === 1).length, 1)
+  assert.ok(!kinds(d.update(m)).includes('volley'))
+  m.memories.push(
+    { ...event, id: 'sortie.' + a.id + '.1999.2' },
+    { ...event, id: 'sortie.' + b.id + '.1999.3', label: 'Waiting' },
+  )
+  assert.ok(!kinds(d.update(m)).includes('volley'))
+  m.memories.push({
+    ...event,
+    id: 'sortie.' + b.id + '.1999.4',
+    label: 'Duel returned',
+    detail: 'I came home from the duel. The store was empty.',
+  })
+  const back = kinds(d.update(m))
+  assert.ok(back.includes('arrival'))
+  assert.ok(!back.includes('raidWon'))
+})

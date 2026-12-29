@@ -23,6 +23,7 @@ export type CueKind =
   | 'raid'
   | 'raidWon'
   | 'raidLost'
+  | 'volley'
   | 'stalled'
 
 export type Sense = {
@@ -240,6 +241,19 @@ function incidents(events: NetworkEvent[], before: Player, emit: Emit) {
   }
 }
 
+// A gun fires only on a confirmed sortie receipt. An open sight, charge
+// countdown, drill or an empty homecoming cannot sound like a scored raid.
+function fromSortie(e: NetworkEvent) {
+  const parts = e.id.split('.')
+  return (
+    parts.length === 4 &&
+    parts[0] === 'sortie' &&
+    parts[1] === e.playerId &&
+    /^\d+$/.test(parts[2]) &&
+    /^\d+$/.test(parts[3]) &&
+    e.height > 0
+  )
+}
 function reports(events: NetworkEvent[], emit: Emit) {
   for (const e of events) {
     // A response to a move or finish instruction cannot establish a win.
@@ -248,6 +262,12 @@ function reports(events: NetworkEvent[], emit: Emit) {
       if (e.label === 'Raid won') emit('raidWon', 'Raid won. ' + e.detail, 82, e.height)
       else if (e.label === 'Raid lost') emit('raidLost', 'Raid lost. ' + e.detail, 92, e.height)
       else if (e.label === 'Fleet withdrawn') emit('fleet', 'Fleet withdrawn. ' + e.detail, 58, e.height)
+      continue
+    }
+    if (fromSortie(e)) {
+      if (e.label === 'Sortie' && /^Artillery volley [123] of 3\.$/.test(e.detail))
+        emit('volley', e.detail, 80, e.height)
+      if (e.label === 'Duel returned') emit('arrival', e.detail, 76, e.height)
       continue
     }
     const result = e.label.slice('Order · '.length)
@@ -295,6 +315,7 @@ export class Perception {
     const orders = m.memories.filter(
       (e) =>
         (e.id.startsWith('own-') && e.label.startsWith('Order · ')) ||
+        fromSortie(e) ||
         e.id === 'raid.' + e.playerId + '.' + e.height,
     )
     const signals = m.state.events.filter((e) => immediate.has(e.label))
