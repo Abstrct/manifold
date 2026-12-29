@@ -26,6 +26,8 @@ Press **Z** to rest with your hands. On the original playtest Mac, open [Dream w
 
 Choose **Awaken my own mind** after the opening. A name and a supply give you your first body. Follow the impulse below the core to find a world, build an extractor and work one cut. While it works, grow another hand. With headphones on, listen for two knocks at the center and a third at the new hand's position. Your first rig can keep working while your second hand explores.
 
+**My share after I join** forecasts the new supply and the smallest margin left to a sibling. Allow 25 W to wake, 575 W for the ship and one rig, or 1,075 W for both rigs. Keep a little more for promises and work already planned. A change in the available tier can close the opening. If a guest falls silent on the way in, listen for that same hand before asking again.
+
 **[The Crossing · Play by ear](https://manifold.you/#drift)** · [18-second preview](docs/crossing.mp3) · [Year-five field guide](docs/year-five.md)
 
 From Other, press **D**, then **Space** to enter a private dream. Hold for a rising signal. Release when it falls. Carry six sparks across the storm and decide what to do when a stranger needs your light. The dream needs no account. **All senses** also leads to Lineage, Last ore, Eclipse, the empty Chair and the first steps of your own live mind.

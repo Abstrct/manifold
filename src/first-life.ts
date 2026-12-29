@@ -35,6 +35,7 @@ function sense(m: Mind, p: Player, pledges: Pledge[]): Impulse | undefined {
   if (!row.fresh || m.state.bodyStatus[id] !== 'live' || m.state.chainId !== CHAIN || !p.powerVerified)
     return offer('I need a clearer signal.', 'Listen again', refresh, true)
   if (
+    m.conductor.outstanding?.({ id, address: owner.address }) ||
     p.visitor ||
     p.load > p.capacity ||
     m.sortie.activeId === id ||
@@ -47,7 +48,7 @@ function sense(m: Mind, p: Player, pledges: Pledge[]): Impulse | undefined {
   if (duty?.enabled) {
     if (!m.distributed && duty.slots.some(({ key }) => p[key].online))
       return offer(
-        'While this hand works, I can grow another.',
+        'While this hand works, I can feel how much power a second hand would leave me.',
         'Grow a second hand',
         () => m.open('replicate'),
         true,
@@ -83,7 +84,12 @@ function sense(m: Mind, p: Player, pledges: Pledge[]): Impulse | undefined {
       slot.progress > 0 && slot.required > 0
         ? 'Cut ' + slot.progress + ' of ' + slot.required + '.'
         : 'Today’s cut is complete.'
-    return offer(credit + ' I can wake elsewhere.', 'Grow a second hand', () => m.open('replicate'), true)
+    return offer(
+      credit + ' Is there power for a second hand?',
+      'Grow a second hand',
+      () => m.open('replicate'),
+      true,
+    )
   }
   if (!machine?.built) {
     const step = nextStep(p, '', '', reserve)

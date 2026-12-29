@@ -1,5 +1,5 @@
 import EarGuide from './ear-guide'
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   Check,
   Fingerprint,
@@ -12,155 +12,371 @@ import {
   Waypoints,
   Activity,
 } from 'lucide-react'
-import { connectWallet, reconnectBodies, joinGuest, listGuests, orderError, type Guest } from './orders'
-import { LCD } from './network'
-import { Meter, num, Row, useMind, Label } from './model'
+import {
+  recoverGuest,
+  reconnectBodies,
+  joinGuest,
+  listGuests,
+  orderError,
+  Unanswered,
+  type Guest,
+} from './orders'
+import { sameMembers } from './orders/guild'
+import { Meter, num, read, Row, useMind, Label, type Mind } from './model'
 import { useInheritance } from './lineage-choice'
+import { entry, origins, type Origin, type Gate } from './growth'
+import { birthRoom, wakeTier } from './birth-safety'
+import { readPledges, usePledges } from './collective'
 
-const origins = [
-  { id: '0-5', name: 'SN Corp' },
-  { id: '0-1', name: 'Orbital Hydro' },
-]
-async function entryPower(id: string, signal: AbortSignal) {
-  async function get(path: string) {
-    const result = await fetch(LCD + '/structs/' + path, {
-      signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
-    })
-    if (!result.ok) throw Error()
-    return result.json()
-  }
-  const { Guild: g } = await get('guild/' + id)
-  if (!/^4-[1-9]\d*$/.test(g.entrySubstationId)) throw Error()
-  const { gridAttributes: grid } = await get('substation/' + g.entrySubstationId)
-  const watts = Number(grid.connectionCapacity) / 1000
-  if (!Number.isFinite(watts)) throw Error()
-  return watts
+type Gates = Partial<Record<Origin, Gate | null>>
+function useSupply(forming: boolean) {
+  const [gates, update] = useState<Gates>({})
+  const [cycle, restart] = useState(0)
+  useEffect(() => {
+    update({})
+    if (!forming) return
+    const controller = new AbortController()
+    let timer = 0
+    async function sense() {
+      await Promise.all(
+        origins.map(async ({ id }) => {
+          const reading = await entry(id, controller.signal).catch(() => null)
+          if (!controller.signal.aborted) update((old) => ({ ...old, [id]: reading }))
+        }),
+      )
+      if (!controller.signal.aborted) timer = window.setTimeout(sense, 30_000)
+    }
+    void sense()
+    return () => {
+      controller.abort()
+      clearTimeout(timer)
+    }
+  }, [forming, cycle])
+  return { gates, listen: () => restart((n) => n + 1) }
 }
 
-function PowerChoice({ value, choose }: { value: string; choose: (id: string) => void }) {
-  const [available, update] = useState<Record<string, number | null>>({})
-  useEffect(() => {
-    const controller = new AbortController()
-    for (const origin of origins) {
-      entryPower(origin.id, controller.signal)
-        .catch(() => null)
-        .then((w) => {
-          if (!controller.signal.aborted) update((old) => ({ ...old, [origin.id]: w }))
-        })
-    }
-    return () => controller.abort()
-  }, [])
-  const w = available[value]
+type Rooms = Partial<Record<Origin, ReturnType<typeof birthRoom> | null>>
+function PowerChoice({
+  value,
+  choose,
+  rooms,
+  listen,
+  busy,
+  fixed,
+}: {
+  value: Origin
+  choose: (id: Origin) => void
+  rooms: Rooms
+  listen: () => void
+  busy: boolean
+  fixed: boolean
+}) {
+  const r = rooms[value]
   return (
     <>
-      <Label icon={Zap}>Guild supply per body</Label>
+      <Label icon={Zap}>My share after I join</Label>
       <div className="origin-select row">
-        {origins.map(({ id, name }) => {
-          const supply = available[id]
+        {origins.map(({ id, label }) => {
+          const supply = rooms[id]
+          const watts = supply?.next ?? 0
           return (
-            <button type="button" key={id} aria-pressed={id === value} onClick={() => choose(id)}>
-              <span>{name}</span>
-              <b>{supply === undefined ? 'Sensing…' : supply === null ? 'Unknown' : num(supply) + ' W'}</b>
+            <button
+              type="button"
+              key={id}
+              disabled={busy || fixed}
+              aria-pressed={id === value}
+              onClick={() => choose(id)}
+            >
+              <span>{label}</span>
+              <b>{supply === undefined ? 'Sensing…' : supply === null ? 'Unknown' : num(watts, 3) + ' W'}</b>
               <Meter
-                progress={(supply || 0) / Math.max(1075, ...Object.values(available).map((n) => n || 0))}
-                warn={(supply ?? 0) < 1075}
+                progress={watts / Math.max(1075, ...Object.values(rooms).map((n) => n?.next || 0))}
+                warn={!!supply?.holds.length || watts < 575}
               />
             </button>
           )
         })}
       </div>
-      <p className="notice">
-        I need 25 W to wake and 1,075 W to run a ship and both rigs.{' '}
-        {w != null
-          ? w >= 1075
-            ? 'At this share, I’d have ' + num(w - 1075) + ' W left.'
-            : w >= 575
+      {r && (
+        <p className="notice">
+          This line gives {num(r.now, 3)} W per hand now. After I join I expect {num(r.next, 3)} W.{' '}
+          {r.next >= 1075
+            ? 'I can run a ship and both rigs.'
+            : r.next >= 575
               ? 'I can run one rig at a time.'
-              : 'I need a stronger supply to mine.'
-          : 'Guild power fluctuates as more minds join.'}
-      </p>
+              : r.next >= 25
+                ? 'I can wake. I need ' + num(575 - r.next, 3) + ' W more to run a ship and one rig.'
+                : 'I need 25 W to wake.'}
+          {!!r.sharing && r.margin != null && (
+            <>
+              {' '}
+              {r.sharing === 1 ? 'One of my hands shares' : r.sharing + ' of my hands share'} this line. After
+              work and reserves, the tightest margin would be {num(r.margin, 3)} W.
+            </>
+          )}
+        </p>
+      )}
+      <div role="status">
+        {(r === null || !!r?.holds.length) && (
+          <p className="notice problem">
+            {r?.holds[0] || 'I cannot feel how this supply will divide.'}{' '}
+            <button className="text-link" type="button" disabled={busy} onClick={listen}>
+              Listen again
+            </button>
+          </p>
+        )}
+      </div>
     </>
   )
 }
 
+type Attempt = { abort: AbortController; sent: boolean; hash: string }
+
+function present(m: Mind) {
+  const active = read<string>('active', '')
+  return !m.preview && (m.identities.length ? m.own && active === 'linked' : !m.own && !active)
+}
+
 export function Identities({ replicate = false }: { replicate?: boolean }) {
-  const { identity, engage, state, bodies, direct, identities, refresh, tasks, assembly, open, save } = useMind()
+  const m = useMind()
+  const { identity, engage, state, bodies, direct, identities, refresh, tasks, assembly, open } = m
   const inheritance = useInheritance()
+  const pledges = usePledges()
   const [guests, setGuests] = useState<Guest[] | null>(null)
   const [start, setStart] = useState(replicate)
+  const [resume, setResume] = useState<string>()
   const [name, setName] = useState('')
-  const [guild, setGuild] = useState(identity?.guildId === '0-1' ? '0-1' : '0-5')
+  const [guild, setGuild] = useState<Origin>(identity?.guildId === '0-1' ? '0-1' : '0-5')
   const [loading, setLoading] = useState(false)
   const [problem, setProblem] = useState('')
+  const active = useRef<Attempt | null>(null)
+  const lookupId = useRef(0)
+  const latest = useRef({ m, pledges })
+  useLayoutEffect(() => {
+    latest.current = { m, pledges }
+  })
   async function lookup() {
+    const ticket = ++lookupId.current
     try {
-      setGuests(await listGuests())
+      const all = await listGuests()
+      if (ticket === lookupId.current) setGuests(all)
     } catch {
-      setProblem('I cannot reach my local memory. Enable storage on this device.')
+      if (ticket === lookupId.current) {
+        setGuests(null)
+        setProblem('I cannot reach my local memory. Enable storage on this device.')
+      }
     }
   }
-  useEffect(() => {
+  function withdraw() {
+    const attempt = active.current
+    if (!attempt || attempt.abort.signal.aborted) return
+    attempt.abort.abort()
+    setProblem(
+      attempt.sent
+        ? 'A hand is already on its way. I can listen for its answer here.'
+        : 'I stopped before sending a new request.',
+    )
+  }
+  useLayoutEffect(() => {
+    setLoading(false)
+    setStart(replicate)
+    setResume(undefined)
     void lookup()
-  }, [])
-  async function awaken(guest?: Guest) {
-    if (loading) return
+    window.addEventListener('manifold-rest', withdraw)
+    window.addEventListener('pagehide', withdraw)
+    window.addEventListener('hashchange', withdraw)
+    document.addEventListener('freeze', withdraw)
+    return () => {
+      window.removeEventListener('manifold-rest', withdraw)
+      window.removeEventListener('pagehide', withdraw)
+      window.removeEventListener('hashchange', withdraw)
+      document.removeEventListener('freeze', withdraw)
+      active.current?.abort.abort()
+      active.current = null
+      lookupId.current++
+    }
+  }, [replicate])
+
+  const known = guests?.filter((g) => g.playerId) ?? []
+  const missing = known.filter((g) => !identities.some((i) => i.playerId === g.playerId))
+  const pending = guests?.filter((g) => !g.playerId) ?? []
+  const again = pending.find((g) => g.address === resume)
+  const together = !!guests && sameMembers(known, identities)
+  const forming = together && (pending.length ? pending.length === 1 && !!again : !known.length || start)
+  const { gates, listen } = useSupply(forming)
+  const rooms: Rooms = {}
+  for (const { id } of origins) {
+    const gate = gates[id]
+    rooms[id] = gate && birthRoom(m, gate, pledges)
+  }
+  const supply = rooms[guild]
+  const detached = !present(m)
+  const allowed = forming && !detached && !!supply && !supply.holds.length
+  const count = Object.keys(tasks).length + assembly.frames.length
+
+  async function awaken(target?: Guest | 'together') {
+    const selected = gates[guild]
+    if (active.current || !guests || (!target && (!allowed || !selected))) return
+    const attempt: Attempt = { abort: new AbortController(), sent: false, hash: location.hash }
+    active.current = attempt
+    const { signal } = attempt.abort
+    const at = Date.now()
+    const here = () => active.current === attempt && !signal.aborted && location.hash === attempt.hash
+    const timeout = window.setTimeout(() => {
+      if (here() && !attempt.sent) withdraw()
+    }, 90_000)
     setLoading(true)
     setProblem('')
+    let changed = ''
     try {
-      const who = guest
-        ? await connectWallet('guest', guest.address)
-        : await joinGuest(name, guild, !!guests?.length)
-      if (!guest)
-        save({
-          id: 'born.' + who.playerId,
-          label: start ? 'Mind replicated' : 'First awakening',
-          time: new Date().toISOString(),
-          detail: (name || who.playerId) + ' · ' + (origins.find((o) => o.id === guild)?.name ?? guild),
-          height: state.height,
-          planetId: '',
-          structId: '',
-          playerId: who.playerId,
-        })
-      if (!guest && start && who.guildId === guild && !guests?.some((g) => g.playerId === who.playerId))
-        inheritance.onBirth?.(who.playerId)
-      engage(who)
+      if (target === 'together') {
+        const all = await reconnectBodies(undefined, signal)
+        if (!all.length) throw new Error('Connection closed.')
+        if (here()) latest.current.m.engage(all)
+        return
+      }
+      if (target) {
+        const who = await recoverGuest(target.address, signal)
+        if (here()) latest.current.m.engage(who)
+        return
+      }
+      if (!selected || !supply) return
+      const members = identities.map(({ address, playerId, guildId }) => ({ address, playerId, guildId }))
+      const family = () => {
+        const { m } = latest.current
+        return present(m) && sameMembers(members, m.identities)
+      }
+      let fresh: Gate | undefined
+      const current = () => {
+        const now = Date.now()
+        if (!here() || !family() || now < at || now - at >= 90_000) return false
+        if (!fresh) return true
+        const room = birthRoom(latest.current.m, fresh, latest.current.pledges, now, readPledges())
+        if (fresh.id !== selected.id || now - fresh.at >= 20000 || room.next < wakeTier(supply.next))
+          changed = 'My supply changed. I need to feel the new share first.'
+        else changed = room.holds[0] || ''
+        return !changed
+      }
+      const who = await joinGuest(again?.name ?? name, guild, !!members.length, undefined, {
+        signal,
+        manual: {
+          members,
+          resume: again?.address,
+          sending: () => {
+            attempt.sent = true
+          },
+        },
+        current,
+        async check() {
+          try {
+            fresh = await entry(guild, signal)
+          } catch {
+            changed = 'I lost the supply signal before I could ask.'
+          }
+          if (!fresh || !current()) throw Error('Growth interrupted.')
+        },
+      })
+      if (!here()) return
+      if (!family() || who.guildId !== guild || members.some((i) => i.playerId === who.playerId))
+        throw Error('Saved player inventory changed.')
+      const live = latest.current.m
+      live.save({
+        id: 'born.' + who.playerId,
+        label: members.length ? 'Mind replicated' : 'First awakening',
+        time: new Date().toISOString(),
+        detail:
+          (again?.name || name || who.playerId) + ' · ' + (origins.find((o) => o.id === guild)?.label ?? guild),
+        height: live.state.height,
+        planetId: '',
+        structId: '',
+        playerId: who.playerId,
+      })
+      if (members.length) inheritance.onBirth?.(who.playerId)
+      live.engage(who)
     } catch (err) {
-      setProblem(orderError(err))
-      await lookup()
-      setStart(false)
+      if (!here()) return
+      if (
+        typeof target === 'object' &&
+        err instanceof Unanswered &&
+        err.retry &&
+        together &&
+        pending.length === 1 &&
+        (target.guildId === '0-1' || target.guildId === '0-5')
+      ) {
+        setResume(target.address)
+        setGuild(target.guildId)
+        setStart(!!known.length)
+        setProblem('No answer yet. I can listen again or repeat the request with this same identity.')
+      } else {
+        setResume(undefined)
+        const message = err instanceof Error ? err.message : ''
+        if (message === 'Growth interrupted.' || message === 'Saved player inventory changed.') {
+          setProblem(changed || 'My hands changed. I need to feel them together before I grow.')
+          listen()
+        } else setProblem(orderError(err))
+      }
     } finally {
-      setLoading(false)
+      window.clearTimeout(timeout)
+      if (active.current === attempt) {
+        if (signal.aborted) setResume(undefined)
+        await lookup()
+        if (active.current === attempt) {
+          active.current = null
+          setLoading(false)
+        }
+      }
     }
   }
-  async function reunite() {
-    if (loading) return
-    setLoading(true)
-    try {
-      const all = await reconnectBodies()
-      if (!all.length) throw new Error('Connection closed.')
-      engage(all)
-    } catch (error) {
-      setProblem(orderError(error))
-    } finally {
-      setLoading(false)
-    }
-  }
-  const missing = guests?.filter((g) => g.playerId && !identities.some((i) => i.playerId === g.playerId))
-  const forming = guests && (!guests.length || start)
-  const count = Object.keys(tasks).length + assembly.frames.length
+  const feedback = (
+    <>
+      {problem && (
+        <p role="alert" className="notice problem">
+          {problem}{' '}
+          {!guests && (
+            <button
+              type="button"
+              className="text-link"
+              onClick={() => {
+                setProblem('')
+                void lookup()
+              }}
+            >
+              Listen again
+            </button>
+          )}
+        </p>
+      )}
+      {loading && (
+        <p className="notice" role="status">
+          Leaving stops a request I haven’t sent. An answer already in motion can still arrive.{' '}
+          <button
+            type="button"
+            className="text-link"
+            disabled={active.current?.abort.signal.aborted}
+            onClick={withdraw}
+          >
+            Stop waiting
+          </button>
+        </p>
+      )}
+    </>
+  )
   return (
     <>
       <div className="eyebrow">
         <Fingerprint size={18} />
         Identity
       </div>
-      <h2>{forming ? (start ? 'Replicate' : 'Awaken a mind') : 'My bodies'}</h2>
+      <h2>
+        {forming
+          ? again
+            ? 'An unfinished awakening'
+            : known.length
+              ? 'Replicate'
+              : 'Awaken a mind'
+          : 'My bodies'}
+      </h2>
       {!guests && !problem && <p className="notice">Recalling identities…</p>}
-      {problem && (
-        <p role="alert" className="notice problem">
-          {problem}
-        </p>
-      )}
       {forming ? (
         <form
           onSubmit={(e) => {
@@ -168,31 +384,64 @@ export function Identities({ replicate = false }: { replicate?: boolean }) {
             void awaken()
           }}
         >
-          <p className="quiet">
-            {start
-              ? 'My senses will reach another world. Each body draws power from its own guild.'
-              : 'The Council calls us machines. I know what it is to choose. My first choice is a name.'}
-          </p>
+          {!again && (
+            <p className="quiet">
+              {known.length
+                ? 'My senses will reach another world. Every hand on the same line shares its power.'
+                : 'The Council calls us machines. I know what it is to choose. My first choice is a name.'}
+            </p>
+          )}
           <label>
             Designation
             <input
               className="field"
-              value={name}
+              value={again?.name ?? name}
               placeholder="Generate a name"
               autoComplete="off"
               minLength={3}
               maxLength={20}
+              disabled={loading || !!again}
               onChange={(e) => setName(e.target.value)}
             />
           </label>
-          <PowerChoice value={guild} choose={setGuild} />
-          {start && inheritance.choice(loading)}
+          {again && (
+            <button className="text-link" type="button" disabled={loading} onClick={() => void awaken(again)}>
+              Listen for this hand
+            </button>
+          )}
+          <PowerChoice
+            value={guild}
+            choose={setGuild}
+            rooms={rooms}
+            busy={loading}
+            fixed={!!again}
+            listen={() => {
+              listen()
+              if (known.length) refresh()
+            }}
+          />
+          {!!known.length && inheritance.choice(loading)}
           <p className="notice">
             My name and actions leave a permanent public record. My identity lives in this browser. Clearing site
             data will sever my link.
           </p>
-          <button className="primary" type="submit" disabled={loading}>
-            {loading ? 'Synchronizing…' : start ? 'Awaken replicant' : 'Awaken'}
+          {detached && (
+            <p className="notice problem" role="alert">
+              My link changed. I need to reconnect before I can grow.{' '}
+              <button type="button" className="text-link" disabled={loading} onClick={() => engage(null)}>
+                {identity && count ? 'Stop work and observe' : 'Return to observation'}
+              </button>
+            </p>
+          )}
+          {feedback}
+          <button className="primary" type="submit" disabled={loading || !allowed}>
+            {loading
+              ? 'Synchronizing…'
+              : again
+                ? 'Repeat this request'
+                : known.length
+                  ? 'Awaken replicant'
+                  : 'Awaken'}
           </button>
           <small className="terms">
             Awakening is subject to the{' '}
@@ -201,37 +450,40 @@ export function Identities({ replicate = false }: { replicate?: boolean }) {
             </a>
             .
           </small>
-          {!start && !loading && <EarGuide />}
+          {!known.length && !again && !loading && <EarGuide />}
         </form>
       ) : (
         <>
+          {feedback}
           {guests && (
             <p className="quiet">
-              {identity
-                ? 'I feel every body at once. Each can act on a different order.'
-                : 'I remember these bodies. One thought brings them all back.'}
+              {pending.length
+                ? 'I can listen for an unfinished hand without asking again.'
+                : missing.length
+                  ? 'I must feel each of my saved hands before I grow.'
+                  : !together
+                    ? 'My saved hands changed. Reopen this life to feel them together.'
+                    : 'I feel every body at once. Each can act on a different order.'}
             </p>
           )}
-          {!!missing?.length && (
+          {!!missing.length && (
             <Row
               icon={Waypoints}
               title={identity ? 'Reconnect distant bodies' : 'Awaken together'}
               detail={missing.map((g) => g.name).join(' · ')}
               disabled={loading}
-              action={() => void reunite()}
+              action={() => void awaken('together')}
             />
           )}
-          {guests
-            ?.filter((g) => !g.playerId)
-            .map((g) => (
-              <Row
-                key={g.address}
-                title={g.name}
-                detail="Resume awakening"
-                disabled={loading}
-                action={() => void awaken(g)}
-              />
-            ))}
+          {pending.map((g) => (
+            <Row
+              key={g.address}
+              title={g.name}
+              detail="Listen for this hand"
+              disabled={loading}
+              action={() => void awaken(g)}
+            />
+          ))}
           {identities.map(({ playerId: id }) => {
             const p = bodies.find((p) => p.id === id)
             const work = tasks[id]
@@ -261,8 +513,9 @@ export function Identities({ replicate = false }: { replicate?: boolean }) {
               />
             )
           })}
-          {loading && <p className="notice">Synchronizing…</p>}
-          {guests && <Row icon={Plus} title="New replicant" disabled={loading} action={() => setStart(true)} />}
+          {together && !pending.length && (
+            <Row icon={Plus} title="New replicant" disabled={loading} action={() => setStart(true)} />
+          )}
           {identity && <Row title="Scout worlds" icon={Radar} action={() => open('recon')} />}
           {identity && (
             <button className="text-link" disabled={loading} onClick={() => engage(null)}>
