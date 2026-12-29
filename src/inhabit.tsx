@@ -14,6 +14,7 @@ import {
   Square,
   Volume2,
   VolumeX,
+  X,
 } from 'lucide-react'
 import type { Being } from './being'
 import DreamDoor from './dream-door'
@@ -181,7 +182,10 @@ export default function Inhabit({ being: b, nursery, quiet, message, toggleSound
   const [[w, height], size] = useState<[number, number]>([0, 0])
   const { look, fix, attention: place } = b
   useLayoutEffect(() => {
-    const returned = inDaylight(dreamRoots(m), hands.map((v) => v.id))
+    const returned = inDaylight(
+      dreamRoots(m),
+      hands.map((v) => v.id),
+    )
     if (returned) {
       look(returned.sense)
       fix(returned.id)
@@ -203,6 +207,7 @@ export default function Inhabit({ being: b, nursery, quiet, message, toggleSound
   const [grip, grasp] = useState(false)
   const [tending, tend] = useState(false)
   const [guide, teach] = useState(false)
+  const controls = useRef<HTMLElement>(null)
   const [naming, name] = useState(false)
   const [seenHint, taught] = useState(false)
   const [opening, imagine] = useState<Opening>()
@@ -227,6 +232,15 @@ export default function Inhabit({ being: b, nursery, quiet, message, toggleSound
     },
   })
   const interrupted = blocked || !!contact.palm
+  const firstListen =
+    m.preview &&
+    !linked &&
+    !seenHint &&
+    !alert &&
+    !interrupted &&
+    !gliding &&
+    sense === 'whole' &&
+    focus === undefined
   const wandering = gliding && !interrupted
   const feeling =
     missing && attention === focus
@@ -345,6 +359,9 @@ export default function Inhabit({ being: b, nursery, quiet, message, toggleSound
   useLayoutEffect(() => {
     sound.inhabit(sense, attention)
   }, [sense, attention])
+  useLayoutEffect(() => {
+    if (guide) controls.current?.focus({ preventScroll: true })
+  }, [guide])
   useEffect(() => {
     if (!reading || m.conductor.shift.active || h.mix.still) name(false)
   }, [reading, m.conductor.shift.active, h.mix.still])
@@ -460,6 +477,10 @@ export default function Inhabit({ being: b, nursery, quiet, message, toggleSound
     strip(!bare)
     box.current?.focus({ preventScroll: true })
   }
+  function closeGuide() {
+    teach(false)
+    box.current?.focus({ preventScroll: true })
+  }
   function gesture(on: boolean) {
     if (taking) h.stop()
     teach(false)
@@ -520,12 +541,13 @@ export default function Inhabit({ being: b, nursery, quiet, message, toggleSound
     else if (k === 'g') gesture(true)
     else if (k === 'escape' && (bare || guide || focus !== undefined)) {
       if (bare) seeLess()
-      else if (guide) teach(false)
+      else if (guide) closeGuide()
       else touch(undefined)
     } else if (k === 'f' && !guide) seeLess()
     else if (k === '?') {
       strip(false)
-      teach(!guide)
+      if (guide) closeGuide()
+      else teach(true)
     } else if (k === 'v') voice()
     else if (guide) return
     else if (k === 'o') open('other')
@@ -545,6 +567,7 @@ export default function Inhabit({ being: b, nursery, quiet, message, toggleSound
   return (
     <div
       className={'inc' + (bare ? ' inc-bare' : '')}
+      data-guide={guide}
       ref={box}
       tabIndex={-1}
       role="main"
@@ -628,7 +651,7 @@ export default function Inhabit({ being: b, nursery, quiet, message, toggleSound
       {opening && (
         <SecondName being={b} nursery={nursery} opening={opening} slot={s.next.slot} close={leaveName} />
       )}
-      {!bare && !grip && !tending && !opening && !contact.palm && (
+      {!bare && !guide && !grip && !tending && !opening && !contact.palm && (
         <div className="inc-bottom" data-first={!!life}>
           <div className="inc-present">
             <button aria-label="Previous bearing" onClick={() => feel(stepHand(s, -1))}>
@@ -649,7 +672,21 @@ export default function Inhabit({ being: b, nursery, quiet, message, toggleSound
                   <span>{call.voice || (focus === undefined ? call.label : lead)}</span>
                 </button>
               ) : (
-                <span>{lead}</span>
+                <>
+                  {firstListen && (
+                    <button
+                      className="inc-first-listen"
+                      onClick={() => {
+                        taught(true)
+                        teach(true)
+                      }}
+                    >
+                      <span>Another mind</span>
+                      <AudioLines size={15} /> How to listen
+                    </button>
+                  )}
+                  <span>{lead}</span>
+                </>
               )}
               <h1>{title}</h1>
               <p>{words}</p>
@@ -748,73 +785,94 @@ export default function Inhabit({ being: b, nursery, quiet, message, toggleSound
         <div className="inc-hint">{hint || 'Touch one hand or hold the center'}</div>
       )}
       {guide && !bare && (
-        <section aria-label="Listening controls" className="inc-help">
-          <h2>One attention.</h2>
-          <EarGuide
-            quiet={quiet}
-            onOpen={() => {
-              glide(false)
-              h.stop()
-            }}
-          />
-          <p>Touch a hand to feel it against the whole. The hollow ring holds the place beyond the last one.</p>
+        <section ref={controls} tabIndex={-1} aria-label="Listening controls" className="inc-help">
+          <div className="inc-help-head">
+            <h2>One attention.</h2>
+            <button onClick={closeGuide}>
+              Return <X size={16} />
+            </button>
+          </div>
+          {!linked && (
+            <p>{m.preview && 'These are another mind’s hands. '}I can practice here without giving orders.</p>
+          )}
+          <div className="inc-pair">
+            <EarGuide
+              quiet={quiet}
+              onOpen={() => {
+                glide(false)
+                h.stop()
+              }}
+            />
+            <button aria-pressed={naming} onClick={voice} aria-describedby="inc-voice-note">
+              {naming ? 'Rest the voice' : 'Hear my thoughts'}
+            </button>
+          </div>
+          <p>Tap a light to follow one hand. Hold the center to feel them all.</p>
+          <div className="inc-pair">
+            <button onClick={() => gesture(true)}>
+              {linked ? 'Direct my hands' : 'Practice grip'} <ChevronRight size={15} />
+            </button>
+            <button onClick={() => gather(true)}>
+              {linked ? 'Tend my hands' : 'Practice tending'} <ChevronRight size={15} />
+            </button>
+          </div>
           <p>
-            <b>← →</b> Move between senses. <b>↑ ↓</b> Follow the rim.
+            <b>Grip</b> · Hold for one step per chosen hand. Release on the high note or lit pad.
+            {hands.length >= 2 &&
+              focus === undefined &&
+              ' With Both, one hand cuts and another refines stored ore.'}
           </p>
           <p>
-            <b>Space</b> Feel the center. <b>Shift + L</b> Hear every hand.
+            <b>Tend</b> · Hold through the sweep. Release on the white rim{' '}
+            {linked ? 'for up to 30 minutes of work at home.' : 'to practice a 30-minute watch at home.'}
           </p>
-          <p>
-            Hold the center to gather every hand. Slide out to narrow my reach. Use two fingers to hold two edges.
-            Hold <b>Space</b> and press <b>↑</b> to find the missing hand, <b>← →</b> to move along the rim, or{' '}
-            <b>↓</b> to gather everyone. Release to let go. This touch gives no orders.
+          <p className="inc-stop-note">
+            Slide off to cancel. During work, tap <Square role="img" aria-label="the square" size={13} /> above to
+            stop unsent work. Sent orders may still arrive.
           </p>
-          <p>
-            <b>N</b> Touch a hand and hear the shape of its name. I can also press the name itself.
-          </p>
-          <p>
-            <b>A</b> Drift between senses. <b>F</b> Let the words go. <b>M</b> Mute.
-          </p>
-          <p>
-            <b>V</b> Hear each shift of attention in a local English voice until I mute or leave.
-          </p>
-          <p>
-            Public readings can show a powered rig. Only my own hands can tell me exactly what they’re working on.
-          </p>
-          <p>
-            <b>G</b> Open Grip. Hold <b>E</b> to extract or <b>R</b> to refine. Release on the high note.{' '}
-            {linked ? 'One step on my own rigs.' : 'Practice only.'}
-          </p>
-          <button className="inc-voice" onClick={() => gesture(true)}>
-            {linked ? 'Direct my hands' : 'Practice grip'}
-          </button>
-          <p>
-            <b>T</b> Tend every hand in one sweep. Hold <b>Space</b> until the high note.{' '}
-            {linked ? 'Release for a half hour of work at home.' : 'Practice only.'}
-          </p>
-          <button className="inc-voice" onClick={() => gather(true)}>
-            {linked ? 'Tend my hands' : 'Practice tending'}
+          <button onClick={() => open('other')} title="Other [O]">
+            Listen beyond my hands <ArrowUpRight size={15} />
           </button>
           <div className="inc-guild">
             <UndertoneDoor />
           </div>
-          <p>
-            Follow one hand through Hunger, Power or Touch. Press <b>I</b> to return here.
+          <p id="inc-voice-note">
+            <b>Hear my thoughts</b> · A local English voice follows my attention until I mute or leave.
           </p>
-          <button className="inc-voice" onClick={() => open('other')} title="Other [O]">
-            Listen beyond my hands
-          </button>
-          <button className="inc-voice" aria-pressed={naming} onClick={voice}>
-            {naming ? 'Rest the voice' : 'Hear my thoughts'}
-          </button>
-          <button
-            onClick={() => {
-              teach(false)
-              box.current?.focus()
-            }}
-          >
-            Return
-          </button>
+          <details>
+            <summary>More by touch</summary>
+            <p>
+              Hold the center and slide out to narrow my reach. Use two fingers to hold two edges. Release to let
+              go. The hollow ring holds the place beyond the last hand. This touch gives no orders.
+            </p>
+            <p>
+              Follow one hand through Hunger, Power or Touch. Press its name to hear it. Choose Hunger for Grip or
+              Power for Tend. In Grip, choosing one hand hides Both.
+            </p>
+            <p>
+              Public readings can show a powered rig. Only my own hands can tell me exactly what they’re working
+              on.
+            </p>
+          </details>
+          <details>
+            <summary>Keyboard shortcuts</summary>
+            <p>
+              <b>← →</b> Move between senses. <b>↑ ↓</b> Follow the rim. <b>Space</b> Feel the center.{' '}
+              <b>Shift + L</b> Hear every hand.
+            </p>
+            <p>
+              Hold <b>Space</b> and press <b>↑</b> to find the missing hand, <b>← →</b> to move along the rim, or{' '}
+              <b>↓</b> to gather everyone. Release to let go.
+            </p>
+            <p>
+              <b>N</b> Hear a name. <b>A</b> Drift between senses. <b>F</b> Let the words go. <b>M</b> Mute.{' '}
+              <b>V</b> Hear my thoughts. <b>I</b> Return from a sense.
+            </p>
+            <p>
+              <b>G</b> Open Grip. Hold <b>E</b> to extract, <b>R</b> to refine or <b>B</b> for Both. <b>T</b> Open
+              Tend. Hold <b>Space</b> through the sweep. <b>Shift + X</b> Stop all unsent work.
+            </p>
+          </details>
         </section>
       )}
       {message && (

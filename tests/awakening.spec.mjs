@@ -250,6 +250,90 @@ test('On a phone, Other and a direct life link offer enrollment without sending 
   await unlinked()
 })
 
+test('A new witness can learn by touch, find both practices and leave without giving an order', async (t) => {
+  const { page, ready, choose, field, unlinked } = await opening(t, '', true)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await ready()
+  let height = 5400
+  await page.route('https://public.testnet.structs.network/**', (route) => {
+    const req = route.request()
+    if (req.method() !== 'GET') return route.fallback()
+    const path = new URL(req.url()).pathname
+    const id = path.split('/').at(-1)
+    if (path.startsWith('/structs/player/'))
+      return route.fulfill({
+        json: {
+          Player: { id, name: id, planetId: '', fleetId: '', guildId: '0-1' },
+          gridAttributes: { capacity: 5000000, load: 50000, structsLoad: 0, lastAction: 5300 },
+        },
+      })
+    if (path.startsWith('/structs/production/'))
+      return route.fulfill({ json: { window: { height }, mine: {}, refine: {} } })
+    if (path.endsWith('/latest'))
+      return route.fulfill({ json: { block: { header: { height: ++height, time: new Date().toISOString() } } } })
+    return route.fallback()
+  })
+  const button = (name) => page.getByRole('button', { name, exact: true })
+  const intro = page.getByRole('button', { name: /another mind.*how to listen/i })
+  const controls = page.getByRole('region', { name: 'Listening controls' })
+  const fit = async () => {
+    await controls.waitFor()
+    assert.equal(await controls.evaluate((el) => el.scrollWidth <= el.clientWidth), true)
+    assert.equal(await button('Awaken my own mind').count(), 0)
+    assert.equal(await button('Stop all work').count(), 0)
+    assert.match(await controls.innerText(), /without giving orders/)
+    assert.match(await controls.innerText(), /stop unsent work/)
+    for (const name of ['Return', 'Learn my sounds', 'Practice grip', 'Practice tending']) {
+      assert.ok(
+        await button(name).evaluate((el) => {
+          const r = el.getBoundingClientRect()
+          return (
+            r.height >= 44 &&
+            r.left >= 0 &&
+            r.right <= innerWidth &&
+            r.bottom <= innerHeight &&
+            el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+          )
+        }),
+        name + ' is within reach before scrolling',
+      )
+    }
+  }
+  await choose('Skip opening')
+  await field()
+  const signal = page.getByText('33 hands in reach · 0 out of contact')
+  await signal.waitFor()
+  await intro.tap()
+  await fit()
+  await button('Learn my sounds').tap()
+  await button('Mining step').tap()
+  await button('Close sound guide').tap()
+  await page.setViewportSize({ width: 320, height: 568 })
+  await fit()
+  await button('Practice grip').tap()
+  await button('Hold to extract and refine').waitFor()
+  await button('Leave grip').tap()
+  await button('Controls').tap()
+  await button('Practice tending').tap()
+  await button('Hold to practice').waitFor()
+  await button('Leave Tend').tap()
+  await page.reload()
+  await field()
+  await signal.waitFor()
+  await intro.waitFor()
+  // The lowest bearing must remain touchable just above the introduction.
+  await page.touchscreen.tap(169, 358)
+  await button('Hear the name Hand 14').waitFor()
+  await intro.waitFor({ state: 'hidden' })
+  await button('Controls').tap()
+  await controls.getByText('Keyboard shortcuts').tap()
+  await button('Return').tap()
+  await button('Awaken my own mind').tap()
+  await page.getByLabel('Designation').fill('Test voice')
+  await button('Close').tap()
+  await unlinked()
+})
+
 test('A direct game link bypasses the title and HUD replay restores the same sense', async (t) => {
   const { page, stage, phase, clean } = await opening(t, '#mind')
   await page.getByText(/Recorded signal/).waitFor()

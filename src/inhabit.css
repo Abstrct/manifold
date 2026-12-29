@@ -43,6 +43,10 @@
   transform: translate(-50%, -50%);
   border-radius: 50%;
 }
+.inc[data-guide='true'] button.inc-core,
+.inc button.inc-first-listen {
+  display: none;
+}
 .inc-top {
   position: absolute;
   inset: 0 0 auto;
@@ -251,18 +255,81 @@
   box-shadow: 0 20px 100px #020314;
   color: #b5c5d0;
 }
+.inc-help {
+  padding: 0 clamp(15px, 5vw, 28px) 18px;
+  overscroll-behavior: contain;
+  scroll-padding-top: 62px;
+  scrollbar-width: thin;
+  outline: none;
+  background: #070d15f7;
+}
+.inc-help-head {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 0 5px;
+  background: #070d15;
+}
 .inc-help h2 {
-  font: 500 32px var(--head);
+  font: 500 clamp(22px, 6.4vw, 30px) var(--head);
   letter-spacing: -0.045em;
   color: #fff;
   margin: 0;
 }
+.inc-help p {
+  margin: 8px 0;
+  text-wrap: pretty;
+}
 .inc-help b,
-.inc-help button {
+.inc-help button,
+.inc-help summary {
   color: var(--inc-accent);
 }
-.inc button.inc-voice {
-  margin-right: 28px;
+.inc-help button,
+.inc-help summary {
+  min-height: 44px;
+}
+.inc-help summary {
+  border-top: 1px solid #abc7db30;
+  padding: 12px 0;
+  cursor: pointer;
+}
+.inc-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 12px 0;
+}
+.inc-pair button {
+  font-size: clamp(12px, 3.45vw, 14px);
+  line-height: 1.25;
+  text-align: center;
+  text-wrap: balance;
+  gap: 4px;
+  padding: 5px;
+  border-radius: 10px;
+  border: 1px solid #b2d3f236;
+  background: #a8daff09;
+}
+.inc-pair button:hover,
+.inc-pair button[aria-pressed='true'],
+.inc-pair button.eg-trigger {
+  border-color: var(--inc-accent);
+}
+.inc-pair svg {
+  flex: none;
+}
+.inc-help .inc-stop-note {
+  color: #e3d3c6;
+  border-left: 2px solid #ffb9918c;
+  padding-left: 10px;
+  margin-top: 14px;
+}
+.inc-stop-note svg {
+  color: #ffb991;
+  vertical-align: -1px;
 }
 .inc .inc-guild {
   display: flex;
@@ -334,6 +401,39 @@
     gap: 9px;
   }
 }
+@media (max-width: 830px), (max-height: 660px) {
+  .inc-help {
+    --guide-top: max(60px, calc(env(safe-area-inset-top) + 48px));
+    top: var(--guide-top);
+    max-height: calc(100dvh - var(--guide-top) - max(10px, env(safe-area-inset-bottom)));
+    transform: translateX(-50%);
+  }
+}
+@media (max-width: 830px) and (orientation: portrait) {
+  .inc .inc-present button.inc-first-listen {
+    display: inline-flex;
+    width: auto;
+    min-height: 38px;
+    margin: -6px 0 -10px;
+    font-size: 13px;
+    gap: 6px;
+    color: var(--inc-accent);
+  }
+  .inc-present .inc-first-listen span {
+    color: #c0ccd6;
+    margin-right: 5px;
+  }
+  .inc-first-listen + span {
+    display: none;
+  }
+}
+@media (max-height: 720px) and (orientation: portrait) {
+  .inc .inc-present button.inc-first-listen {
+    /* Keep the lower bearings touchable just above the first caption. */
+    min-height: 30px;
+    margin: 0 0 -8px;
+  }
+}
 @media (max-width: 440px) {
   .inc-present {
     gap: 0;
@@ -381,6 +481,12 @@
   }
   .inc-present button {
     width: 26px;
+  }
+  .inc-help {
+    font-size: 13px;
+  }
+  .inc-pair svg {
+    display: none;
   }
 }
 @media (max-height: 600px) and (orientation: landscape) {
