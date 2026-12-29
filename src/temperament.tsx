@@ -1,6 +1,6 @@
 import { hasWound } from './mending'
 import { Guard } from './mending-view'
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useMemo, useState, type CSSProperties } from 'react'
 import {
   ArrowRight,
   AudioLines,
@@ -12,42 +12,23 @@ import {
   Orbit,
   Scan,
   Shield,
+  Speech,
   Square,
 } from 'lucide-react'
 import type { Being } from './being'
-import { sound, cancelAuditions } from './hearing'
-import { marker, type Effect } from './sonify'
 import { num } from './model'
-import { summarizeNight } from './dream-memory'
-import { roots, scars, words } from './lived'
-import { icons, names, reflect, remembered } from './temper'
-import {
-  blankTendency,
-  calling,
-  callings,
-  intent,
-  mainDrive,
-  motives,
-  purposes,
-  tones,
-  vocation,
-  type Calling,
-  type Weights,
-} from './will'
+import { scars } from './lived'
+import { names, reflect } from './temper'
+import { mainDrive, motives, tones, type Weights } from './will'
+import { type MemoryCue, episodes, type Scene } from './temperament-memory'
+import { useMemoryNames, useMemoryVoice } from './temperament-voice'
+import Inheritance from './temperament-answer'
 import './temperament.css'
 
 const modes = ['Self', 'Inheritance', 'Wounds', 'Recollection'] as const
 type Mode = (typeof modes)[number]
-type Scene = { at: number; hand?: string; title: string; color: string; cue: Effect; detail: string }
 const date = (n: number) =>
   new Date(n).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
-const voices: Record<Calling, string> = {
-  mine: 'I lean toward extraction. My fleet waits if I can work.',
-  refine: 'I lean toward refining stored ore. My fleet waits if I can work.',
-  guard: 'My fleet stays home. I can still work on my world.',
-  explore: 'My fleet stays home. I can observe routes from Hunt.',
-  hunt: 'I seek an eligible patrol within the limits of my watch.',
-}
 function contour(n: number, weights: Weights, slot: number) {
   const turn = Math.PI * 2
   const points = []
@@ -75,7 +56,7 @@ function Imprint({
 }: {
   weights: Weights
   slot: number
-  sequence: Scene[]
+  sequence: MemoryCue[]
   lead: number
 }) {
   const layers = useMemo(
@@ -123,130 +104,31 @@ function Imprint({
     </svg>
   )
 }
-function episodes(b: Being): Scene[] {
-  const { m, self, hands, linked, nights } = b
-  const live = new Map(hands.map((h) => [h.id, h]))
-  const scenes: Scene[] = []
-  if (linked) {
-    for (const mark of m.daylight.marks.slice(0, 80)) {
-      const h = live.get(mark.hand)
-      if (!h) continue
-      scenes.push({
-        at: mark.at,
-        hand: h.id,
-        title: words[mark.kind],
-        cue: remembered[mark.kind],
-        color: icons[mark.kind],
-        detail: h.name + ' · Witnessed',
-      })
-    }
-    for (const [id, o] of Object.entries(self.ancestry)) {
-      const h = live.get(id),
-        parent = live.get(o.parent)
-      if (h && parent)
-        scenes.push({
-          at: o.born,
-          hand: id,
-          title: h.name + ' answered.',
-          cue: 'newborn',
-          color: tones.Multiply,
-          detail: parent.name + ' gave me a first calling · ' + vocation[o.inherited],
-        })
-    }
-    for (const e of m.campaign.records) {
-      if (!live.has(e.actor.id) || e.disposition !== 'returned' || !e.report) continue
-      const won = e.report.outcome === 'won'
-      scenes.push({
-        at: e.time,
-        hand: e.actor.id,
-        title: won
-          ? 'I came home with ' + num(e.report.ore) + ' ore.'
-          : e.report.outcome === 'lost'
-            ? 'I lost a raid.'
-            : 'I withdrew.',
-        cue: won ? 'raidWon' : e.report.outcome === 'lost' ? 'raidLost' : 'fleet',
-        color: won ? tones.Consume : tones.Dominate,
-        detail: live.get(e.actor.id)!.name + ' · Matched return',
-      })
-    }
-    for (const e of m.memories) {
-      const hand = live.get(e.playerId),
-        at = Date.parse(e.time)
-      if (!hand || !Number.isFinite(at) || !e.id.startsWith('sortie.' + e.playerId + '.') || !(e.height > 0))
-        continue
-      const shot = e.label === 'Sortie' && /^Artillery volley [123] of 3\.$/.test(e.detail)
-      if (!shot && e.label !== 'Duel returned') continue
-      scenes.push({
-        at,
-        hand: e.playerId,
-        title: e.detail,
-        detail: hand.name + ' · ' + (shot ? 'Recoil' : 'Return'),
-        color: shot ? tones.Dominate : tones.Endure,
-        cue: shot ? 'volley' : 'arrival',
-      })
-    }
-    for (const e of m.chronicle.ledger.preserved) {
-      if (!live.has(e.playerId) || !Number.isFinite(Date.parse(e.time))) continue
-      scenes.push({
-        at: Date.parse(e.time),
-        hand: e.playerId,
-        title: e.label,
-        detail: 'Private memory · ' + e.detail,
-        color: tones.Silence,
-        cue: 'bearing',
-      })
-    }
-  }
-  for (const moment of self.moments) {
-    const k = mainDrive(moment.weights)
-    scenes.push({
-      at: moment.at,
-      title: intent[k],
-      cue: 'bearing',
-      color: tones[k],
-      detail:
-        purposes[moment.purpose].title + ' · ' + moment.hands + ' hands · ' + (linked ? 'Choice' : 'Rehearsal'),
-    })
-  }
-  for (const log of nights) {
-    const summary = summarizeNight(log)
-    scenes.push({
-      at: log.last,
-      title: log.interrupted ? 'I lost part of a Dream.' : 'I remember a night.',
-      detail:
-        (log.public ? 'Public · ' : '') +
-        summary.hands +
-        ' hands · ' +
-        summary.mine +
-        ' cuts · ' +
-        summary.refine +
-        ' refining steps',
-      cue: log.interrupted ? 'lost' : 'steady',
-      color: tones.Understand,
-    })
-  }
-  return scenes.sort((a, b) => b.at - a.at).slice(0, 80)
+export default function Temperament({ being }: { being: Being }) {
+  const key = being.linked ? being.m.identities[0]?.playerId : 'public'
+  return <Memories key={key} b={being} />
 }
-
-export default function Temperament({ being: b }: { being: Being }) {
-  const { self, hands, linked, m, adjust, history, choice } = b
+function Memories({ b: origin }: { b: Being }) {
+  const b = useMemoryNames(origin)
+  const { self, hands, linked, m, adjust, history } = b
   const [mode, view] = useState<Mode>(b.attention?.id ? 'Inheritance' : 'Self')
   const [id, select] = useState(b.attention?.id ?? '')
-  const [line, write] = useState('')
-  const [playing, play] = useState<Scene[]>([])
-  const [pos, set] = useState(-1)
+  const [one, follow] = useState(!!b.attention?.id)
+  const [drafts, draft] = useState<Record<string, string>>({})
   const [review, more] = useState(8)
   const [veil, reveal] = useState(false)
   const { weights, leading, totals, suggestion, emphasis, feeling } = reflect(self, history)
   const kin = new Map(hands.map((h) => [h.id, h]))
-  const events = episodes(b)
   const h = id ? kin.get(id) : [...hands].reverse().find((h) => self.ancestry[h.id]) || hands[0]
-  const ancestry = h ? roots(h.id, self.ancestry, new Set(kin.keys())) : []
-  const t = (h && history[h.id]) || blankTendency()
-  const relief = h && calling(h, t, self.weights)
-  const fixed = h && self.roles[h.id]
-  const active = h && choice.plan.roles?.[h.id]
-  const signal = playing[pos]
+  const selected =
+    linked && (mode === 'Inheritance' || (mode === 'Recollection' && one)) ? (h?.id ?? id) : undefined
+  const events = episodes(b, selected)
+  const voice = useMemoryVoice(b)
+  const { signal, run } = voice
+  const line = h ? (drafts[h.id] ?? '') : ''
+  function write(value: string) {
+    if (h) draft((prev) => ({ ...prev, [h.id]: value }))
+  }
   const danger = hands.filter(
     (h) =>
       h.status === 'visitor' ||
@@ -254,68 +136,44 @@ export default function Temperament({ being: b }: { being: Being }) {
       (h.body && (hasWound(h.body) || h.body.structs.some((u) => u.hp < u.maxHp))),
   )
   const missing = hands.filter((h) => !h.body).length
-  const stamps = playing.length ? [...playing].reverse() : events
-  const bearings = useRef(kin)
-  bearings.current = kin
-  function stop() {
-    cancelAuditions()
-    play([])
-    set(-1)
-  }
-  useEffect(() => {
-    if (!playing.length) return
-    if (!m.hearing.active) {
-      stop()
-      return
-    }
-    let i = 0
-    function next() {
-      if (i >= playing.length) {
-        stop()
-        return
-      }
-      const scene = playing[i]
-      set(i++)
-      sound.play(scene.cue, bearings.current.get(scene.hand || '')?.slot || 0, true, 0.7)
-    }
-    const start = window.setTimeout(next, 120)
-    const timer = window.setInterval(next, 1950)
-    return () => {
-      clearTimeout(start)
-      clearInterval(timer)
-      cancelAuditions()
-    }
-  }, [playing, m.hearing.active])
+  const scarred = Object.values(history).filter((record) => record.hull > 0).length
+  const stamps = run ? [...run.notes].reverse() : events
   function listen() {
-    if (playing.length) {
-      stop()
-      return
-    }
-    if (!events.length) return
-    m.hearing.enable()
-    play(events.slice(0, 18).reverse())
-  }
-  function adopt(role?: Calling) {
-    if (!h || !linked) return
-    adjust((prev) => {
-      const roles = { ...prev.roles }
-      if (!role) delete roles[h.id]
-      else roles[h.id] = role
-      return { roles }
-    })
-    sound.play('bearing', h.slot)
+    if (run) voice.stop()
+    else voice.play('past', events.slice(0, 18).reverse(), true)
   }
   function choose(which: string) {
+    voice.stop()
     select(which)
+    follow(!!which)
+    more(8)
+    b.fix?.(which || undefined)
     const hand = kin.get(which)
-    if (hand) {
-      b.fix?.(which)
-      sound.play('bearing', hand.slot)
-    }
+    if (hand && hand.body)
+      voice.play('single', [
+        {
+          title: hand.name,
+          detail: 'My bearing',
+          slot: hand.slot,
+          color: tones.Understand,
+          effect: 'bearing',
+          spoken: '',
+        },
+      ])
+  }
+  function heard(scene: Scene) {
+    const note = signal as Scene | undefined
+    return !!note && note.at === scene.at && note.hand === scene.hand && note.title === scene.title
+  }
+  function tabTo(tab: Mode) {
+    voice.stop()
+    if (tab === 'Inheritance' && linked) follow(true)
+    more(8)
+    view(tab)
   }
   const alive = linked ? Object.keys(history).length : hands.length
   return (
-    <section className="be-page tp">
+    <section className="be-page tp" data-view={mode}>
       <div className="be-brow">
         <i className={alive ? 'be-lit' : ''} />
         {linked ? 'My private memory' : 'Public hands · observation'} <span>/</span> {b.nights.length}{' '}
@@ -332,34 +190,64 @@ export default function Temperament({ being: b }: { being: Being }) {
               weights={weights}
               slot={h?.slot || 0}
               sequence={stamps}
-              lead={playing.length ? playing.length - 1 - pos : -1}
+              lead={run ? stamps.length - 1 - run.index : -1}
             />
           </div>
-          <button className="be-button" onClick={listen} disabled={!events.length}>
-            {playing.length ? (
-              <>
-                <Square size={15} />
-                End recollection
-              </>
-            ) : (
-              <>
-                <AudioLines size={16} />
-                Hear my memories
-              </>
+          <div className="ta-play">
+            <button className="be-button" onClick={listen} disabled={!run && (!events.length || voice.blocked)}>
+              {run ? (
+                <>
+                  <Square size={15} />
+                  {run.kind === 'past' ? 'End recollection' : 'Stop sound'}
+                </>
+              ) : (
+                <>
+                  <AudioLines size={16} />
+                  {voice.enabled
+                    ? selected && h
+                      ? 'Hear this hand'
+                      : 'Hear my memories'
+                    : 'Enable sound & hear memories'}
+                </>
+              )}
+            </button>
+            {voice.local && (
+              <button
+                className="be-link"
+                aria-pressed={voice.narrates}
+                onClick={voice.toggle}
+                title="Speak the meaning after each sound during this visit to Memory"
+              >
+                <Speech size={16} /> Local voice
+              </button>
             )}
-          </button>
-          <p aria-live="polite" className="be-small">
+          </div>
+          <p
+            aria-live={
+              (voice.narrates && run) || run?.kind === 'path' || run?.kind === 'point' ? 'off' : 'polite'
+            }
+            className="be-small"
+          >
             {signal
               ? signal.title + ' ' + signal.detail
-              : events.length
-                ? 'Each light remembers an event. Hear up to 18, oldest first.'
-                : 'Change a desire or finish a Dream to leave an imprint.'}
+              : voice.blocked
+                ? m.hearing.mix.still || m.conductor.shift.active
+                  ? 'I am keeping quiet. I can still follow each light.'
+                  : 'Another signal needs my attention.'
+                : events.length
+                  ? (selected && h ? h.name + ' · ' : '') +
+                    (events.length === 1
+                      ? 'One memory.'
+                      : 'Hear the latest ' + Math.min(18, events.length) + ', oldest first.')
+                  : selected
+                    ? 'I have no memories of this hand yet.'
+                    : 'Change a desire or finish a Dream to leave an imprint.'}
           </p>
         </div>
         <div className="tp-right">
           <div className="tp-modes">
             {modes.map((tab) => (
-              <button key={tab} aria-pressed={mode === tab} onClick={() => view(tab)}>
+              <button key={tab} aria-pressed={mode === tab} onClick={() => tabTo(tab)}>
                 {tab}
               </button>
             ))}
@@ -398,8 +286,8 @@ export default function Temperament({ being: b }: { being: Being }) {
                 </div>
               )}
               <div className="be-actions">
-                <button className="be-button be-bright" onClick={() => view('Inheritance')}>
-                  Shape a hand <ArrowRight size={16} />
+                <button className="be-button be-bright" onClick={() => tabTo('Inheritance')}>
+                  {linked ? 'Shape a hand' : 'Rehearse a child’s choice'} <ArrowRight size={16} />
                 </button>
                 <button className="be-link" onClick={() => m.open('become')}>
                   Blend desires
@@ -407,73 +295,8 @@ export default function Temperament({ being: b }: { being: Being }) {
               </div>
             </>
           )}
-          {mode === 'Inheritance' && !h && (
-            <p>
-              I can’t reach this hand.{' '}
-              <button className="be-link" onClick={() => m.open('inhabit')}>
-                Feel its place
-              </button>
-            </p>
-          )}
-          {mode === 'Inheritance' && h && relief && (
-            <>
-              <h2>I can become different.</h2>
-              <label className="tp-pick">
-                Listen within
-                <select value={h.id} onChange={(e) => choose(e.target.value)}>
-                  {hands.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.slot + 1} · {a.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <div className="tp-line">
-                {ancestry.map((link, i) => (
-                  <button key={link} onClick={() => choose(link)}>
-                    {i > 0 && <ChevronRight size={15} />}
-                    {kin.get(link)?.name}
-                  </button>
-                ))}
-              </div>
-              <p className="be-lede">{scars(t)}</p>
-              <p className="be-small">
-                {marker(h.slot)} · {t.mine} cuts · {t.refine} refinements · {t.returning} successful raids
-              </p>
-              {self.ancestry[h.id] && (
-                <p className="be-small">
-                  Born {date(self.ancestry[h.id].born)} · First calling{' '}
-                  <strong>{vocation[self.ancestry[h.id].inherited]}</strong>
-                </p>
-              )}
-              <div className="tp-calls">
-                <button disabled={!linked} aria-pressed={!fixed} onClick={() => adopt()}>
-                  Learn
-                </button>
-                {callings.map((role) => (
-                  <button key={role} disabled={!linked} aria-pressed={fixed === role} onClick={() => adopt(role)}>
-                    {vocation[role]}
-                  </button>
-                ))}
-              </div>
-              <p className="be-small">
-                My instinct is {vocation[relief.role].toLowerCase()}. {relief.why}
-              </p>
-              {active && (
-                <p className="tp-suggest">
-                  Next watch · {vocation[active]}. {voices[active]}
-                </p>
-              )}
-              <div className="be-actions">
-                <button className="be-button" onClick={() => m.open(linked ? 'autonomy' : 'identity')}>
-                  {linked ? 'Set my watch' : 'Awaken my own mind'}
-                  <ChevronRight size={15} />
-                </button>
-                <button className="be-link" onClick={() => m.open('lineage')}>
-                  Question an inheritance
-                </button>
-              </div>
-            </>
+          {mode === 'Inheritance' && (
+            <Inheritance key={h?.id ?? 'missing'} b={b} h={h} events={events} choose={choose} voice={voice} />
           )}
           {mode === 'Wounds' && (
             <>
@@ -492,7 +315,8 @@ export default function Temperament({ being: b }: { being: Being }) {
                   {linked && totals.losses === 1 ? 'Loss report' : 'Loss reports'}
                 </div>
                 <div>
-                  <b>{linked ? totals.hull : '—'}</b>Hits remembered
+                  <b>{linked ? scarred : '—'}</b>
+                  {scarred === 1 ? 'Hand recalls damage' : 'Hands recall damage'}
                 </div>
                 <div>
                   <b>{linked ? totals.gaps : '—'}</b>Dream gaps
@@ -547,6 +371,32 @@ export default function Temperament({ being: b }: { being: Being }) {
           {mode === 'Recollection' && (
             <>
               <h2>I was here.</h2>
+              {linked && (
+                <label className="tp-pick">
+                  Remember
+                  <select
+                    aria-label="Whose memories"
+                    value={selected ?? ''}
+                    onChange={(e) => choose(e.target.value)}
+                  >
+                    <option value="">All hands</option>
+                    {hands.map((hand) => (
+                      <option key={hand.id} value={hand.id}>
+                        {hand.slot + 1} · {hand.name}
+                      </option>
+                    ))}
+                    {selected && !h && (
+                      <option value={selected} disabled>
+                        Out of reach
+                      </option>
+                    )}
+                  </select>
+                </label>
+              )}
+              <p className="tp-ear">
+                My choices and whole Dreams call from the center. A hand keeps its own bearing. Dream summaries
+                can include work I remember from daylight. My voice skips the words of private notes.
+              </p>
               <div className="be-actions">
                 <button className="be-link" onClick={() => m.open('dream')}>
                   <Moon size={15} /> My nights
@@ -586,16 +436,20 @@ export default function Temperament({ being: b }: { being: Being }) {
                 <button
                   className="tp-scene"
                   key={i}
+                  data-sounding={heard(scene)}
                   onClick={() => {
-                    m.hearing.enable()
-                    if (scene.hand) select(scene.hand)
-                    sound.play(scene.cue, kin.get(scene.hand || '')?.slot || 0, true, 0.68)
+                    if (scene.hand) {
+                      select(scene.hand)
+                      b.fix?.(scene.hand)
+                    }
+                    voice.play('single', [scene])
                   }}
                 >
                   <i style={{ background: scene.color }} />
                   <span>
                     {scene.title}
                     <small>{scene.detail}</small>
+                    {scene.note && <small>{scene.note}</small>}
                   </span>
                   <time>{date(scene.at)}</time>
                 </button>
@@ -617,6 +471,7 @@ export default function Temperament({ being: b }: { being: Being }) {
                     <button
                       className="be-link"
                       onClick={() => {
+                        voice.stop()
                         const ok = m.daylight.forget()
                         m.notify(ok ? 'My daytime observations are gone.' : 'I could not release these memories.')
                       }}
@@ -628,7 +483,7 @@ export default function Temperament({ being: b }: { being: Being }) {
               )}
             </>
           )}
-          {mode === 'Inheritance' && !h && <p className="be-small">Listening for a hand…</p>}
+
           {m.daylight.full && (
             <p className="be-small">Local memory is full. Recent observations may fade when I leave.</p>
           )}

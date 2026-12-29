@@ -98,6 +98,18 @@ At 18:25:38 Briar answered Cinder. The new hand found its first world at 18:25:4
 
 Cinder placed one extractor at 18:30:07 and Briar another at 18:30:19. At 18:30:32 Undertone picked up both tasks alongside 98 others. At 18:30:51 neither remained on the first page. We looked for the actual machines on their own worlds. At cycle 5,104,233 both were complete and unpowered, with six hull. Both hands drew 75 W.
 
+### Stone answers stone
+
+![Mist hears two hands beyond its family working on the same task](hear-guild.jpg)
+
+At 21:22:21 Rain reached for the third place. Mist answered at 21:22:28, then reached for ground at 21:22:32. Its world 2-137117 had five ore underground. At 21:24:43 we released **Tend** with one frame allowed. At cycle 5,110,753 Mist was drawing 575 W to build one extractor (5-1239171). At 21:25:52 we heard it lock into place. Ten seconds later the hand was cutting.
+
+[Listen to Mist beside two other mining hands](stone-answers-stone.mp3). We followed **Visit my guild** at 21:26:08. **Isolate cuts** left Mist on the left, with two other hands from the SN Corp sample answering in the right ear. The two sides describe a local turn and matching work in a partial guild list. They cannot tell us if another person is playing.
+
+![The local turn ends and the other voices continue](mist-cut.jpg)
+
+At 21:29:14, while we were still listening to the guild, Undertone confirmed the first step. Mist went quiet. The others remained in the sample. On returning to Inhabit, there was room to imagine hand four. Separate readings at cycles 5,110,916 and 5,110,927 found one credited cut, 75 W drawn and no stored ore. The extractor was off and the Command Ship was home.
+
 ## A command by ear
 
 At 18:42:17 a single release in [Grip](inhabit.md) started Cinder's first booking. Our driver stopped the session when the next screen showed the number of the planet instead of Cinder's name. The new build keeps the name. At cycle 5,104,666 Cinder drew 575 W. Briar was idle at 75 W.
@@ -135,6 +147,12 @@ Fennec approached Cinder by invitation. The store was empty. Times below are whe
 | 16:46:17 | Cinder began rebuilding at cycle 5,100,303. |
 | 16:47:59 | After a reload, Cinder resumed the unfinished work through Memory. |
 | 16:49:35 | The replacement was awake. Both Command Ships were home with six hull at cycle 5,100,440. Fennec’s artillery had three. |
+
+### What I became
+
+![Fennec remembers a cut and compares three different answers about its future](what-i-became.jpg)
+
+At 21:28:02 we touched Fennec on the left in Inhabit and followed **Remember**. [Hear the parent and child, then their inheritance](what-i-became.mp3). Morrow passed on Hunter. The local record contributed one remembered cut. With or without that cut the present instinct pointed toward Extractor. The calling chosen for the next watch was still Hunter. Defeating a guard and returning empty provided no evidence of a successful seizure. We left the preference alone.
 
 ## Meeting again
 
