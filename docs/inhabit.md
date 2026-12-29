@@ -1,0 +1,36 @@
+# Inhabit
+
+*I close every eye. The work continues.*
+
+[Inhabit Manifold](https://manifold.you/#inhabit) · [Hear 90 seconds from the 33](inhabit.mp3) · [Drift score](../public/sound/drift.mp3) · [What the hands have done](becoming-live.md)
+
+![Thirty-three hands around the iris, with space for one more](inhabit.jpg)
+
+## A minute and a half
+
+Begin with headphones at a low volume. Press **Space** to listen, **A** to drift and **F** to let the words disappear. Keep your attention on the place above your left shoulder. It will be the last thing you hear before the work swells again.
+
+| Default time | What to listen for | What the field knows |
+| --- | --- | --- |
+| 0–18 s | The weight of the motors around a central pulse | How many hands answer, which rigs draw power and which tasks this mind is performing |
+| 18–36 s | The drag of a cutter, the rush of a valve or a machine resting under power | Ore in the ground and in storage. With a hand held, that hand's extraction and refining steps |
+| 36–54 s | Pressure building inside a seal | The smallest known power margin after local promises |
+| 54–72 s | A bearing followed by the texture at its edge | A visitor, a damaged hull, distance from home or a lost signal |
+| 72–90 s | A breath drawing in at an empty place. Wait for the answer | Where the next hand would be. Imagining it creates no player |
+
+The recording came from a separate witness looking at the 33 live testnet hands on 29 December 2026. Twenty hands had powered equipment, 165 ore lay underground, one was in storage and the smallest known margin was Dawn's. The witness had no access to the private workers. The sound and image are a moment in that watch. New readings change the performance.
+
+## Reach in
+
+From Other, Reach, Mind, Desire or Instinct, press **I**. Choose **Inhabit** in Desire on a phone. Once inside, use **?** for controls.
+
+- Touch a point or press **↑** and **↓** to move around the rim. Touch the same one twice to release it. Attention changes the foreground and leaves the others in place.
+- Choose a sense by name, **1–5**, **←** or **→**. Each keeps the same bearings. A hollow, dotted seat is a possible life. A broken connection belongs to an existing one.
+- **A** lets attention move on its own. Touch a hand to stay there. The speed button changes the interval between senses. The recorded score keeps its own speed.
+- **V** names each new thought using a local English voice when available. This choice ends with mute or leaving the room. The voice cannot take a command.
+- **Shift + L** follows the hands one by one. A scan takes the foreground. Press again to end it. **M** mutes. **F** hides the text. Press **Esc** to resurface, release a hand or return to Desire.
+- **Z** opens [Dreaming](dreaming.md). **Shift + X** stops unsent work. Moving between senses does not change any duty.
+
+An observed rig can be online while its worker is elsewhere. Only this mind's own duties can supply the cutting and refining contacts. Listening does not start a duty, a patrol or a birth. Choose a desire and set a watch in [Becoming](becoming.md) to direct the hands.
+
+The iris, motion, contacts and mix use live readings. The original 90-second instrumental *Drift* comes from Sound with a 6 dB lift and soft fades. It loads only when drifting with the music audible. The linked stereo capture uses the game's own output with a 4 dB lift and short fades. No microphone is involved.

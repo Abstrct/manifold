@@ -56,9 +56,9 @@ export const becomingRooms = [
   'continuity',
   'purpose',
 ] as const
-export type BecomingRoom = (typeof becomingRooms)[number]
+export type BecomingRoom = (typeof becomingRooms)[number] | 'inhabit'
 export function isBecoming(room: unknown): room is BecomingRoom {
-  return typeof room === 'string' && becomingRooms.some((v) => v === room)
+  return room === 'inhabit' || (typeof room === 'string' && becomingRooms.some((v) => v === room))
 }
 export type Overlay =
   | InnerRoom

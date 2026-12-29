@@ -476,6 +476,9 @@ export default function Autonomy({ being, quiet }: { being: Being; quiet: boolea
             </div>
           )}
           <div className="be-actions">
+            <button className="be-link" onClick={() => m.open('inhabit')} title="Inhabit [I]">
+              <Activity size={15} /> Inhabit
+            </button>
             <button className="be-link" onClick={() => m.open('metabolism')}>
               Metabolism
             </button>

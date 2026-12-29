@@ -1,0 +1,400 @@
+.inc {
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+  color: #eaf5f8;
+  --inc-muted: #a2b7c2;
+  background: #020308;
+  overflow: hidden;
+  isolation: isolate;
+  outline: 0;
+  font: 500 14px/1.45 var(--head);
+}
+.inc-sight {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: manipulation;
+}
+.inc button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  color: inherit;
+  font: inherit;
+  transition:
+    color 0.35s,
+    opacity 0.35s;
+  border-radius: 4px;
+}
+.inc button:hover,
+.inc button[aria-pressed='true'] {
+  color: var(--inc-accent);
+}
+.inc button:focus-visible {
+  outline: 1.5px solid var(--inc-accent);
+  outline-offset: 4px;
+}
+.inc button.inc-core {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+}
+.inc-top {
+  position: absolute;
+  inset: 0 0 auto;
+  padding: max(env(safe-area-inset-top), 20px) max(env(safe-area-inset-left), 3.5vw) 72px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: linear-gradient(#01030ad9, transparent);
+  pointer-events: none;
+}
+.inc-top button,
+.inc-bottom button {
+  pointer-events: auto;
+}
+.inc button.inc-mark {
+  font:
+    800 14px Orbitron,
+    sans-serif;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  gap: 15px;
+}
+.inc-status,
+.inc-present span,
+.inc-hint,
+.inc-message {
+  font: 11px/1.48 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--inc-muted);
+}
+.inc-status {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.inc-status i {
+  display: block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--inc-accent);
+  box-shadow: 0 0 12px var(--inc-accent);
+}
+.inc-tools {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+}
+.inc-tools button {
+  width: 43px;
+  font-size: 18px;
+  color: #cedfe6;
+}
+.inc-tools .inc-stop {
+  color: #ffb991;
+}
+.inc-bottom {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 1;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  padding: 10vh 20px max(env(safe-area-inset-bottom), 2.7vh);
+  background: linear-gradient(transparent, #02040b30 16%, #03050a92 35%, #020309e0 67%, #020309);
+}
+.inc-present {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: center;
+  text-wrap: balance;
+  width: min(820px, 100%);
+  text-shadow:
+    0 3px 14px #000,
+    0 0 22px #000;
+}
+.inc-present > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.inc-present h1 {
+  font: 400 clamp(28px, 3.3vw, 62px)/1.14 var(--head);
+  letter-spacing: -0.05em;
+  margin: 5px 0;
+  color: white;
+}
+.inc-present p {
+  color: #c0ccd6;
+  font: clamp(13px, 1vw, 16px)/1.5 var(--mono);
+  margin: 0;
+}
+.inc-present span {
+  color: var(--inc-accent);
+}
+.inc-present button {
+  color: #bcd6df82;
+  flex: none;
+  width: 42px;
+}
+.inc-track {
+  display: flex;
+  gap: clamp(18px, 3vw, 55px);
+  margin-top: clamp(8px, 1.6vh, 25px);
+  align-items: stretch;
+}
+.inc-track button {
+  position: relative;
+  font-weight: 500;
+  font-size: clamp(14px, 1.06vw, 17px);
+  color: #b7c6d2;
+}
+.inc-track i {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  width: 4px;
+  height: 4px;
+  background: currentColor;
+  opacity: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 12px currentColor;
+}
+.inc-track button[aria-pressed='true'] i {
+  opacity: 1;
+}
+.inc-controls {
+  display: flex;
+  align-items: center;
+  gap: 25px;
+  color: var(--inc-muted);
+  margin-top: 8px;
+}
+.inc-controls button {
+  font-size: 13px;
+}
+.inc-controls button.inc-go {
+  color: var(--inc-accent);
+}
+.inc-controls button.inc-pace {
+  margin-left: -13px;
+  color: var(--inc-accent);
+}
+.inc-controls button.first {
+  color: #fff;
+}
+.inc-controls button.first svg {
+  color: var(--inc-accent);
+}
+.inc-bare .inc-top {
+  background: none;
+  opacity: 0.29;
+  transition: opacity 0.3s;
+}
+.inc-bare .inc-top:focus-within,
+.inc-bare .inc-top:hover {
+  opacity: 1;
+}
+.inc-hint {
+  position: absolute;
+  left: 4vw;
+  top: 42%;
+  text-align: left;
+  width: 124px;
+  pointer-events: none;
+  font-size: 10px;
+  line-height: 1.9;
+  opacity: 0.75;
+}
+.inc-message,
+.inc-help {
+  position: absolute;
+  left: 50%;
+  top: 48%;
+  transform: translate(-50%, -50%);
+  width: min(470px, 92vw);
+  max-height: 80dvh;
+  overflow: auto;
+  background: #060b12ed;
+  border: 1px solid #bee8ff31;
+  border-radius: 18px;
+  z-index: 3;
+  padding: 30px;
+  backdrop-filter: blur(20px);
+  box-shadow: 0 20px 100px #020314;
+  color: #b5c5d0;
+}
+.inc-help h2 {
+  font: 500 32px var(--head);
+  letter-spacing: -0.045em;
+  color: #fff;
+  margin: 0;
+}
+.inc-help b,
+.inc-help button {
+  color: var(--inc-accent);
+}
+.inc button.inc-voice {
+  margin-right: 28px;
+}
+.inc-message {
+  top: 12%;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 14px;
+  width: auto;
+  text-align: center;
+  padding: 16px;
+  color: #eefcfd;
+}
+@media (max-width: 1220px) {
+  .inc-hint {
+    display: none;
+  }
+}
+@media (max-width: 830px) {
+  .inc-status {
+    display: none;
+  }
+  .inc-bottom {
+    padding-inline: 12px;
+  }
+  .inc-track {
+    width: min(100%, 454px);
+    justify-content: space-between;
+    gap: 0;
+  }
+  .inc-track button {
+    font-size: 13px;
+    padding: 2px;
+  }
+  .inc-present {
+    gap: 0;
+  }
+  .inc-present button {
+    width: 32px;
+  }
+  .inc-present p {
+    font-size: 12px;
+  }
+  .inc-controls {
+    gap: 16px;
+  }
+  .inc-controls button {
+    gap: 5px;
+    min-height: 44px;
+  }
+  .inc-controls button.inc-pace {
+    margin-left: -9px;
+  }
+  .inc-controls button.inc-go {
+    max-width: 45%;
+    text-wrap: balance;
+  }
+  .inc-top {
+    padding: max(13px, env(safe-area-inset-top)) 15px 20px;
+    gap: 5px;
+  }
+  .inc-tools button {
+    width: 38px;
+  }
+  .inc button.inc-mark {
+    font-size: 12px;
+    gap: 9px;
+  }
+}
+@media (max-width: 440px) {
+  .inc-present {
+    gap: 0;
+  }
+  .inc-present h1 {
+    font-size: clamp(22px, 5.85vw, 28px);
+  }
+  .inc-present span {
+    font-size: 10px;
+  }
+  .inc-controls {
+    gap: 13px;
+    margin-top: 3px;
+  }
+  .inc-controls button {
+    font-size: 12px;
+    line-height: 1.3;
+  }
+  .inc-controls button.inc-go svg {
+    display: none;
+  }
+  .inc-track {
+    margin-top: 10px;
+  }
+  .inc-track button {
+    min-height: 40px;
+    font-size: clamp(11.5px, 3.25vw, 14px);
+  }
+  .inc-bottom {
+    padding-inline: 10px;
+  }
+}
+@media (max-width: 369px) {
+  .inc-tools button {
+    width: 33px;
+  }
+  .inc-top {
+    padding-inline: 10px;
+  }
+  .inc button.inc-mark {
+    font-size: 11px;
+  }
+  .inc-controls {
+    gap: 10px;
+  }
+  .inc-present button {
+    width: 26px;
+  }
+}
+@media (max-height: 600px) and (orientation: landscape) {
+  .inc-top {
+    padding-block: 5px;
+  }
+  .inc-present span {
+    display: none;
+  }
+  .inc-present h1 {
+    font-size: 21px;
+    margin: 2px 0;
+  }
+  .inc-present p {
+    font-size: 11px;
+  }
+  .inc-track,
+  .inc-controls {
+    margin: 0;
+  }
+  .inc-bottom {
+    padding-bottom: 0;
+  }
+  .inc-controls button,
+  .inc-track button {
+    min-height: 30px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .inc * {
+    transition: none !important;
+  }
+}

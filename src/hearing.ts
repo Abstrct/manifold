@@ -16,6 +16,7 @@ import {
 import { ReachSound } from './reach-sound'
 import { NightField, type DreamVoice } from './dream-sound'
 import type { Hand, Outcome, ReachEvent, Verb } from './reach-types'
+import type { InsideSense } from './inside'
 export { point, marker } from './sonify'
 export interface Mix {
   still: boolean
@@ -74,6 +75,12 @@ class SoundField {
   private contact?: ReachSound
   private music?: GainNode
   private machine?: GainNode
+  private shafts?: GainNode
+  private tools?: GainNode
+  private sense?: InsideSense
+  private driftBuffer?: Promise<AudioBuffer>
+  private driftBed?: { source: AudioBufferSourceNode; fade: GainNode }
+  private driftRequest = 0
   private loaded?: Promise<void>
   private bank?: Texture
   private shaft?: AudioBuffer
@@ -89,6 +96,7 @@ class SoundField {
   private settings = defaults
   private test: 'sound' | 'silent' | 'scene' | null = null
   private speech?: SpeechSynthesisUtterance
+  private thought?: SpeechSynthesisUtterance
   private exampleSpeech = false
   private watchdog = 0
   private duckTimer = 0
@@ -116,14 +124,68 @@ class SoundField {
     this.bed.connect(this.interior)
     this.music = ctx.createGain()
     this.machine = ctx.createGain()
+    this.shafts = ctx.createGain()
+    this.tools = ctx.createGain()
     this.music.connect(this.bed)
     this.machine.connect(this.bed)
+    this.shafts.connect(this.bed)
+    this.tools.connect(this.bed)
     return ctx
   }
   private async read(file: string) {
     const res = await fetch(import.meta.env.BASE_URL + 'sound/' + file)
     if (!res.ok) throw Error('Audio unavailable')
     return this.ctx!.decodeAudioData(await res.arrayBuffer())
+  }
+  // Listen only on request. Inhabit can be left, hidden or interrupted
+  // while the file is arriving. A late decode cannot put it back on air.
+  drift(on: boolean, offset = 0) {
+    const ctx = this.ctx
+    const request = ++this.driftRequest
+    if (!ctx) return
+    if (!on || this.isolated || !this.settings.active || this.settings.still || document.hidden) {
+      if (this.driftBed) {
+        const { source, fade } = this.driftBed
+        this.driftBed = undefined
+        fade.gain.setTargetAtTime(0, ctx.currentTime, 0.026)
+        source.stop(ctx.currentTime + 0.18)
+        this.update()
+      }
+      return
+    }
+    if (this.driftBed) return
+    this.driftBuffer ??= this.read('drift.mp3').catch((e) => {
+      this.driftBuffer = undefined
+      throw e
+    })
+    void this.driftBuffer
+      .then((buffer) => {
+        if (
+          request !== this.driftRequest ||
+          !this.settings.active ||
+          this.settings.still ||
+          this.isolated ||
+          document.hidden ||
+          ctx.state === 'closed'
+        )
+          return
+        const source = ctx.createBufferSource(),
+          fade = ctx.createGain()
+        fade.gain.value = 0
+        source.buffer = buffer
+        source.loop = true
+        source.connect(fade).connect(this.bed!)
+        source.onended = () => {
+          source.disconnect()
+          fade.disconnect()
+        }
+        source.start(ctx.currentTime, offset % buffer.duration)
+        this.driftBed = { source, fade }
+        this.update()
+      })
+      .catch(() => {
+        /* The ordinary field keeps playing. */
+      })
   }
   private async load() {
     const ctx = this.ctx!
@@ -149,6 +211,13 @@ class SoundField {
     for (const source of tracks) source.start()
   }
   private stage?: Motor[]
+  // The motors remain in place. Each sense opens a different part of
+  // the mix, with room for the next hand to interrupt the last phrase.
+  inhabit(sense?: InsideSense, slot?: number) {
+    this.sense = sense
+    this.attend(slot == null ? [] : [slot])
+    this.update()
+  }
   scene(input: Motor[]) {
     if (this.test !== 'scene') return
     this.stage = input
@@ -186,7 +255,7 @@ class SoundField {
         source.playbackRate.value = g.speed * this.settings.warmth
         gain.gain.value = 0
         pan.pan.value = g.pan * this.settings.width
-        source.connect(gain).connect(pan).connect(this.bed!)
+        source.connect(gain).connect(pan).connect(this.tools!)
         source.onended = () => {
           source.disconnect()
           gain.disconnect()
@@ -233,7 +302,7 @@ class SoundField {
         gain.gain.value = 0
         filter.type = 'highpass'
         filter.Q.value = 0.38
-        source.connect(filter).connect(gain).connect(pan).connect(this.bed!)
+        source.connect(filter).connect(gain).connect(pan).connect(this.shafts!)
         source.onended = () => {
           source.disconnect()
           filter.disconnect()
@@ -290,8 +359,22 @@ class SoundField {
     this.master!.gain.setTargetAtTime(active && this.test !== 'silent' ? level : 0, now, 0.009)
     this.outside!.gain.setTargetAtTime(this.sleeping ? 0 : 1, now, 0.26)
     this.updateDream()
-    this.music!.gain.setTargetAtTime(Math.cos((balance * Math.PI) / 2), now, 0.22)
-    this.machine!.gain.setTargetAtTime(1.6 * Math.sin((balance * Math.PI) / 2), now, 0.22)
+    const music = Math.cos((balance * Math.PI) / 2)
+    this.music!.gain.setTargetAtTime(this.driftBed ? 0 : music, now, 0.22)
+    this.driftBed?.fade.gain.setTargetAtTime(1.14 * music, now, 0.35)
+    const [motors, work, chassis] =
+      this.sense && !this.isolated
+        ? {
+            whole: [0.4, 0.48, 0.6],
+            hunger: [0.18, 0.79, 0.34],
+            power: [0.66, 0.2, 0.38],
+            touch: [0.16, 0.22, 0.65],
+            absence: [0.055, 0.09, 0.16],
+          }[this.sense]
+        : [1, 1, 1]
+    this.shafts!.gain.setTargetAtTime(motors, now, 0.38)
+    this.tools!.gain.setTargetAtTime(work, now, 0.33)
+    this.machine!.gain.setTargetAtTime(1.6 * chassis * Math.sin((balance * Math.PI) / 2), now, 0.36)
     const isolate = this.test && this.test !== 'scene'
     const duck = this.duckUntil > now || !!this.speech
     this.contact?.update(this.settings, duck)
@@ -301,7 +384,7 @@ class SoundField {
       now,
       duck || isolate ? 0.021 : held ? 0.095 : 0.38,
     )
-    if (!this.settings.voice && !this.sleeping && this.speech) this.hush()
+    if (!this.settings.voice && !this.sleeping && this.speech && this.speech !== this.thought) this.hush()
   }
   // [] keeps the waking report quiet between memories. null restores the
   // ordinary field. Store the snapshot even before a gesture unlocks audio.
@@ -511,13 +594,22 @@ class SoundField {
     if (this.sleeping || !this.settings.voice) return false
     return this.speak(text, done)
   }
+  // The optional inner voice lasts only as long as the current sensation.
+  // Cancelling it must leave an incoming alert or scan uninterrupted.
+  readThought(text: string) {
+    if (this.isolated || this.speech || document.hidden || !this.speak(text, undefined, true)) return
+    const utterance = this.thought
+    return () => {
+      if (utterance && utterance === this.speech) this.hush()
+    }
+  }
   // A morning reading is opt-in on each replay. No ordinary speech or
   // overnight alert can use this path while the hands are sounding.
   nameMemory(text: string, done: () => void) {
     if (!this.sleeping || this.sleeping.length) return false
     return this.speak(text, done)
   }
-  private speak(text: string, done?: () => void) {
+  private speak(text: string, done?: () => void, thought = false) {
     const voice = localVoice()
     if (!voice || !this.settings.active || this.test === 'silent') {
       return false
@@ -525,6 +617,7 @@ class SoundField {
     this.hush()
     const utterance = new SpeechSynthesisUtterance(text)
     this.speech = utterance
+    this.thought = thought ? utterance : undefined
     this.exampleSpeech = !done || !!this.test
     utterance.voice = voice
     utterance.lang = voice.lang
@@ -534,6 +627,7 @@ class SoundField {
     const finish = () => {
       if (this.speech !== utterance) return
       this.speech = undefined
+      this.thought = undefined
       window.clearTimeout(this.watchdog)
       this.update()
       done?.()
@@ -546,6 +640,7 @@ class SoundField {
   hush() {
     if (!this.speech) return
     this.speech = undefined
+    this.thought = undefined
     window.clearTimeout(this.watchdog)
     window.speechSynthesis.cancel()
     this.update()

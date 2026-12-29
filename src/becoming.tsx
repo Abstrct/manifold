@@ -1,4 +1,5 @@
 import DreamDoor from './dream-door'
+import Inhabit from './inhabit'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import {
   ArrowLeft,
@@ -34,6 +35,7 @@ import Continuity from './continuity.tsx'
 import './becoming.css'
 
 const rooms: Record<BecomingRoom, string> = {
+  inhabit: 'Inhabit',
   become: 'Desire',
   metabolism: 'Metabolism',
   autonomy: 'Instinct',
@@ -72,6 +74,8 @@ export default function Becoming({ room, quiet, message, toggleSound }: Props) {
       sound.releaseReach(true)
     }
   }, [])
+  if (room === 'inhabit')
+    return <Inhabit being={being} quiet={quiet} message={message} toggleSound={toggleSound} />
   return (
     <div
       className={'becoming' + (quiet ? ' be-still' : '')}
@@ -310,6 +314,9 @@ function Desire({ being, quiet }: { being: Being; quiet: boolean }) {
           listen={listen}
         />
         <div className="be-instruction">
+          <button className="be-link inside-enter" onClick={() => m.open('inhabit')} title="Inhabit [I]">
+            <ScanLine size={16} /> Inhabit
+          </button>
           {calling ? (
             <>
               <AudioLines size={15} />

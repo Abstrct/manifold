@@ -8,6 +8,8 @@
 
 ## Try the first three minutes without a name
 
+For a single uninterrupted field, choose [Inhabit](inhabit.md). Press **Space**, **A**, then **F**. At the end of ninety seconds, the missing hand gives way to the sound of all the others.
+
 1. Turn your headphones down. From Other, press **Y** and touch the center. Hold still until the last hand. Find the space where the next one would be.
 2. Open [Scale](https://manifold.you/#vast) and choose **Hear the sweep**. Close your eyes. **F** brings forward a hand under strain. Now group by supply. Do the same hands go quiet together?
 3. Open [Hunt](https://manifold.you/#predation) and play **The first scar**. Stay with the guard on the right. Three shots arrive from the left. The rebuilding takes longer in life than it does here. [Listen to the memory](first-scar.mp3).

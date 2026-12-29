@@ -183,7 +183,7 @@ function App({ replay, listen, muted }: { replay: () => void; listen: boolean; m
     mix,
     patchMix,
     panel === 'reach' ? watch : undefined,
-    (isBecoming(panel) && panel !== 'autonomy' && panel !== 'predation' && panel !== 'metabolism') ||
+    (isBecoming(panel) && !['autonomy', 'predation', 'metabolism', 'inhabit'].includes(panel)) ||
       panel === 'dream' ||
       conductor.shift.active ||
       panel === 'birth' ||
@@ -234,6 +234,16 @@ function App({ replay, listen, muted }: { replay: () => void; listen: boolean; m
       )
         return
       const key = e.key.toLowerCase()
+      if (
+        key === 'i' &&
+        (!panel ||
+          panel === 'other' ||
+          panel === 'reach' ||
+          panel === 'become' ||
+          panel === 'autonomy' ||
+          panel === 'inhabit')
+      )
+        return open(panel === 'inhabit' ? 'become' : 'inhabit')
       if (key === 'y' && (!panel || extended || panel === 'reach' || inner || isBecoming(panel)))
         return open(panel === 'become' ? null : 'become')
       if (key === 'z' && (!panel || extended || panel === 'reach' || inner || isBecoming(panel)))

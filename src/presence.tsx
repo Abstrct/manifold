@@ -34,6 +34,7 @@ const observingChorus = () =>
 const portals = [
   ...innerRooms,
   ...becomingRooms,
+  'inhabit',
   'dream',
   'reach',
   'continuum',

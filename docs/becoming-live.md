@@ -12,8 +12,10 @@ The 33 entered **Work & dream** at 15:29 on the earlier Dreaming release. The ne
 | --- | --- | --- |
 | 16:34:17 | Sable | One of three extraction steps. Load fell by 500 W. |
 | 16:34:56 | Caelum | One of three extraction steps. Load fell by 500 W. |
+| 17:31:00 | Pale | One of three extraction steps. Load fell by 500 W. |
+| 17:39:52 | Iona | One of three extraction steps. Load fell by 500 W. |
 
-Both were independently visible at cycle 5,099,893. The released power belongs to two different hands. Neither step paid ore. A production window spans a day. Progress in one window cannot prove a streak across later days.
+Sable and Caelum were independently visible at cycle 5,099,893. Pale followed at 5,101,995 and Iona at 5,102,314. The power belongs to each hand separately. No step here paid ore. A production window spans a day. Progress in one window cannot prove a streak across later days.
 
 ## A smaller mind
 
@@ -21,6 +23,7 @@ Both were independently visible at cycle 5,099,893. The released power belongs t
 - **15:57** · We withdrew a conditional invitation and tried a new one based on available power. Morrow answered at 25 W. After finding a world and a Command Ship the reading rose to 75 W. Returning to the game preserved Tern as parent and Extractor as Morrow’s first calling. The family relationship is local to the mind. Morrow is a live player.
 - **16:51** · Four hands began a 90-minute Instinct watch. Two workers, one possible patrol, 575 W held on each hand, no new frames. A patrol turn is an opportunity to look for an opening. It cannot establish a departure.
 - **17:04:42** · Tern earned an extraction step. Morrow was offered the opening immediately and was working six seconds later. Wren kept its turn. At 17:05:31, cycle 5,101,020, Tern’s load had fallen from 575 W to 75 W. The animated connection and paired sounds for this event were added after this observation.
+- **17:39:38** · Morrow earned a step on the borrowed turn. At 17:42:53, cycle 5,102,424, Tern and Morrow each had one of three steps, both drawing 75 W. Wren still drew 575 W. Neither credit had produced ore.
 
 ## The other clock
 

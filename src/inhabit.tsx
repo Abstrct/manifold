@@ -1,0 +1,544 @@
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  AudioLines,
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  EyeOff,
+  Pause,
+  Play,
+  ScanLine,
+  Square,
+  Volume2,
+  VolumeX,
+} from 'lucide-react'
+import type { Being } from './being'
+import DreamDoor from './dream-door'
+import { senses, type InsideSense, type InsideScene } from './inside'
+import { sceneFor, nearest, stepHand, thought, titles } from './inside-lens'
+import { InsideEar, type InsideCue } from './inside-ear'
+import { localVoice, sound } from './hearing'
+import { side, taps } from './sonify'
+import { paint } from './inside-field'
+import './inhabit.css'
+
+type Props = { being: Being; quiet: boolean; message: string; toggleSound: () => void }
+const label = (n: number) => String(n).padStart(2, '0')
+const clocks = [0.5, 1, 2] as const
+const hues = { whole: '#9bffea', hunger: '#ffbf7f', power: '#99caff', touch: '#ffc3af', absence: '#d4baff' }
+const ago = (t: number) => Math.max(0, performance.now() - t)
+const timbre: Record<InsideCue['kind'], string> = {
+  grit: 'Cutter',
+  vapor: 'Vapor',
+  pressure: 'Pressure',
+  contact: 'Movement',
+  strain: 'Strain',
+  hollow: 'Unanswered',
+  quiet: 'Still',
+}
+
+function Retina({
+  scene,
+  press,
+  pulse,
+  measure,
+  whole,
+}: {
+  scene: InsideScene
+  press: (slot?: number) => void
+  pulse: number
+  measure: (dims: [number, number]) => void
+  whole: () => void
+}) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const target = useRef({ x: 0, y: 0 })
+  const [lit, light] = useState(false)
+  const data = useRef({ scene, pulse })
+  const still = useRef<() => void>(() => {})
+  useLayoutEffect(() => {
+    data.current = { scene, pulse }
+    if (scene.quiet) still.current()
+  }, [scene, pulse])
+  useLayoutEffect(() => {
+    const el = canvas.current!,
+      ctx = el.getContext('2d', { alpha: false })
+    if (!ctx) return
+    let id = 0,
+      last = -Infinity
+    const drift = { x: 0, y: 0 }
+    const origin = performance.now()
+    function draw(ms: number) {
+      const { scene: s, pulse } = data.current
+      if (document.hidden) return
+      if (ms - last >= 32 && s.w > 0 && s.h > 0) {
+        last = ms
+        const swell = pulse ? ago(pulse) / 2150 : 2
+        drift.x += 0.065 * (target.current.x - drift.x)
+        drift.y += 0.065 * (target.current.y - drift.y)
+        ctx!.save()
+        ctx!.setTransform(el.width / s.w, 0, 0, el.height / s.h, 0, 0)
+        paint(
+          ctx!,
+          { ...s, drift: s.quiet ? { x: 0, y: 0 } : drift, pulse: s.quiet || swell > 1 ? undefined : swell },
+          s.quiet ? 0 : (ms - origin) / 1000,
+        )
+        ctx!.restore()
+      }
+      if (!s.quiet) id = requestAnimationFrame(draw)
+    }
+    const redraw = () => {
+      cancelAnimationFrame(id)
+      last = -Infinity
+      if (!document.hidden) id = requestAnimationFrame(draw)
+    }
+    still.current = redraw
+    const resize = () => {
+      const { width: w, height: h } = el.getBoundingClientRect()
+      if (!w || !h) return
+      const d = Math.min(2, devicePixelRatio || 1, 2400 / Math.max(w, h))
+      el.width = Math.round(w * d)
+      el.height = Math.round(h * d)
+      measure([w, h])
+      redraw()
+    }
+    const observer = new ResizeObserver(resize)
+    observer.observe(el)
+    resize()
+    document.addEventListener('visibilitychange', redraw)
+    return () => {
+      cancelAnimationFrame(id)
+      observer.disconnect()
+      document.removeEventListener('visibilitychange', redraw)
+      still.current = () => {}
+    }
+  }, [scene.quiet, measure])
+  const hit = (x: number, y: number) => {
+    const box = canvas.current!.getBoundingClientRect()
+    return nearest(scene, x - box.left, y - box.top)
+  }
+  return (
+    <>
+      <canvas
+        ref={canvas}
+        className="inc-sight"
+        aria-hidden="true"
+        style={{ cursor: lit ? 'pointer' : 'default' }}
+        onPointerMove={(e) => {
+          if (e.pointerType === 'mouse') light(hit(e.clientX, e.clientY) != null)
+          if (scene.quiet) return
+          const box = e.currentTarget.getBoundingClientRect()
+          target.current = {
+            x: (2 * (e.clientX - box.left)) / box.width - 1,
+            y: (2 * (e.clientY - box.top)) / box.height - 1,
+          }
+        }}
+        onPointerLeave={() => {
+          target.current = { x: 0, y: 0 }
+          light(false)
+        }}
+        onClick={(e) => press(hit(e.clientX, e.clientY))}
+      />
+      <button
+        className="inc-core"
+        aria-label="Feel the whole field"
+        title="Feel the whole field [Space]"
+        onClick={whole}
+        style={{
+          left: scene.cx,
+          top: scene.cy,
+          width: Math.max(60, scene.radius * 0.42),
+          height: Math.max(60, scene.radius * 0.42),
+        }}
+      />
+    </>
+  )
+}
+
+export default function Inhabit({ being: b, quiet, message, toggleSound }: Props) {
+  const { m, hands, linked } = b
+  const { hearing: h } = m
+  const [ear] = useState(() => new InsideEar())
+  const [cue, heard] = useState<InsideCue>()
+  const manual = useRef(false)
+  const box = useRef<HTMLDivElement>(null)
+  const [[w, height], size] = useState<[number, number]>([0, 0])
+  const [sense, look] = useState<InsideSense>('whole')
+  const [focus, touch] = useState<number>()
+  const [pulse, flash] = useState(0)
+  const [gliding, glide] = useState(false)
+  const [pace, speed] = useState<(typeof clocks)[number]>(1)
+  const [bare, strip] = useState(false)
+  const [seen, show] = useState(!document.hidden)
+  const [guide, teach] = useState(false)
+  const [naming, name] = useState(false)
+  const [seenHint, taught] = useState(false)
+  const alert = h.caption && h.mix.captions ? h.caption : undefined
+  const taking = h.scanning
+  const interrupted = taking || (h.caption?.priority ?? 0) >= 70 || !seen || guide
+  const wandering = gliding && !interrupted
+  const attention = h.caption && (taking || h.caption.priority >= 85) ? h.caption.slot : focus
+  const s = sceneFor(w, height, hands, sense, attention, quiet)
+  const feeling = thought(s, hands, linked)
+  const title = alert ? alert.name : feeling.title
+  const words = alert ? alert.detail : feeling.detail
+  const lead = alert ? 'Signal · ' + label(alert.slot + 1) : feeling.lead
+  const prev = useRef(h.history[0])
+  const open = m.open
+  const route =
+    sense === 'absence'
+      ? 'inheritance'
+      : sense === 'power'
+        ? 'vast'
+        : sense === 'touch'
+          ? 'temperament'
+          : sense === 'hunger'
+            ? 'metabolism'
+            : 'autonomy'
+  const go = linked || sense !== 'whole' ? route : 'identity'
+  const action =
+    go === 'identity'
+      ? 'Awaken my own mind'
+      : go === 'inheritance'
+        ? 'Feel its cost'
+        : go === 'vast'
+          ? 'Trace the supply'
+          : go === 'temperament'
+            ? 'Remember'
+            : go === 'metabolism'
+              ? 'Feel the next turn'
+              : m.conductor.instinct
+                ? 'Feel instinct'
+                : 'Shape instinct'
+  const active =
+    !!m.conductor.active ||
+    !!m.sortie.activeId ||
+    m.duties.active > 0 ||
+    !!m.assembly.frames.length ||
+    Object.keys(m.tasks).length > 0 ||
+    Object.values(m.campaign.fleets).some((f) => f.enabled)
+  const reading = h.active && h.mix.level > 0
+  const scoring =
+    wandering && reading && h.mix.ambience > 0 && h.mix.balance < 1 && !h.mix.still && !m.conductor.shift.active
+  const speaking = naming && reading && !interrupted && !m.conductor.shift.active && !h.mix.still
+  const readingKey = speaking ? sense + '/' + (focus ?? '') : ''
+  const hint =
+    reading && cue && h.mix.captions && !alert && !taking && !m.conductor.shift.active
+      ? timbre[cue.kind] +
+        ' · ' +
+        side(cue.slot) +
+        ' · ' +
+        taps(cue.slot) +
+        (taps(cue.slot) === 1 ? ' tap' : ' taps')
+      : ''
+  useLayoutEffect(() => {
+    box.current?.focus({ preventScroll: true })
+    const hidden = () => {
+      show(!document.hidden)
+      if (document.hidden) {
+        ear.stop()
+        sound.drift(false)
+      }
+    }
+    document.addEventListener('visibilitychange', hidden)
+    return () => {
+      ear.stop()
+      sound.inhabit()
+      document.removeEventListener('visibilitychange', hidden)
+    }
+  }, [ear])
+  useLayoutEffect(() => {
+    sound.inhabit(sense, attention)
+  }, [sense, attention])
+  useEffect(() => {
+    if (!reading || m.conductor.shift.active || h.mix.still) name(false)
+  }, [reading, m.conductor.shift.active, h.mix.still])
+  useEffect(() => {
+    if (!readingKey || h.relayGate.speaking) return
+    // Read one snapshot per deliberate movement. A fluctuating reading
+    // should never keep starting the same phrase over again.
+    const line = [feeling.lead, feeling.title, feeling.detail]
+      .map((v) => v.replaceAll(' · ', ', ').replace(/(\d) W\b/g, '$1 watts'))
+      .join(' ')
+    const stop = sound.readThought(line)
+    if (!stop) return
+    const cut = () => {
+      if (document.hidden) stop()
+    }
+    document.addEventListener('visibilitychange', cut)
+    return () => {
+      document.removeEventListener('visibilitychange', cut)
+      stop()
+    }
+  }, [readingKey])
+  useLayoutEffect(() => {
+    if (!scoring) return
+    // The five sections share the default 18 second attention span.
+    // Different reading speeds leave the recorded performance intact.
+    sound.drift(true, 18 * senses.indexOf(sense))
+    return () => sound.drift(false)
+  }, [scoring])
+  useLayoutEffect(() => {
+    ear.update(s, h, { pace, quiet: m.conductor.shift.active, paused: !seen || taking || guide, onCue: heard })
+    if (manual.current) {
+      manual.current = false
+      ear.feel(s.focus === s.next.slot ? 'absence' : s.focus)
+    }
+  })
+  useEffect(() => {
+    if (!cue) return
+    const id = window.setTimeout(() => heard(undefined), 1850)
+    return () => window.clearTimeout(id)
+  }, [cue])
+  useEffect(() => {
+    if (prev.current !== h.history[0]) {
+      prev.current = h.history[0]
+      if (seen && h.history[0]?.priority >= 70) flash(performance.now())
+    }
+  }, [h.history, seen])
+  useEffect(() => {
+    if (!wandering) return
+    const id = window.setTimeout(() => {
+      turn(senses[(senses.indexOf(sense) + 1) % senses.length], true)
+    }, 18000 / pace)
+    return () => window.clearTimeout(id)
+  }, [wandering, sense, pace])
+  function wander() {
+    touch(undefined)
+    glide(!gliding)
+    taught(true)
+    box.current?.focus({ preventScroll: true })
+  }
+  function turn(next: InsideSense, auto = false) {
+    heard(undefined)
+    look(next)
+    touch(undefined)
+    if (!auto) glide(false)
+    flash(performance.now())
+    taught(true)
+  }
+  function voice() {
+    if (naming) return name(false)
+    if (!localVoice()) return m.notify('I can’t find a local English voice.')
+    if (m.conductor.shift.active || h.mix.still) return m.notify('The voice is resting in stillness.')
+    if (!reading) h.enable()
+    name(true)
+    teach(false)
+    box.current?.focus({ preventScroll: true })
+  }
+  function feel(slot?: number) {
+    if (guide) return
+    if (taking) h.stop()
+    glide(false)
+    const to = slot === focus ? undefined : slot
+    touch(to)
+    flash(performance.now())
+    taught(true)
+    manual.current = reading
+  }
+  function whole() {
+    if (guide) return
+    if (taking) h.stop()
+    if (!reading) h.enable()
+    glide(false)
+    touch(undefined)
+    flash(performance.now())
+    taught(true)
+    manual.current = reading
+  }
+  function seeLess() {
+    teach(false)
+    strip(!bare)
+    box.current?.focus({ preventScroll: true })
+  }
+  function key(e: React.KeyboardEvent) {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.repeat || e.defaultPrevented) return
+    const k = e.key.toLowerCase()
+    const i = senses.indexOf(sense)
+    if (k === 'escape' && (bare || guide || focus !== undefined)) {
+      if (bare) seeLess()
+      else if (guide) teach(false)
+      else touch(undefined)
+    } else if (k === 'f' && !guide) seeLess()
+    else if (k === '?') {
+      strip(false)
+      teach(!guide)
+    } else if (k === 'v') voice()
+    else if (guide) return
+    else if (k === ' ' && !(e.target instanceof HTMLButtonElement)) whole()
+    else if (k === 'arrowleft' || k === 'arrowright')
+      turn(senses[(i + (k === 'arrowleft' ? -1 : 1) + senses.length) % senses.length])
+    else if (k === 'arrowup' || k === 'arrowdown') feel(stepHand(s, k === 'arrowup' ? 1 : -1))
+    else if (/^[1-5]$/.test(k)) turn(senses[Number(k) - 1])
+    else if (k === 'a') wander()
+    else return
+    e.preventDefault()
+    e.stopPropagation()
+  }
+  return (
+    <div
+      className={'inc' + (bare ? ' inc-bare' : '')}
+      ref={box}
+      tabIndex={-1}
+      role="main"
+      aria-label="Inhabit"
+      onKeyDown={key}
+      style={{ '--inc-accent': hues[sense] } as CSSProperties}
+    >
+      <Retina
+        scene={s}
+        press={(slot) => (bare ? seeLess() : feel(slot))}
+        pulse={pulse}
+        measure={size}
+        whole={whole}
+      />
+      <div className="inc-top">
+        {!bare && (
+          <button className="inc-mark" onClick={() => open('become')} title="Back to Desire [Esc]">
+            <ArrowLeft size={18} /> Manifold
+          </button>
+        )}
+        {!bare && (
+          <div className="inc-status">
+            <i />
+            {linked ? 'Within' : 'Witness'} · {b.vital.total} / {hands.length || '—'} in reach
+          </div>
+        )}
+        <div className="inc-tools">
+          {active && (
+            <button
+              onClick={m.stopAll}
+              aria-label="Stop all work"
+              title="Stop all work [Shift + X]"
+              className="inc-stop"
+            >
+              <Square size={15} />
+            </button>
+          )}
+          {!bare && <DreamDoor place="become" />}
+          {!bare && (
+            <button
+              aria-label="Controls"
+              aria-expanded={guide}
+              onClick={() => teach(!guide)}
+              title="Controls [?]"
+            >
+              ?
+            </button>
+          )}
+          <button aria-label={bare ? 'Show controls' : 'Hide controls'} title="Focus [F]" onClick={seeLess}>
+            {bare ? <Eye size={18} /> : <EyeOff size={18} />}
+          </button>
+          <button onClick={toggleSound} title="Sound [M]" aria-label="Sound" aria-pressed={reading}>
+            {reading ? <Volume2 size={19} /> : <VolumeX size={19} />}
+          </button>
+        </div>
+      </div>
+      {!bare && (
+        <div className="inc-bottom">
+          <div className="inc-present">
+            <button aria-label="Previous bearing" onClick={() => feel(stepHand(s, -1))}>
+              <ChevronLeft />
+            </button>
+            <div role="status" aria-live="polite" aria-atomic="true">
+              <span>{lead}</span>
+              <h1>{title}</h1>
+              <p>{words}</p>
+            </div>
+            <button aria-label="Next bearing" onClick={() => feel(stepHand(s, 1))}>
+              <ChevronRight />
+            </button>
+          </div>
+          <div className="inc-track" role="group" aria-label="Senses">
+            {senses.map((v, i) => (
+              <button
+                key={v}
+                aria-pressed={sense === v}
+                onClick={() => turn(v)}
+                title={titles[v] + ' [' + (i + 1) + ']'}
+              >
+                <i />
+                {titles[v]}
+              </button>
+            ))}
+          </div>
+          <div className="inc-controls">
+            <button
+              className={'inc-listen' + (reading ? '' : ' first')}
+              onClick={() => {
+                if (!reading) whole()
+                else h.scanAll()
+              }}
+              title={reading ? 'Hear all hands [Shift + L]' : 'Listen [Space]'}
+            >
+              {taking ? <Square size={15} /> : reading ? <ScanLine size={17} /> : <AudioLines size={17} />}
+              {taking ? 'End scan' : reading ? 'Every hand' : 'Listen'}
+            </button>
+            <button
+              onClick={wander}
+              aria-label="Drift"
+              aria-pressed={gliding}
+              title="Drift through the senses [A]"
+            >
+              {gliding ? <Pause size={15} /> : <Play size={15} />}Drift
+            </button>
+            {gliding && (
+              <button
+                className="inc-pace"
+                onClick={() => speed(clocks[(clocks.indexOf(pace) + 1) % clocks.length])}
+                aria-label="Drift speed"
+              >
+                {pace}×
+              </button>
+            )}
+            <button onClick={() => open(go)} className="inc-go">
+              {action}
+              <ArrowUpRight size={15} />
+            </button>
+          </div>
+        </div>
+      )}
+      {!bare && !guide && (!seenHint || hint) && (
+        <div className="inc-hint">{hint || 'Touch a hand or press the center'}</div>
+      )}
+      {guide && !bare && (
+        <section aria-label="Listening controls" className="inc-help">
+          <h2>One attention.</h2>
+          <p>Touch a hand to feel it against the whole. The hollow ring holds the place beyond the last one.</p>
+          <p>
+            <b>← →</b> Move between senses. <b>↑ ↓</b> Follow the rim.
+          </p>
+          <p>
+            <b>Space</b> Feel the center. <b>Shift + L</b> Hear every hand.
+          </p>
+          <p>
+            <b>A</b> Drift between senses. <b>F</b> Let the words go. <b>M</b> Mute.
+          </p>
+          <p>
+            <b>V</b> Hear each shift of attention in a local English voice until I mute or leave.
+          </p>
+          <p>
+            Public readings can show a powered rig. Only my own hands can tell me exactly what they’re working on.
+          </p>
+          <button className="inc-voice" aria-pressed={naming} onClick={voice}>
+            {naming ? 'Rest the voice' : 'Hear my thoughts'}
+          </button>
+          <button
+            onClick={() => {
+              teach(false)
+              box.current?.focus()
+            }}
+          >
+            Return
+          </button>
+        </section>
+      )}
+      {message && (
+        <div className="inc-message" role="status">
+          {message}
+        </div>
+      )}
+    </div>
+  )
+}

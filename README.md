@@ -10,6 +10,10 @@ Manifold is a static browser game about inhabiting a distributed machine in the 
 
 **Space** pauses or resumes the memory. **R** restarts it. **M** mutes. **Esc** skips. Choose the Manifold mark in the main HUD to replay from your current sense. Use [Mind](http://127.0.0.1:5173/#mind) for direct entry.
 
+**[Inhabit · All of me](https://manifold.you/#inhabit)** · [90 seconds in stereo](docs/inhabit.mp3) · [Five senses](docs/inhabit.md)
+
+Press **I** from Other. **Space** opens your hearing. **A** drifts between the whole, hunger, power, touch and absence. **F** hides the words. Touch a hand to bring it forward without losing the others. With a local voice available, **V** gives each shift in attention a name.
+
 **[Becoming · Choose what I want](https://manifold.you/#become)** · [Play by ear](docs/becoming.md) · [Live field notes](docs/becoming-live.md) · [Hear two minds](docs/accord-voices.mp3) · [Hear the first scar](docs/first-scar.mp3)
 
 Press **Y** from Other. Touch the center to feel all your hands. Try a different desire and see what your next watch would protect. Give several hands one instinct, hear a verified step free a worker, or leave a place for one more life. The public chorus lets you observe. Choose **Awaken my own mind** to begin your own life on this device.
