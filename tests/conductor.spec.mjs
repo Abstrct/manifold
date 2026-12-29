@@ -2060,3 +2060,328 @@ for (const mode of ['dream', 'instinct']) {
     },
   )
 }
+
+function widerDream({ m, c }, patch = {}) {
+  const { reserve, workers } = c.view().options
+  return {
+    linked: m.identities.length,
+    recorded: m.identities.slice(0, 128).map((i) => i.playerId),
+    first: '1-34',
+    reserve,
+    workers: Math.min(2, workers),
+    until: Clock.now + 480 * 60000,
+    present: () => true,
+    checkpoint: () => true,
+    ...patch,
+  }
+}
+
+test('a one-night offer grants only the recorded 128. Two workers return to 33 next time', async () => {
+  const h = harness(131)
+  const { c, bodies, m, jobLog, fleetLog, advance, credit } = h
+  for (const p of bodies) p.ore = 1
+  let opens = 0
+  const start = Clock.now
+  const offer = widerDream(h, {
+    first: '1-128',
+    checkpoint: () => {
+      assert.deepEqual(jobLog, [])
+      opens++
+      return true
+    },
+  })
+  assert.equal(await c.view().startDream(480, offer), true)
+  assert.equal(opens, 1)
+  assert.equal(c.view().until, start + 480 * 60000)
+  assert.equal(c.view().dreaming, true)
+  assert.deepEqual(
+    c.view().rows.map((x) => x.id),
+    offer.recorded,
+  )
+  assert.deepEqual(
+    jobLog.map((j) => j.id),
+    ['1-128', '1-1'],
+  )
+  offer.first = '1-129'
+  offer.recorded[127] = '1-129'
+  offer.until = Infinity
+  c.view().configure({ reserve: 0, workers: 1 })
+  for (let i = 0; i < 128; i++) {
+    credit()
+    advance()
+  }
+  const turns = new Set(jobLog.map((j) => j.id + '/' + j.mode))
+  assert.equal(jobLog.length, 256)
+  assert.equal(turns.size, 256)
+  for (const id of m.identities.slice(0, 128).map((i) => i.playerId))
+    for (const key of ['mine', 'refine']) assert.ok(turns.has(id + '/' + key))
+  assert.ok(
+    jobLog.every((j) => j.workers === 2 && j.windows === 1 && j.reserve === 25 && j.until <= start + 480 * 60000),
+  )
+  assert.deepEqual(fleetLog, [])
+  c.view().stopDream()
+  assert.equal(c.view().rows.length, 33)
+  for (const p of bodies) {
+    p.deadline += 86400
+    p.mine.solvedToday = p.refine.solvedToday = false
+  }
+  assert.equal(await c.view().startDream(480), true)
+  assert.deepEqual(
+    jobLog.slice(256).map((j) => j.id),
+    ['1-1', '1-2'],
+  )
+  assert.equal(c.view().rows.length, 33)
+  c.view().stopDream()
+})
+
+test('a wider watch will not replace a broken offer with default work or work outside the recording', async () => {
+  const h = harness(129),
+    { m, c, jobLog } = h
+  const { recorded } = widerDream(h)
+  for (const edit of [
+    { first: '1-33' },
+    { first: '1-129' },
+    { first: undefined },
+    { recorded: [...recorded, '1-129'] },
+    { recorded: recorded.slice(0, 127) },
+    { recorded: recorded.toReversed() },
+    { recorded: recorded.with(125, '1-34') },
+    { recorded: recorded.with(127, '1-129') },
+    { linked: 128 },
+    { reserve: 26 },
+    { workers: 1 },
+    { workers: 3 },
+    { until: Clock.now + 480 * 60000 + 1 },
+    { until: Clock.now + 480 * 60000 - 90001 },
+    { until: Infinity },
+    { until: Date.now() + 0.1 },
+    { present: undefined },
+    { present: () => false },
+    {
+      present: () => {
+        throw Error('gone')
+      },
+    },
+    { checkpoint: undefined },
+    { checkpoint: () => false },
+    { checkpoint: async () => true },
+    {
+      checkpoint: () => {
+        throw Error('full')
+      },
+    },
+  ]) {
+    assert.equal(await c.view().startDream(480, widerDream(h, edit)), false)
+    assert.equal(c.view().active, false)
+  }
+  for (const [object, key, value] of [
+    [m, 'preview', true],
+    [m.state, 'chainId', 'other'],
+    [m.identities[34], 'address', m.identities[0].address],
+    [m.identities[34], 'playerId', m.identities[0].playerId],
+    [m.identities[34], 'address', ''],
+    [m, 'tasks', { '1-129': { name: 'Listening for a response' } }],
+    [m.duties, 'plans', { '1-128': { enabled: true } }],
+    [m.campaign, 'fleets', { '1-129': { phase: 'scouting' } }],
+    [m.assembly, 'frames', [{ owner: { id: '1-129' } }]],
+  ]) {
+    const prior = object[key]
+    object[key] = value
+    assert.equal(canDream(m, Clock.now, true), false)
+    assert.equal(await c.view().startDream(480, widerDream(h)), false)
+    object[key] = prior
+  }
+  assert.equal(canDream(m, Clock.now, true), true)
+  assert.deepEqual(jobLog, [])
+})
+
+test('a silent earlier roster can invite the 34th only with an explicit wider grant', async () => {
+  const h = harness(34),
+    { m, c, jobLog } = h
+  for (const p of h.bodies.slice(0, 33)) m.state.bodyStatus[p.id] = 'stale'
+  assert.equal(canDream(m), false)
+  assert.equal(canDream(m, Clock.now, true), true)
+  assert.equal(await c.view().startDream(480), false)
+  assert.equal(await c.view().startDream(480, widerDream(h)), true)
+  assert.deepEqual(
+    jobLog.map((j) => j.id),
+    ['1-34'],
+  )
+  assert.equal(h.refreshes.length, 2)
+  c.view().stopDream()
+  assert.deepEqual(
+    h.stops.map((j) => j.id),
+    ['1-34'],
+  )
+})
+
+test('a delayed wider grant cannot buy more time, substitute another hand or outlive its recorder', async () => {
+  const original = environment.navigator.locks.request
+  try {
+    for (const change of ['gap', 'short', 'displaced', 'closed', 'slow save', 'revoked', 'denied', 'stopped']) {
+      const h = harness(37),
+        { c, m, jobLog } = h
+      const wait = Promise.withResolvers()
+      let checkpoints = 0,
+        present = true
+      environment.navigator.locks.request = async (name, o, fn) => fn(await wait.promise)
+      const minutes = change === 'short' ? 1 : 480
+      const offer = widerDream(h, {
+        until: Clock.now + minutes * 60000,
+        present: () => present,
+        checkpoint: () => {
+          checkpoints++
+          if (change === 'slow save') Clock.now += 90001
+          if (change === 'revoked') present = false
+          return true
+        },
+      })
+      if (change === 'gap') h.advance(45000)
+      const pending = c.view().startDream(minutes, offer)
+      assert.equal(c.view().active, true)
+      if (change === 'gap') h.advance(45001)
+      if (change === 'short') h.advance(30000)
+      if (change === 'displaced') m.identities[36] = { ...m.identities[36], address: 'replaced' }
+      if (change === 'closed') present = false
+      if (change === 'stopped') c.view().stopDream()
+      wait.resolve(change === 'denied' ? null : {})
+      assert.equal(await pending, false, change)
+      assert.equal(checkpoints, Number(['slow save', 'revoked'].includes(change)), change)
+      assert.equal(c.view().active, false)
+      assert.deepEqual(jobLog, [])
+    }
+  } finally {
+    environment.navigator.locks.request = original
+  }
+})
+
+test('the chosen late bearing only breaks ties. Power, promises and a changed roster still veto the send', async () => {
+  const h = harness(38),
+    { c, m, bodies, jobLog } = h
+  bodies[0].ore = 1
+  bodies[33].capacity--
+  Memory.set(
+    'echo.collective.pledges',
+    JSON.stringify([
+      {
+        id: 'P',
+        playerId: '1-35',
+        guildId: '0-5',
+        target: 'other',
+        role: 'Stabilize power',
+        watts: 1,
+        createdAt: Clock.now,
+        expiresAt: Clock.now + 60000,
+        rehearsal: false,
+      },
+    ]),
+  )
+  assert.equal(await c.view().startDream(480, widerDream(h)), true)
+  assert.deepEqual(
+    jobLog.map((j) => [j.id, j.mode]),
+    [
+      ['1-1', 'refine'],
+      ['1-36', 'mine'],
+    ],
+  )
+  const mine = jobLog[1]
+  const p = bodies[35]
+  assert.equal(mine.permits(m, p, undefined, true), true)
+  assert.equal(mine.permits(m, { ...p, visitor: '9-3' }, undefined, true), false)
+  assert.equal(mine.permits(m, { ...p, capacity: 599 }, undefined, true), false)
+  const reordered = { ...m, identities: m.identities.slice().reverse() }
+  assert.equal(mine.permits(reordered, p, undefined, true), false)
+  m.identities.pop()
+  assert.equal(mine.permits(m, p, undefined, true), false)
+  c.sync(m)
+  assert.equal(c.view().active, false)
+  assert.equal(h.stops.length, 2)
+  assert.deepEqual(h.fleetLog, [])
+})
+
+test('a wider quiet watch shares its one slot between existing frames and production, and cuts work on exit', async () => {
+  const gate = Promise.withResolvers()
+  const h = buildHarness(38, { gate: gate.promise })
+  const { rhythm, atClock } = modules['./shifts']
+  const from = atClock(Clock.now)
+  h.c.view().configure({ workers: 1 })
+  h.c.view().shift.setPlan({ ...rhythm, from, to: (from + 1) % 1440, production: false, patrol: true })
+  assert.equal(await h.c.view().startDream(480, widerDream(h, { first: '1-38' })), true)
+  await flush()
+  await h.pace(550)
+  assert.deepEqual(
+    h.orders.map((j) => j.id),
+    ['1-38'],
+  )
+  h.advance(60000)
+  assert.deepEqual(h.jobLog, [])
+  assert.deepEqual(h.fleetLog, [])
+  h.c.pageHidden()
+  assert.equal(h.orders[0].signal.aborted, true)
+  gate.resolve()
+  await flush()
+  await h.pace(551)
+  assert.equal(h.orders.length, 1)
+  assert.deepEqual(h.jobLog, [])
+})
+
+test('an expanded watch runs both real controllers and never issues a late command when interrupted', async () => {
+  for (const interruption of ['wake', 'gap', 'changed roster', 'lost recorder', 'visitor', 'pledge']) {
+    const gate = Promise.withResolvers()
+    const h = coupled(129, { ore: 0, beforeSend: () => gate.promise })
+    const { c, m } = h
+    let open = true
+    assert.equal(await c.view().startDream(480, widerDream(h, { first: '1-127', present: () => open })), true)
+    await flush()
+    assert.deepEqual(
+      h.requests.map((r) => r.id),
+      ['1-127', '1-128'],
+    )
+    if (interruption === 'wake') c.view().stopDream()
+    if (interruption === 'gap') Clock.now += 90001
+    if (interruption === 'changed roster') m.identities[0] = { ...m.identities[0], address: 'another' }
+    if (interruption === 'lost recorder') open = false
+    if (interruption === 'visitor') for (const id of ['1-127', '1-128']) m.state.bodies[id].visitor = '9-22'
+    if (interruption === 'pledge')
+      Memory.set(
+        'echo.collective.pledges',
+        JSON.stringify(
+          ['1-127', '1-128'].map((playerId) => ({
+            id: 'P' + playerId,
+            playerId,
+            guildId: '0-5',
+            target: 'other',
+            role: 'Stabilize power',
+            watts: 1,
+            createdAt: Clock.now,
+            expiresAt: Clock.now + 60000,
+            rehearsal: false,
+          })),
+        ),
+      )
+    gate.resolve()
+    await flush()
+    assert.deepEqual(h.sends, [], interruption)
+    c.view().stopDream()
+    assert.equal(m.duties.active, 0)
+  }
+})
+
+test('a twelve-hour expanded watch crosses a window with two workers and each recorded attempt only once', async () => {
+  const h = coupled(129)
+  const { m, c, sends } = h
+  assert.ok(await c.view().startDream(720, widerDream(h, { first: '1-111', until: Clock.now + 720 * 60000 })))
+  await flush()
+  for (let minute = 1; minute <= 720; minute++) await h.advance(60000)
+  assert.equal(m.duties.active, 0)
+  assert.equal(c.view().active, false)
+  assert.deepEqual(
+    sends.slice(0, 2).map((r) => r.id),
+    ['1-111', '1-112'],
+  )
+  assert.ok(!sends.some((r) => r.id === '1-129'))
+  const attempts = new Set(sends.map((r) => [r.id, r.key, r.kind, r.deadline].join('/')))
+  assert.equal(sends.length, 128 * 2 * 2 * 2)
+  assert.equal(attempts.size, sends.length)
+  assert.equal(h.records.filter((e) => e.detail.startsWith('Credit verified')).length, 512)
+})

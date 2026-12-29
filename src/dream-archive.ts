@@ -134,24 +134,64 @@ function writeHistory(id: string, records: DreamLog[]) {
 export function saveNight(id: string, log: DreamLog, rotate = false): boolean {
   if (!id || log.public !== (id === 'public') || (!log.public && !log.hands.some((h) => h.playerId === id)))
     return false
+  const expanded = log.rotation?.extraFirst === undefined ? undefined : log.rotation
+  let previousHistory: string | null | undefined
   try {
+    if (expanded) {
+      // Work in later hands depends on a recoverable record. If another
+      // writer or a clear has displaced this one, do not write over it.
+      if (restore(log, id)?.rotation?.extraFirst !== expanded.extraFirst) return false
+      if (!rotate) {
+        const head = restore(get(primary(id)), id)
+        const previous = head?.rotation
+        if (
+          head?.started !== log.started ||
+          head.until !== log.until ||
+          head.ended !== undefined ||
+          head.last > log.last ||
+          !previous ||
+          previous.extraFirst !== expanded.extraFirst ||
+          previous.linked !== expanded.linked ||
+          previous.workers !== expanded.workers ||
+          previous.slots.some((slot, i) => slot !== expanded.slots[i]) ||
+          head.hands.some(
+            (hand, i) => hand.playerId !== log.hands[i]?.playerId || hand.slot !== log.hands[i].slot,
+          )
+        )
+          return false
+      }
+    }
     if (rotate) {
       const priorRaw = get(primary(id))
       const prior = restore(priorRaw, id)
       // A malformed or newer recording must survive a failed recovery.
       // Keep a new watch in memory if no safe rotation is possible.
       if (priorRaw !== null && !prior) return false
+      if (expanded && prior?.started === log.started) return false
       if (prior && prior.started !== log.started) {
         const closed = prior.ended === undefined ? endDream(prior, prior.last, true) : prior
         const raw = get(archive(id))
         const old = history(id, raw)
         if (raw !== null && (!Array.isArray(raw) || raw.length !== old.length)) return false
+        if (expanded) {
+          if (old.some((n) => n.started === log.started)) return false
+          previousHistory = localStorage.getItem(archive(id))
+        }
         if (!writeHistory(id, unique([...old, closed]))) return false
       }
     }
     localStorage.setItem(primary(id), JSON.stringify(log))
     return true
   } catch {
+    // The archive may already have been trimmed under its normal budget
+    // before a full device refused the new head. Preserve the old library.
+    if (previousHistory !== undefined)
+      try {
+        if (previousHistory === null) localStorage.removeItem(archive(id))
+        else localStorage.setItem(archive(id), previousHistory)
+      } catch {
+        /* Storage itself may no longer be writable. */
+      }
     return false
   }
 }

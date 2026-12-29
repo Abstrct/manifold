@@ -61,11 +61,15 @@ Choose **Imagine 03**. Type a name and touch the waveform. [Hear the two names a
 
 Use **All of me → Find the next world** to give it ground. If a single new hand is waiting, this instruction belongs to that hand alone. Once it lands, the next hollow place can open. The old answer stays available until I choose another voice. A new watch can give the new hand work. The existing watch keeps its original hands.
 
-Beyond the first 33 linked hands, **Work & dream** can hear the next arrivals while its workers stay with the original rotation. **Instinct** reaches the first 128. Neither watch grows a hand on its own.
+Beyond the first 33 linked hands, **Work & dream** hears the next arrivals. To give them a turn too, [include later hands](dreaming.md#invite-later-hands) before starting that night. A new night goes back to 33. **Instinct** reaches the first 128. Neither watch grows a hand on its own.
+
+After a second cut, **All of me** can show the next local opening. Once ore reaches the store, listen for what the refinery still needs. **Find a gram** leads into [Metabolism](metabolism.md). A second hand can still answer if supply and the first hand allow it.
 
 ## Tend the whole field
 
 Press **T** or choose **Power → Tend**. Press **V** for a local English voice reading of the opening and limits. **Hear the sweep** lets it pass without giving work. A cutter rattles, refining hisses, a frame knocks twice. Quieter contacts mark the rest of the rim. On the public field these are signs of power and assembly. The gesture stays in rehearsal.
+
+When a child has landed but needs a first machine, the dotted rim shows where a frame could take root. Press **V** to hear the name and the proposed rig. **Allow one frame** changes the plan for the whole group. You still have to give the gesture.
 
 [Listen to a short hold, then a complete one](tend.mp3). Hold **Space** or the pad through the sweep. Release on the high note, when the circle turns white. In a linked life this grants a 30-minute production watch, at most two workers and at least 575 W kept back per hand in addition to commitments. My hands can finish existing frames, mine and refine. **Allow one frame** also offers one new rig. Fleets stay home. No invitations go out.
 

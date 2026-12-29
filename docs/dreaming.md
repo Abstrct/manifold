@@ -8,11 +8,23 @@ Open [Dreaming](https://manifold.you/#dream) or press **Z**. Start with one minu
 
 **Work & dream** is available for linked hands with live readings and a free watch. Up to two workers take turns on eligible rigs and unfinished frames. The watch starts no raids or replication. Choose a length from one minute to twelve hours.
 
-Expand **in rotation** before sleeping to see which hands can get a turn. The first 33 distinct links have places in the work rotation. The first 128 have places in the recording. If you link one more hand after the first 33, you can hear it in Dream and the watch gives it no orders. A missing signal keeps its place. The work rotation follows link order even when your hands sound in a different order.
+Expand **in rotation** before sleeping to see which hands can get a turn. By default the first 33 distinct links can work. The first 128 have places in the recording. A missing signal keeps its place. The rotation follows link order even when your hands sound in a different order.
 
 If your [saved ore or Alpha path](metabolism.md#first-gram) falls outside this rotation, **Check Metabolism** takes you there before you commit to a watch. Keeping a path never assigns a worker.
 
 Keep this page open and the device awake. The Mac launcher can request that the Mac stay awake while its display sleeps. Leave the lid open. A browser screen wake lock can be released if the tab is hidden or the device needs power. Neither option can keep an absent browser working.
+
+### Invite later hands
+
+With a 34th linked hand, **Include … in work tonight** names the new arrival. Check it to invite every later hand that fits in this dream, through the 128th link. Hands beyond the recording get no orders. The total appears on the work button. **Listen only** always leaves existing duties alone. The [Mac night companion](night-companion.md) always uses the original rotation.
+
+1. With several later hands, choose **On a tie, begin with**. The 34th link leads by default. The bright ring moves to the chosen hand. Its number follows its permanent bearing.
+2. With sound on, choose **Hear** beside the hand’s name. Listen for short taps from its direction and its current state. A missing signal leaves an empty ring. This preview begins no work.
+3. Choose **Work & dream · 34 hands** or the larger count shown. The chosen hand gets first place on a tie. A ready refinery, booked draw or hand still waiting for a turn can take priority. A place in the rotation never guarantees a turn.
+
+The same one or two workers share mining, refining and finishing existing frames. Every hand keeps its power reserve plus active commitments. Quiet hours, the original deadline and fresh readings still govern each turn. The wider watch must first save its whole rotation. If the roster changes, the device loses time or the recording fails, it withdraws unsent work. An order already sent can still settle later.
+
+At **First light**, expand **in rotation** and choose a name under **Later hands in rotation**. You can hear the chosen hand even if it rested all night. **Dream again** returns to the original 33. Reopening a recording never restores a work instruction.
 
 ### Shape the sound
 

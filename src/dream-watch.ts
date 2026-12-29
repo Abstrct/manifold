@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { DreamReach } from './conductor'
 import { beginDream, endDream, observeDream, shortDreamChecks, DREAM_GAP_MS, type DreamLog } from './dream-log'
 import { sound } from './hearing'
 import { useMind } from './model'
@@ -186,7 +187,7 @@ export function useDreamWatch() {
     }
   }
 
-  function finish(broken = false) {
+  function finish(broken = false, displaced = false) {
     generation.current++
     setPending(false)
     const before = active.current
@@ -204,7 +205,8 @@ export function useDreamWatch() {
           : observeDream(before, mind, now)
       const result = endDream(last, Math.min(now, before.until), broken || missed)
       sound.dream([])
-      const ok = store(result)
+      const ok = !displaced && store(result)
+      if (displaced) setVolatile(true)
       unsaved.current = ok ? null : result
       remember((prior) => combine(ok ? readNights(mind) : prior, result))
       setLog(result)
@@ -214,9 +216,15 @@ export function useDreamWatch() {
     writing.current = ''
   }
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     void reload()
     function sync(e: StorageEvent) {
+      // The recording lock excludes cooperative writers. An external
+      // replacement or clear must never be repaired by writing over it.
+      if (active.current?.rotation?.extraFirst !== undefined && isNightKey(writing.current, e.key)) {
+        report('This memory changed elsewhere. I let go of unsent work. Only this page has the ending.')
+        return finish(true, true)
+      }
       if (!dreamRoots(latest.current).some((root) => isNightKey(root, e.key))) return
       void reload()
     }
@@ -246,7 +254,12 @@ export function useDreamWatch() {
     if (prev.working && !mind.conductor.dreaming) return finish(true)
     const next = observeDream(prev, mind, now)
     active.current = next
-    if (next.moments !== prev.moments || now - checkpoint.current >= 15000) store(next)
+    if (next.moments !== prev.moments || now - checkpoint.current >= 15000) {
+      if (!store(next) && next.rotation?.extraFirst !== undefined) {
+        report('I lost room for this memory. I withdrew unsent work.')
+        return finish(true)
+      }
+    }
     setLog(next)
   }
   const running = !!log && !log.ended
@@ -277,7 +290,7 @@ export function useDreamWatch() {
     if (running) readField()
   }, [running, tasks, m.memories, m.chronicle.records[0]?.id, m.state.height, m.conductor.dreaming])
 
-  function begin(minutes: number, work: boolean) {
+  function begin(minutes: number, work: boolean, first?: string) {
     if (
       !id ||
       pending ||
@@ -291,30 +304,105 @@ export function useDreamWatch() {
     const token = ++generation.current
     const now = Date.now(),
       until = now + minutes * 60000
+    // In a wider dream the hands shown at the gesture are the only hands
+    // we may admit. Never resolve the selection from a later roster.
+    const mind = latest.current
+    const wide = work && first !== undefined ? beginDream(mind, now, until, true, first) : undefined
+    const bound = wide
+      ? mind.identities.map((i, slot) => {
+          const p = slot < wide.hands.length ? mind.state.bodies[i.playerId] : undefined
+          return { id: i.playerId, address: i.address, world: p?.planetId, fleet: p?.fleetId }
+        })
+      : []
+    const reserve = wide ? mind.conductor.options.reserve : 0
+    const atGesture = wide ? mind.conductor.current().generation : undefined
     writing.current = id
     report('')
     setPending(true)
     function fail(reason: string) {
       if (token !== generation.current) return
-      finish()
+      finish(!!active.current)
       report(reason)
     }
     async function enter() {
       if (token !== generation.current) return
-      const initial = beginDream(latest.current, now, until, work)
+      const initial = wide ?? beginDream(latest.current, now, until, work)
       if (!initial.hands.length || Date.now() >= until || Date.now() - now > DREAM_GAP_MS)
         return fail('I lost the signal. Wait for a hand to answer.')
       if (work) {
+        let offer: DreamReach | undefined
+        let failedSave = false
+        if (wide) {
+          const plan = wide.rotation
+          const watch = latest.current.conductor.current()
+          if (!plan || plan.extraFirst === undefined || !first || watch.active || watch.generation !== atGesture)
+            return fail('I lost the work rotation. Check the hands and try again.')
+          const bySlot = new Map(wide.hands.map((h) => [h.slot, h.playerId]))
+          let saved = false
+          const present = () => {
+            const current = latest.current
+            const reading = active.current,
+              at = Date.now()
+            if (
+              saved &&
+              (reading?.started !== wide.started || at < reading.last || at - reading.last > DREAM_GAP_MS)
+            )
+              return false
+            return (
+              generation.current === token &&
+              requested.current &&
+              writing.current === id &&
+              !current.preview &&
+              current.identities.length === bound.length &&
+              bound.every((h, i) => {
+                if (current.identities[i]?.playerId !== h.id || current.identities[i].address !== h.address)
+                  return false
+                // Bind any known home across the two locks. After grant
+                // the conductor enforces world and machine changes per seat.
+                if (saved || !h.world) return true
+                const p = current.state.bodies[h.id]
+                return p?.planetId === h.world && p.fleetId === h.fleet
+              })
+            )
+          }
+          offer = {
+            linked: plan.linked,
+            recorded: plan.slots.map((slot) => bySlot.get(slot)!),
+            first,
+            workers: plan.workers,
+            reserve,
+            until,
+            present,
+            checkpoint: () => {
+              if (saved || !present() || active.current) return false
+              checkpoint.current = 0
+              if (!store(wide)) {
+                failedSave = true
+                return false
+              }
+              active.current = wide
+              saved = true
+              return true
+            },
+          }
+        }
         requested.current = true
-        const granted = await latest.current.conductor.startDream(minutes)
+        const controller = latest.current.conductor
+        const granted = await (offer ? controller.startDream(minutes, offer) : controller.startDream(minutes))
         if (token !== generation.current) return
-        if (!granted || Date.now() >= until)
+        if (failedSave) {
+          setVolatile(!!unsaved.current)
+          return fail('I couldn’t save the full rotation. No work began.')
+        }
+        if (!granted || Date.now() >= until || (wide && active.current !== wide))
           return fail('I couldn’t gather my hands. Check the other watches and try again.')
       }
       latest.current.watchUntil(until)
       active.current = initial
-      checkpoint.current = 0
-      store(initial)
+      if (!wide) {
+        checkpoint.current = 0
+        store(initial)
+      }
       setLog(initial)
       setPending(false)
       await new Promise<void>((done) => {
@@ -345,6 +433,7 @@ export function useDreamWatch() {
     review: (record: DreamLog = saved) => {
       const current = nights.find((n) => n.started === record?.started)
       if (current?.ended !== undefined && !writing.current) {
+        report('')
         heard(current)
         setLog(current)
       }

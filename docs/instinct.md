@@ -1,6 +1,6 @@
 # Instinct
 
-One decision lets a group of hands share a short watch. Choose a first priority, set the power each hand must keep and decide whether to allow new frames, resting a rig or patrols. These permissions end together. Dream and ordinary Chorus retain their own rules and their 33-hand limit.
+One decision lets a group of hands share a short watch. Choose a first priority, set the power each hand must keep and decide whether to allow new frames, resting a rig or patrols. These permissions end together. Ordinary Chorus keeps its 33-hand limit. Dream starts with the same 33 by default.
 
 ## What a watch can change
 
@@ -45,7 +45,7 @@ Production, assembly, reserve recovery and patrols check their authority again a
 
 ## A production Dream
 
-Dream keeps the first 33 linked hands, at most two workers and a limit of 12 hours. It may finish an existing eligible frame. It cannot start new frames, release a booking or patrol. A long extraction can occupy a worker for over an hour. Its place opens after a verified result or when the work stops. Other ready hands wait their turn.
+Dream keeps the first 33 linked hands by default. In Dreaming you can [invite later hands](dreaming.md#invite-later-hands) through the 128th link for one watch. Both rotations have at most two workers and a limit of 12 hours. Dream may finish an existing eligible frame. It cannot start new frames, release a booking or patrol. A long extraction can occupy a worker for over an hour. Its place opens after a verified result or when the work stops. Other ready hands wait their turn.
 
 Dream and Instinct accept only the booking held at assignment or one verified after this turn's own activation. A withdrawn booking cannot be reactivated during that turn. A replacement booking belongs to someone else. Immediately before sending, production checks the higher of the displayed and most recently stored reserve commitments, plus the full 500 W for any new booking. New rig work needs more than 30 seconds of the production window. Even a delayed result has to arrive before the final five seconds and before the watch ends.
 
@@ -53,7 +53,7 @@ Dream and Instinct accept only the booking held at assignment or one verified af
 
 Run `node --test tests/conductor.spec.mjs tests/reach-order.spec.mjs tests/energy.spec.mjs tests/shifts.spec.mjs tests/campaign.spec.mjs`. Isolated clocks and service responses exercise a 128-hand rotation, both production paths, frame completion, rest, changed bookings, quiet hours, withdrawal, interrupted reads and unknown outcomes. The additional `node --test tests/orders.spec.mjs` check uses a temporary offline Chromium profile to expire an order during its last wait. These tests send no live orders.
 
-The coupled tests in `tests/conductor.spec.mjs` use both the actual scheduler and the production controller. A simulated twelve-hour Dream spans one rollover and verifies 132 distinct rig credits across 33 hands. Another case holds both workers for 65 simulated minutes, then checks that two more hands get a turn. These are controlled scenarios. The time to complete a real step varies.
+The coupled tests in `tests/conductor.spec.mjs` use both the actual scheduler and the production controller. Simulated twelve-hour Dreams span one rollover and verify 132 distinct rig credits across the original 33 hands or 512 across an expanded 128. The 129th hand gets no turn. Another case holds both workers for 65 simulated minutes, then checks that two more hands get a turn. These are controlled scenarios. The time to complete a real step varies.
 
 Run `node --test tests/conductor.spec.mjs tests/relay-cue.spec.mjs` for the handoff checks. These pair synthetic observations with the actual controllers and exercise the two spatial marks on a silent audio graph, including cancellation and duplicate suppression.
 

@@ -175,7 +175,7 @@ export default function SecondName({
             {opening.family.length >= 33 && opening.family.length < 128 && (
               <>
                 <br />
-                Beyond 33, this hand can work in Instinct. Dream will listen only.
+                Beyond 33, this hand can work in Instinct or join a Dream when I include my later hands.
               </>
             )}
           </p>

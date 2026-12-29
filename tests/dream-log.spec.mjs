@@ -614,3 +614,141 @@ test('a long run of power readings preserves actual credit, danger and the newes
   assert.ok(restored.moments.some((m) => m.kind === 'mine'))
   assert.equal(restored.moments.at(-1).at, log.last)
 })
+
+test('a wide rotation saves the later hand’s true bearing alongside earlier work and the untouched older night', () => {
+  const field = load('perception'),
+    record = load('dream-log', field)
+  const m = largeMind(144, 4)
+  const ids = m.identities.map((h) => h.playerId)
+  // The 128th link owns the very first audible bearing.
+  field.reserveSlots(ids.slice(0, 128).reverse())
+  const last = ids[127],
+    first = ids[0]
+  const { raw, readNights, saveNight, unfinishedNight } = archive()
+  const earlier = record.endDream(record.beginDream(m, 500, 60000, true), 800)
+  assert.ok(saveNight(first, earlier, true))
+  let log = record.beginDream(m, 1000, 61000, true, last)
+  assert.deepEqual(log.rotation, {
+    linked: 144,
+    slots: Array.from({ length: 128 }, (_, i) => 127 - i),
+    workers: 2,
+    extraFirst: 0,
+  })
+  assert.deepEqual(
+    log.hands.map((h) => h.playerId),
+    ids.slice(0, 128).reverse(),
+  )
+  assert.ok(saveNight(first, log, true))
+  const asked = new Set()
+  assert.deepEqual(record.shortDreamChecks(log, asked, 15999), [])
+  assert.deepEqual(record.shortDreamChecks(log, asked, 16000), [last, first])
+  assert.deepEqual(record.shortDreamChecks(log, asked, 16000), [])
+  assert.deepEqual(record.shortDreamChecks(log, asked, 18000), ids.slice(1, 3))
+  assert.deepEqual(record.shortDreamChecks(unfinishedNight(m), new Set(), 20000), [])
+  assert.deepEqual(unfinishedNight(m).rotation, log.rotation)
+  assert.deepEqual(readNights(m), [earlier])
+  m.tasks[last] = { name: 'Extracting ore' }
+  m.tasks[ids[128]] = { name: 'Refining ore' }
+  m.conductor.dreaming = true
+  m.conductor.rows = ids.slice(0, 128).map((id) => ({ id, phase: 'ready', eligible: 'mine', fresh: true }))
+  assert.deepEqual(record.dreamRotation(m, log.hands, true, last), log.rotation)
+  log = record.observeDream(log, m, 2000)
+  assert.equal(dreamSummary(log).starts, 1)
+  assert.equal(log.hands[0].totals.starts, 1)
+  assert.equal(log.hands.at(-1).evidence.waiting, 'mine')
+  assert.ok(saveNight(first, log))
+  const p = m.state.bodies[last]
+  delete m.tasks[last]
+  m.state.bodies[last] = { ...p, observedAt: 2500, mine: { ...p.mine, progress: 1, solvedToday: true } }
+  const ended = record.endDream(record.observeDream(log, m, 3000), 3000)
+  assert.ok(saveNight(first, ended))
+  assert.equal(dreamSummary(ended).mine, 1)
+  const serialized = raw.get('echo.dream.v1.' + first)
+  assert.ok(!serialized.includes('private') && !serialized.includes(ids[128]))
+  m.identities.reverse()
+  assert.deepEqual(readNights(m), [ended, earlier])
+  assert.equal(readNights(m)[0].hands[0].playerId, last)
+  assert.deepEqual(record.shortDreamChecks(readNights(m)[0], new Set(), 20000), [])
+  assert.deepEqual(record.restoreDream(JSON.parse(serialized)), ended)
+})
+
+test('expanded evidence requires an explicit later bearing, exact bounds and an intact roster', () => {
+  const m = largeMind(129),
+    ids = m.identities.map((i) => i.playerId)
+  for (const first of [ids[32], ids[128], '', null])
+    assert.equal(beginDream(m, 1000, 61000, true, first).rotation, undefined)
+  const listened = beginDream(m, 1000, 61000, false, ids[33])
+  assert.deepEqual(listened.rotation, { linked: 129, slots: [], workers: 0 })
+  const ended = endDream(beginDream(m, 1000, 61000, true, ids[33]), 2000)
+  const { rotation, ...rest } = ended
+  assert.ok(rotation)
+  assert.equal(rotation.extraFirst, rotation.slots[33])
+  for (const patch of [
+    { extraFirst: undefined },
+    { extraFirst: rotation.slots[0] },
+    { extraFirst: rotation.slots[32] },
+    { extraFirst: String(rotation.extraFirst) },
+    { extraFirst: null },
+    { extraFirst: 999999 },
+    { workers: 3 },
+    { linked: 127 },
+    { slots: rotation.slots.slice(0, 33) },
+    { slots: rotation.slots.slice(0, 127) },
+    { slots: [...rotation.slots, 8000] },
+    { slots: rotation.slots.with(126, rotation.extraFirst) },
+  ])
+    assert.deepEqual(restoreDream({ ...ended, rotation: { ...rotation, ...patch } }), rest)
+  m.identities.push(m.identities[0])
+  assert.equal(beginDream(m, 1000, 61000, true, ids[33]).rotation, undefined)
+  assert.deepEqual(restoreDream(ended), ended)
+})
+
+test('a refused expanded checkpoint preserves older history and never overwrites an absent or replaced recording', () => {
+  const m = largeMind(35),
+    owner = m.identities[0].playerId,
+    last = m.identities.at(-1).playerId
+  const primary = 'echo.dream.v1.' + owner,
+    past = 'echo.dream.archive.v1.' + owner
+  const raw = new Map()
+  let refuse = false
+  const { saveNight, readNights } = load('dream-archive', perception, recorder, {
+    getItem: (key) => raw.get(key) ?? null,
+    setItem(key, value) {
+      if (key === primary && refuse) throw Error('No room')
+      raw.set(key, value)
+    },
+    removeItem: (key) => raw.delete(key),
+  })
+  const one = endDream(beginDream(m, 1000, 61000, true), 3000)
+  const two = endDream(beginDream(m, 5000, 65000, true), 7000)
+  const current = beginDream(m, 9000, 69000, true, last)
+  assert.ok(saveNight(owner, one, true))
+  assert.ok(saveNight(owner, two, true))
+  const before = new Map(raw)
+  assert.ok(raw.has(past))
+  refuse = true
+  assert.equal(saveNight(owner, current, true), false)
+  assert.deepEqual(raw, before)
+  assert.deepEqual(readNights(m), [two, one])
+  refuse = false
+  for (const patch of [
+    { started: one.started },
+    { started: two.started },
+    { rotation: { ...current.rotation, slots: current.rotation.slots.slice(0, 34) } },
+  ]) {
+    assert.equal(saveNight(owner, { ...current, ...patch }, true), false)
+    assert.deepEqual(raw, before)
+  }
+  assert.ok(saveNight(owner, current, true))
+  const head = raw.get(primary)
+  raw.delete(primary)
+  assert.equal(saveNight(owner, current), false)
+  assert.equal(raw.has(primary), false)
+  raw.set(primary, before.get(primary))
+  assert.equal(saveNight(owner, current), false)
+  assert.equal(raw.get(primary), before.get(primary))
+  raw.set(primary, head)
+  assert.ok(saveNight(owner, endDream(current, 10000)))
+  assert.equal(saveNight(owner, current), false)
+  assert.equal(readNights(m)[0].ended, 10000)
+})

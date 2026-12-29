@@ -15,11 +15,11 @@ import {
   X,
 } from 'lucide-react'
 import { canDream } from './conductor'
-import { dreamHands, dreamRotation, type DreamMoment, type DreamLog } from './dream-log'
+import { dreamHands, dreamRotation, maxRotation, type DreamMoment, type DreamLog } from './dream-log'
 import { morningLimit, passageLimit, summarizeNight } from './dream-memory'
 import { answers, heldSteady, handMemory, morningPhrases, names, type Answer } from './dream-bearing'
 import { DreamTrace } from './dream-trace'
-import { DreamRoster } from './dream-rotation'
+import { DreamRoster, LaterHands } from './dream-rotation'
 import { DreamGram, DreamGramLimit } from './dream-gram'
 import { Press, RecordPlayer, type Album } from './nocturne-view'
 import { DreamBlend, readBlend } from './dream-blend'
@@ -81,7 +81,13 @@ export default function Dream({ quiet, muted, message }: Props) {
   const switching = m.preview && !!m.identities.length
   const voices = log?.hands ?? (!switching && (owned || m.preview) ? dreamHands(m) : [])
   const live = voices.filter((v) => v.state !== 'lost').length
-  const ready = owned && !m.conductor.active && canDream(m)
+  const [first, chooseFirst] = useState<string>()
+  // Ties change only for the single watch the player selects. The room
+  // remounts on a change of link order, including a later reconnection.
+  useEffect(() => {
+    if (log || (!pending && watch.error)) chooseFirst(undefined)
+  }, [log?.started, pending, watch.error])
+  const ready = owned && !m.conductor.active && canDream(m, Date.now(), first !== undefined)
   const [minutes, setMinutes] = useState(480)
   const [keep, setKeep] = useState(false)
   const [dark, shade] = useState(false)
@@ -194,9 +200,10 @@ export default function Dream({ quiet, muted, message }: Props) {
   function begin(work: boolean) {
     resetPlayback()
     if (!muted) enable()
-    watch.begin(minutes, work)
+    watch.begin(minutes, work, work ? first : undefined)
   }
   function wake() {
+    chooseFirst(undefined)
     shape(false)
     shade(false)
     watch.finish()
@@ -469,7 +476,15 @@ export default function Dream({ quiet, muted, message }: Props) {
     Object.values(m.campaign.fleets).some((f) => f.enabled)
   )
   const doing = log?.working
-  const rotation = log ? log.rotation : owned ? dreamRotation(m, voices, true) : undefined
+  const rotation = log ? log.rotation : owned ? dreamRotation(m, voices, true, first) : undefined
+  const byId = new Map(voices.map((h) => [h.playerId, h]))
+  const later =
+    !log && owned && new Set(m.identities.map((i) => i.playerId)).size === m.identities.length
+      ? m.identities
+          .slice(maxRotation, voices.length)
+          .map((i) => byId.get(i.playerId)!)
+          .filter(Boolean)
+      : []
   const started = log?.started ?? Date.now()
   const until = log?.until ?? started + minutes * 60000
   const lead = rows[0]
@@ -533,7 +548,11 @@ export default function Dream({ quiet, muted, message }: Props) {
       </div>
       <DreamSky
         voices={voices}
-        focus={moment?.slot ?? hand?.hand.slot ?? (passage?.first ? passage.lead?.slot : undefined)}
+        focus={
+          !log
+            ? rotation?.extraFirst
+            : (moment?.slot ?? hand?.hand.slot ?? (passage?.first ? passage.lead?.slot : undefined))
+        }
         cue={
           moment ??
           (passage?.first && passage.lead ? { state: passage.lead.state, emphasis: passage.emphasis } : undefined)
@@ -875,6 +894,24 @@ export default function Dream({ quiet, muted, message }: Props) {
               )}
             </div>
             {owned && <DreamRoster hands={voices} rotation={rotation} log={null} />}
+            {!!later.length && (
+              <LaterHands
+                later={later}
+                first={first}
+                choose={chooseFirst}
+                disabled={pending || ongoing}
+                hear={
+                  muted
+                    ? undefined
+                    : (hand) => {
+                        enable()
+                        void sound.dreamRecall(hand.slot, hand.state, 0)
+                      }
+                }
+                reserve={m.conductor.options.reserve}
+                workers={Math.min(2, m.conductor.options.workers)}
+              />
+            )}
             {owned && rotation && rotation.linked > rotation.slots.length && (
               <DreamGramLimit hands={voices} rotation={rotation} pending={pending} />
             )}
@@ -882,12 +919,16 @@ export default function Dream({ quiet, muted, message }: Props) {
               {owned && (
                 <button
                   className="dm-primary"
-                  disabled={!ready || pending}
-                  aria-describedby={rotation ? 'dm-rotation-plan' : undefined}
+                  disabled={
+                    !ready || pending || !rotation || (first !== undefined && rotation.extraFirst === undefined)
+                  }
+                  aria-describedby={
+                    rotation ? (first ? 'dm-rotation-plan dm-later-note' : 'dm-rotation-plan') : undefined
+                  }
                   onClick={() => begin(true)}
                 >
                   <Moon />
-                  Work &amp; dream
+                  {first === undefined ? 'Work & dream' : 'Work & dream · ' + voices.length + ' hands'}
                 </button>
               )}
               <button
@@ -902,9 +943,11 @@ export default function Dream({ quiet, muted, message }: Props) {
             <p className="dm-small">
               {owned
                 ? ready
-                  ? 'I’ll take turns mining, refining and finishing frames. Up to ' +
-                    Math.min(2, m.conductor.options.workers) +
-                    ' at once.'
+                  ? first
+                    ? 'I’ll take turns mining, refining and finishing existing frames.'
+                    : 'I’ll take turns mining, refining and finishing frames. Up to ' +
+                      Math.min(2, m.conductor.options.workers) +
+                      ' at once.'
                   : ongoing
                     ? 'Listening leaves my existing duties running.'
                     : 'I need a fresh signal and a free watch to take on work.'

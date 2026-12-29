@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { ChevronDown } from 'lucide-react'
+import { AudioLines, ChevronDown } from 'lucide-react'
 import { maxRotation, type DreamHand, type DreamLog, type DreamRotation } from './dream-log'
 import { byName, names } from './dream-bearing'
+import { marker } from './sonify'
 
 type Props = {
   hands: DreamHand[]
@@ -11,6 +12,87 @@ type Props = {
 }
 
 const count = (n: number, word: string) => n + ' ' + word + (n === 1 ? '' : 's')
+export function LaterHands({
+  later,
+  first,
+  choose,
+  disabled,
+  reserve,
+  workers,
+  hear,
+}: {
+  later: DreamHand[]
+  first?: string
+  choose: (id?: string) => void
+  disabled: boolean
+  reserve: number
+  workers: number
+  hear?: (hand: DreamHand) => void
+}) {
+  if (!later.length) return null
+  const list =
+    later.length <= 2
+      ? later.map(byName).join(' and ')
+      : byName(later[0]) + ' and ' + (later.length - 1) + ' more'
+  const selected = later.find((h) => h.playerId === first)
+  return (
+    <div className="dm-later">
+      <label>
+        <input
+          aria-label="Include later hands tonight"
+          aria-describedby="dm-later-hands"
+          type="checkbox"
+          disabled={disabled}
+          checked={first !== undefined}
+          onChange={(e) => choose(e.target.checked ? later[0].playerId : undefined)}
+        />
+        <span id="dm-later-hands">
+          Include <b>{list}</b> in work tonight
+        </span>
+      </label>
+      {first !== undefined && (
+        <>
+          {later.length > 1 && (
+            <label>
+              <span>On a tie, begin with</span>
+              <select
+                aria-label="First hand at equal priority"
+                value={first}
+                disabled={disabled}
+                onChange={(e) => choose(e.target.value)}
+              >
+                {later.map((h) => (
+                  <option key={h.slot} value={h.playerId}>
+                    {byName(h)}
+                    {byName(h) === 'Hand ' + (h.slot + 1) ? '' : ' · hand ' + (h.slot + 1)}
+                    {h.live ? '' : ' · no signal'}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {selected && (
+            <div className="dm-first">
+              {selected.live && hear && (
+                <button disabled={disabled} onClick={() => hear(selected)} aria-describedby="dm-first-bearing">
+                  <AudioLines size={15} /> Hear {byName(selected)}
+                </button>
+              )}
+              <span id="dm-first-bearing" aria-live="polite">
+                {marker(selected.slot)} · {names[selected.state]}
+              </span>
+            </div>
+          )}
+          <p id="dm-later-note">
+            This watch only · {count(workers, 'worker')} · {reserve} W reserve plus promises.{' '}
+            {later.length === 1 ? byName(later[0]) + ' goes first on a tie. ' : ''}A turn needs power and a fresh
+            signal.
+          </p>
+        </>
+      )}
+    </div>
+  )
+}
 function facts(h: DreamHand, recorded: boolean) {
   const { starts, mine, refine, builds } = h.totals
   const waiting = h.evidence?.waiting
@@ -41,6 +123,7 @@ export function DreamRoster({ hands, rotation, log, recall }: Props) {
   const recorded = !!log?.ended
   const bySlot = new Map(hands.map((h) => [h.slot, h]))
   const turn = slots.map((slot) => bySlot.get(slot)!)
+  const first = rotation.extraFirst !== undefined ? bySlot.get(rotation.extraFirst) : undefined
   const still = hands.filter((h) => !slots.includes(h.slot))
   const begun = turn.filter((h) => h.totals.starts).length
   const paid = turn.filter((h) => h.totals.mine || h.totals.refine).length
@@ -85,6 +168,12 @@ export function DreamRoster({ hands, rotation, log, recall }: Props) {
       <summary id={!log ? 'dm-rotation-plan' : undefined}>
         <span>
           {workers ? turn.length + ' in rotation' : count(hands.length, 'hand')}
+          {first && (
+            <>
+              {' '}
+              · <b>{count(turn.length - maxRotation, 'later hand')}</b>
+            </>
+          )}
           {!!still.length && !!workers && (
             <>
               {' '}
@@ -98,11 +187,18 @@ export function DreamRoster({ hands, rotation, log, recall }: Props) {
       </summary>
       {open && (
         <div className="dm-rotation-body">
-          {!!workers && (
+          {first ? (
             <p>
-              Work &amp; dream includes up to {maxRotation} hands in link order. Up to {workers} at once, when
-              conditions allow.
+              This watch includes my later hands. {byName(first)} comes first at equal priority. Up to {workers}{' '}
+              at once, when conditions allow.
             </p>
+          ) : (
+            !!workers && (
+              <p>
+                Work &amp; dream includes up to {maxRotation} hands in link order. Up to {workers} at once, when
+                conditions allow.
+              </p>
+            )
           )}
           {!!outside && <p>Only my first {hands.length} linked hands fit in this memory.</p>}
           {!!log && !!workers && (
@@ -113,7 +209,8 @@ export function DreamRoster({ hands, rotation, log, recall }: Props) {
           )}
           {recall && <p>Choose a hand to replay its night.</p>}
           {group(still, 'Listening only')}
-          {group(turn, 'In rotation')}
+          {first && group(turn.slice(maxRotation), 'Later hands in rotation')}
+          {group(first ? turn.slice(0, maxRotation) : turn, first ? 'Original rotation' : 'In rotation')}
         </div>
       )}
     </details>

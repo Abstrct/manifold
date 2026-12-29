@@ -153,6 +153,67 @@
   width: 16px;
   height: 16px;
 }
+.dm-later {
+  margin: 0 auto;
+  max-width: 574px;
+  color: var(--soft);
+  font-size: 14px;
+  line-height: 1.6;
+  text-wrap: balance;
+}
+.dm-later label {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.dm-later label + label {
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.dm-later b,
+.dm-later select {
+  color: var(--glow);
+}
+.dm-later input {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+}
+.dm-later label:first-child span {
+  text-align: left;
+}
+.dm-later select {
+  min-width: 0;
+  max-width: min(100%, 19rem);
+  min-height: 42px;
+  padding: 5px 10px;
+  border-radius: 9px;
+  border: 1px solid #dce7ff33;
+  background: var(--sky);
+}
+.dm-first,
+.dm-first button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  min-height: 40px;
+  font: 12px/1.5 var(--mono);
+}
+.dm-first button {
+  color: var(--glow);
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.dm-later p {
+  margin-top: 8px;
+  font-size: 13px;
+}
 .dm-actions {
   gap: 12px;
   margin: 22px 0 16px;

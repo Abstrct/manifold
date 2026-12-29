@@ -302,6 +302,23 @@ test('tuning never restarts a live hand, raises its gain above the original, or 
   field.update(null, settings)
   assert.ok(spread.every((s) => s.target.gain.value === 0))
   assert.deepEqual(felt, [memoryTouch(2, 3)])
+
+  // The larger work queue uses the same field. No second voice appears
+  // when a later hand is admitted, and unchanged readings queue no ramps.
+  const wide = Array.from({ length: 128 }, (_, slot) => ({ ...voices[slot % 33], slot }))
+  const offset = ctx.sources.length
+  for (let i = 0; i < 120; i++) field.update(wide, settings)
+  const motors = ctx.sources.slice(offset)
+  assert.equal(motors.length, 128)
+  assert.ok(motors.every((v, i) => v.target.target.pan.value === bearing(i) && v.target.gain.ramps.length === 1))
+  const last = motors.at(-1)
+  field.update(wide.with(127, { ...wide.at(-1), state: 'refine' }), settings)
+  assert.equal(ctx.sources.length, offset + 129)
+  assert.equal(last.target.gain.value, 0)
+  assert.equal(ctx.sources.at(-1).target.target.pan.value, bearing(127))
+  field.update(null, settings)
+  assert.ok(ctx.sources.slice(offset).every((v) => v.target.gain.value === 0))
+  assert.deepEqual(felt, [memoryTouch(2, 3)])
 })
 
 test('the night gathers only neighboring ordinary power readings, keeps each interruption and leaves the recording untouched', () => {

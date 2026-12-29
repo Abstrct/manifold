@@ -47,7 +47,8 @@ export function placeAtNight(log: DreamLog, hand: DreamHand) {
   if (!log.working || !log.rotation) return ''
   if (!log.rotation.slots.includes(hand.slot)) return 'Listening only · outside the work rotation'
   const n = hand.totals.starts
-  return 'In rotation · ' + (n ? number(n, 'start') + ' heard' : 'no starts heard')
+  const turn = log.rotation.extraFirst === hand.slot ? ' · first at equal priority' : ''
+  return 'In rotation · ' + (n ? number(n, 'start') + ' heard' : 'no starts heard') + turn
 }
 export const pressure = ['short taps only', 'one return', 'two returns', 'three returns']
 const speech = (name: string, slot: number) =>

@@ -108,9 +108,27 @@ export type ProductionWatch = Readonly<{
   permits: (source: Source, now: number, starting: boolean) => boolean
   admitted: (session: number) => void
 }>
+// Only the live Dream room can offer a larger recorded roster. Its work
+// clock starts at the gesture, before either lock. Saved nights have no
+// callbacks and cannot be used to make this request.
+export type DreamReach = Readonly<{
+  recorded: readonly string[]
+  linked: number
+  first: string
+  workers: number
+  reserve: number
+  until: number
+  present: () => boolean
+  checkpoint: () => boolean
+}>
+// Match the normal and maximum recorded rotations in dream-log.
+const normalSeats = 33
+const dreamLimit = 128
 type Run = {
   until: number
   dream?: Readonly<Limits>
+  reach?: DreamReach
+  rotation?: Seat[]
   instinct?: InstinctPlan
   production?: ProductionWatch
   laid: number
@@ -231,7 +249,7 @@ function bind(s: Seat, p: Player) {
   s.frames = unfinished(p)
   s.bound = true
 }
-function seats(m: Source, limit = 33): Seat[] {
+function seats(m: Source, limit = normalSeats): Seat[] {
   return [...new Map(m.identities.map((i) => [i.playerId, i])).values()].slice(0, limit).map((i) => {
     const s: Seat = {
       id: i.playerId,
@@ -260,8 +278,16 @@ function mismatch(s: Seat, p: Player) {
 }
 // An overnight session starts from rest, including when the Web Lock is
 // granted later than the gesture. A sortie is also present in m.tasks.
-export function canDream(m: Source, now = Date.now()) {
-  return canBegin(m, 33, now)
+export function canDream(m: Source, now = Date.now(), extended = false) {
+  if (!extended) return canBegin(m, normalSeats, now)
+  return (
+    m.state.chainId === CHAIN &&
+    m.identities.length > normalSeats &&
+    m.identities.every((i) => /^1-[1-9]\d{0,19}$/.test(i.playerId) && !!i.address) &&
+    new Set(m.identities.map((i) => i.playerId)).size === m.identities.length &&
+    new Set(m.identities.map((i) => i.address)).size === m.identities.length &&
+    canBegin(m, dreamLimit, now)
+  )
 }
 export function canInstinct(m: Source, now = Date.now()) {
   return (
@@ -666,6 +692,7 @@ export class ConductorController {
       !run.abort.signal.aborted &&
       !this.m.preview &&
       (!run.instinct || this.m.state.chainId === CHAIN) &&
+      (!run.reach || this.permitted(run, now)) &&
       now < until &&
       (!(this.rhythm || run.dream || run.instinct) || !this.gap(run, now)) &&
       now < limitsAt(this.rhythm, now, run.until)[kind]
@@ -835,9 +862,10 @@ export class ConductorController {
     }
     const now = Date.now()
     if (!run || this.lost(run, now)) return
-    if (!this.permitted(run, now)) return this.finish(run, 'I lost my place on gentle watch.')
     if (now >= run.until || m.preview || !m.identities.length || (run.instinct && m.state.chainId !== CHAIN))
       return this.stop()
+    if (!this.permitted(run, now))
+      return this.finish(run, run.reach ? 'My dream changed. I let go.' : 'I lost my place on gentle watch.')
     for (const s of run.seats) {
       if (s.hold) continue
       const p = m.state.bodies[s.id]
@@ -884,10 +912,27 @@ export class ConductorController {
   private start = (patch: Partial<Limits> = {}) => {
     this.launch({ ...this.options, ...patch })
   }
-  private startDream = (minutes: number) =>
+  private startDream = (minutes: number, offer?: DreamReach) =>
     new Promise<boolean>((accept) => {
       const { workers, reserve } = this.options
-      this.launch({ minutes, reserve, workers: Math.min(2, workers), patrols: 0 }, accept)
+      const options = { minutes, reserve, workers: Math.min(2, workers), patrols: 0 }
+      if (offer === undefined) return this.launch(options, accept)
+      if (
+        !offer ||
+        !Array.isArray(offer.recorded) ||
+        !safeInt(offer.linked, normalSeats + 1, Number.MAX_SAFE_INTEGER) ||
+        !safeInt(offer.recorded.length, normalSeats + 1, dreamLimit) ||
+        offer.recorded.length !== Math.min(offer.linked, dreamLimit) ||
+        !offer.recorded.slice(normalSeats).includes(offer.first) ||
+        offer.workers !== options.workers ||
+        offer.reserve !== reserve ||
+        !Number.isSafeInteger(offer.until) ||
+        typeof offer.present !== 'function' ||
+        typeof offer.checkpoint !== 'function'
+      )
+        return accept(false)
+      const bound = Object.freeze({ ...offer, recorded: Object.freeze([...offer.recorded]) })
+      this.launch(options, accept, undefined, undefined, bound)
     })
   private startInstinct = (plan: InstinctPlan) =>
     new Promise<boolean>((accept) => {
@@ -904,7 +949,29 @@ export class ConductorController {
         return accept(false)
       this.launch(fixed, accept, fixed, only)
     })
-  private permitted(run: Run, now: number) {
+  private permitted(run: Run, now: number, source: Pick<Source, 'identities' | 'state' | 'preview'> = this.m) {
+    const reach = run.reach
+    if (reach) {
+      const { identities, state, preview } = source
+      try {
+        return (
+          !preview &&
+          state.chainId === CHAIN &&
+          now < run.until &&
+          identities.length === reach.linked &&
+          run.seats.length === reach.recorded.length &&
+          run.seats.every(
+            (s, i) =>
+              s.id === reach.recorded[i] &&
+              s.id === identities[i]?.playerId &&
+              s.address === identities[i].address,
+          ) &&
+          reach.present() === true
+        )
+      } catch {
+        return false
+      }
+    }
     const only = run.production
     if (!only) return true
     try {
@@ -918,6 +985,7 @@ export class ConductorController {
     accept?: (granted: boolean) => void,
     instinct?: InstinctPlan,
     production?: ProductionWatch,
+    reach?: DreamReach,
   ) {
     if (this.run) return accept?.(false)
     if (
@@ -932,18 +1000,33 @@ export class ConductorController {
     const now = Date.now()
     const run: Run = {
       dream: accept && !instinct ? Object.freeze(options) : undefined,
+      reach,
       instinct,
       production,
       relay: instinct ? { openings: [], claimed: new WeakMap(), events: noRelays } : undefined,
       laid: 0,
-      seats: seats(this.m, instinct ? instinctLimit : 33),
+      seats: seats(this.m, instinct ? instinctLimit : reach ? dreamLimit : normalSeats),
       until: now + options.minutes * 60000,
       abort: new AbortController(),
       granted: false,
       seen: new Set(),
     }
-    const ready = instinct ? canInstinct : canDream
+    const ready = instinct ? canInstinct : (m: Source, at: number) => canDream(m, at, !!reach)
     if (accept && !ready(this.m, now)) return accept(false)
+    if (reach) {
+      run.until = reach.until
+      if (
+        dreamGap(now, reach.until - options.minutes * 60000) ||
+        run.until - now <= 30000 ||
+        !this.permitted(run, now)
+      )
+        return accept?.(false)
+      const at = run.seats.findIndex((s) => s.id === reach.first)
+      if (at < normalSeats) return accept?.(false)
+      // Stable sorts keep this order only on exact ties. Never reorder
+      // seats in the recorded roster or outrank a more urgent draw.
+      run.rotation = [...run.seats.slice(at), ...run.seats.slice(0, at)]
+    }
     if (production) {
       run.until = Math.min(run.until, production.until)
       if (run.until - now <= 30000 || !this.permitted(run, now)) return accept?.(false)
@@ -993,6 +1076,19 @@ export class ConductorController {
               !this.permitted(run, grantedAt))
           )
             return this.finish(run, 'My hands changed while I was listening.')
+          if (reach) {
+            const started = reach.until - options.minutes * 60000
+            if (dreamGap(grantedAt, started) || run.until - grantedAt <= 30000 || reach.checkpoint() !== true)
+              return this.finish(run, 'I could not start the wider recording.')
+            const savedAt = Date.now()
+            if (
+              this.run !== run ||
+              dreamGap(savedAt, started) ||
+              run.until - savedAt <= 30000 ||
+              !this.permitted(run, savedAt)
+            )
+              return this.finish(run, 'My hands changed while I was listening.')
+          }
           run.granted = true
           if (this.rhythm || run.dream || run.instinct) {
             this.ledger = { records: [], last: grantedAt }
@@ -1056,6 +1152,10 @@ export class ConductorController {
     clearTimeout(run.timer)
     run.abort.abort()
     for (const s of run.seats) this.revoke(s)
+    // A finished duty can retain its revoked permit while its result is
+    // reviewed. Release the recorder callbacks and opening samples now.
+    delete run.reach
+    delete run.rotation
     this.note = reason + ' Unsent work withdrawn. Check any fleet away.'
     this.render()
   }
@@ -1082,7 +1182,7 @@ export class ConductorController {
       const p = this.m.state.bodies[s.id]
       return Number(p && needsRefinery(p, s)) || 0
     }
-    for (const s of [...run.seats].sort((a, b) => priority(b) - priority(a))) {
+    for (const s of [...(run.rotation ?? run.seats)].sort((a, b) => priority(b) - priority(a))) {
       if (s.hold) continue
       const p = this.m.state.bodies[s.id]
       if (!p || !live(this.m, p, s.id, now)) continue
@@ -1130,7 +1230,7 @@ export class ConductorController {
     void (async () => {
       try {
         const actor = await verifyFrame(p, f)
-        if (!current() || this.lost(run, Date.now())) return
+        if (!current() || this.lost(run, Date.now()) || (run.reach && !this.permitted(run, Date.now()))) return
         const m = this.m,
           now = Date.now(),
           latest = m.state.bodies[s.id],
@@ -1449,7 +1549,7 @@ export class ConductorController {
         s.lease?.tag === tag &&
         !s.hold &&
         this.authorized(run, 'production', until, at) &&
-        this.permitted(run, at)
+        (!run.production || this.permitted(run, at))
       const scope: DutyScope = { tag, until, permits: () => grants(Date.now()) }
       if (run.production) scope.admitted = run.production.admitted
       if (run.dream || plan) {
@@ -1463,6 +1563,7 @@ export class ConductorController {
           const at = Date.now()
           return (
             grants(at) &&
+            (!run.reach || this.permitted(run, at, m)) &&
             actor.deadline === s.lease?.deadline &&
             dreamRigSafe(m, s, actor, kind, reserve, at) &&
             m.state.chainId === CHAIN &&
@@ -1630,9 +1731,10 @@ export class ConductorController {
     if (!run || !run.granted) return
     const now = Date.now()
     if (this.lost(run, now)) return
-    if (!this.permitted(run, now)) return this.finish(run, 'I lost my place on gentle watch.')
     if (run.instinct && this.m.state.chainId !== CHAIN) return this.stop()
     if (now >= run.until) return this.finish(run, 'The watch ended.')
+    if (!this.permitted(run, now))
+      return this.finish(run, run.reach ? 'My dream changed. I let go.' : 'I lost my place on gentle watch.')
     const edges = limitsAt(this.rhythm, now, run.until)
     const m = this.m,
       pledges = readPledges(),
@@ -1643,7 +1745,8 @@ export class ConductorController {
     const bounded = !!(run.dream || run.instinct)
     const occupied = (s: Seat) => !!(s.lease || s.build || s.care)
     let assemblyVacancies = 2 - run.seats.filter((s) => s.build).length
-    for (const s of run.seats) {
+    const rotation = run.rotation ?? run.seats
+    for (const s of rotation) {
       if (s.hold) continue
       if (this.settle(s, now, pledges, assemblyVacancies > 0)) assemblyVacancies--
       if (
@@ -1719,7 +1822,7 @@ export class ConductorController {
     }
     this.inspectFrames(run, now)
     const orders = this.available(run)
-    const candidates = run.seats
+    const candidates = rotation
       .filter((s) => !s.hold && !s.lease && !s.build && !s.care && s.bound)
       .map((s) => {
         const row = reading(m, s, options, pledges, now, orders)

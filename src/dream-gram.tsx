@@ -84,7 +84,7 @@ export function DreamGramLimit({
   return (
     <p className="dm-gram-limit">
       {h
-        ? 'This watch can’t work on my path with ' + byName(h) + '.'
+        ? 'This watch can’t work on my path with ' + byName(h) + '. Include later hands to offer a turn.'
         : 'My saved path lies beyond the hands in this dream.'}{' '}
       <button disabled={pending} onClick={() => m.open('metabolism')}>
         Check Metabolism
