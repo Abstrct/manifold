@@ -237,6 +237,33 @@
 .nc-options button[aria-pressed='true']:before {
   background: #b1eeed;
 }
+.nc .nc-options .nc-steps {
+  color: #ffe1af;
+  border: 1px solid #f6c87752;
+  border-radius: 24px;
+  padding-inline: 14px;
+  background: #ffc8780a;
+}
+.nc .nc-options .nc-steps:hover {
+  background: #ffc8781f;
+  border-color: #f6c8779e;
+}
+.nc .nc-options .nc-steps:before {
+  display: none;
+}
+.nc-options kbd {
+  font: 11px var(--nc-type);
+  padding: 2px 5px;
+  border: 1px solid #d6e1f054;
+  border-radius: 4px;
+}
+.nc .nc-spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 .nc .nc-save {
   border-top: 1px solid #a5bdda26;
   padding-top: 10px;

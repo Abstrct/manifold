@@ -23,7 +23,7 @@ for (const file of [
   mods['./' + file] = out
 }
 
-const { foldSound, foldPlan, foldWav, original } = mods['./nocturne-fold']
+const { foldSound, foldPlan, foldWav, original, earnedSteps } = mods['./nocturne-fold']
 const { sampleRate } = mods['./sonify']
 const { kite } = mods['./nocturne']
 const { needle } = mods['./fold-light']
@@ -33,6 +33,66 @@ function power(track, from = 0, to = track.length / sampleRate) {
   for (let i = Math.round(from * sampleRate); i < Math.round(to * sampleRate); i++) sum += track[i] * track[i]
   return sum
 }
+
+test('Only credited steps enter the short replay. A start is never invented or used twice', () => {
+  const start = { at: 1, slot: 0, kind: 'start', state: 'mine' }
+  const cut = { at: 9, slot: 0, kind: 'mine', state: 'credit' }
+  const other = { at: 2, slot: 1, kind: 'start', state: 'refine' }
+  const refine = { at: 9, slot: 1, kind: 'refine', state: 'credit' }
+  const n = {
+    ...kite,
+    notes: [
+      start,
+      other,
+      { at: 3, slot: 1, kind: 'stores', state: 'credit' },
+      { at: 4, slot: 0, kind: 'power', state: 'mine' },
+      refine,
+      cut,
+      { ...cut },
+      { ...start, at: 10, state: 'build' },
+      { at: 14, slot: 0, kind: 'build', state: 'credit' },
+      { ...start, at: 17 },
+    ],
+  }
+  const record = souvenir(n)
+  const sound = foldWav(foldSound(n))
+  assert.deepEqual(earnedSteps(n), [
+    { note: refine, start: other },
+    { note: cut, start },
+    { note: cut, start: undefined },
+  ])
+  assert.deepEqual(earnedSteps(n, 1), [{ note: refine, start: other }])
+  assert.deepEqual(earnedSteps(kite, 0), [])
+  assert.equal(souvenir(n), record)
+  assert.deepEqual(foldWav(foldSound(n)), sound)
+})
+
+test('Isolating a productive hand never bridges a break in evidence or a change of rig', () => {
+  const start = { at: 10, slot: 1, kind: 'start', state: 'mine' }
+  const cut = { at: 90, slot: 1, kind: 'mine', state: 'credit' }
+  for (const cause of [
+    'suspension',
+    'gap',
+    'hold',
+    'expiry',
+    'interruption',
+    'loss',
+    'world',
+    'return',
+    'power',
+    'start',
+  ]) {
+    const stop = {
+      at: 20,
+      slot: cause === 'suspension' ? -1 : 1,
+      kind: cause,
+      state: cause === 'power' ? 'blocked' : cause === 'start' ? 'refine' : 'lost',
+    }
+    const n = { ...kite, notes: [start, stop, cut] }
+    assert.deepEqual(earnedSteps(n, 1), [{ note: cut, start: undefined }], cause)
+  }
+  assert.equal(earnedSteps({ ...kite, notes: [{ ...start, at: 90 }, cut] })[0].start, undefined)
+})
 
 test('A working thread needs both ends on the same hand, with no loss of contact', () => {
   const plan = foldPlan(kite)
@@ -155,13 +215,11 @@ test('A listener can fold, skip to a step, mute, scrub, leave, and carry the sou
   await p.keyboard.press('Escape')
   await button('Play Nocturne').waitFor()
   await p.keyboard.press('Escape')
-  await p
-    .getByLabel('Choose a Nocturne')
-    .setInputFiles({
-      name: 'night.svg',
-      mimeType: 'image/svg+xml',
-      buffer: Buffer.from(souvenir({ ...kite, broken: true, missing: 7 })),
-    })
+  await p.getByLabel('Choose a Nocturne').setInputFiles({
+    name: 'night.svg',
+    mimeType: 'image/svg+xml',
+    buffer: Buffer.from(souvenir({ ...kite, broken: true, missing: 7 })),
+  })
   await button('Fold time').tap()
   await p.getByText(/File · unverified/).waitFor()
   await p.getByText(/Interrupted.*7 earlier changes missing/).waitFor()

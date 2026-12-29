@@ -3,10 +3,12 @@ import { dreamPCM } from './dream-sound'
 import { sampleRate as rate, renderEffect, bearing } from './sonify'
 import { tool } from './nocturne-cues'
 
+type Timed = { note: Note; at: number }
+
 // Keep the distance between actual readings, even when the Nocturne
 // turntable groups power changes. The last six seconds belong to the
 // *last* reading. Never infer earlier work from a hand's final state.
-export function foldPlan(n: Nocturne) {
+function trace(n: Nocturne, pairs?: Map<Timed, Note>) {
   const sweep = Math.max(
     14,
     Math.min(46, Math.round(10 + Math.sqrt(n.span / 18) + 0.4 * Math.sqrt(n.notes.length))),
@@ -15,7 +17,7 @@ export function foldPlan(n: Nocturne) {
   const events = n.notes.map((note) => ({ note, at: 1 + (n.span ? (note.at / n.span) * sweep : 0) }))
   // A strand is the distance from a witnessed start to the next
   // matching answer, never a claim of uninterrupted operation.
-  const start = new Map<number, (typeof events)[number]>()
+  const start = new Map<number, Timed>()
   const strands: { slot: number; from: number; to: number; state: Shape }[] = []
   for (const event of events) {
     const {
@@ -26,7 +28,10 @@ export function foldPlan(n: Nocturne) {
     if (kind === 'suspension') start.clear()
     else if (kind === 'start') start.set(slot, event)
     else if (kind === 'mine' || kind === 'refine' || kind === 'build') {
-      if (prior?.note.state === kind && prior.at < at) strands.push({ slot, from: prior.at, to: at, state: kind })
+      if (prior?.note.state === kind && prior.at < at) {
+        strands.push({ slot, from: prior.at, to: at, state: kind })
+        pairs?.set(event, prior.note)
+      }
       start.delete(slot)
     } else if (
       ['gap', 'hold', 'expiry', 'interruption', 'loss', 'world', 'return'].includes(kind) ||
@@ -35,6 +40,24 @@ export function foldPlan(n: Nocturne) {
       start.delete(slot)
   }
   return { sweep, join, events, strands, duration: join + 6 }
+}
+export function foldPlan(n: Nocturne) {
+  return trace(n)
+}
+
+// Pair before focusing a hand so a gap across the whole night still
+// breaks every thread. Two answers in the same second keep separate places.
+export type EarnedStep = { note: Note; start?: Note }
+export function earnedSteps(n: Nocturne, slot?: number): EarnedStep[] {
+  const pairs = new Map<Timed, Note>()
+  return trace(n, pairs)
+    .events.filter(
+      ({ note: e }) =>
+        (e.kind === 'mine' || e.kind === 'refine') &&
+        e.state === 'credit' &&
+        (slot === undefined || slot === e.slot),
+    )
+    .map((event) => ({ note: event.note, start: pairs.get(event) }))
 }
 export type Fold = ReturnType<typeof foldPlan>
 export type Stereo = { left: Float32Array; right: Float32Array }

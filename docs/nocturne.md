@@ -25,6 +25,14 @@ This is the sequence retained on 29 December 2026 during a live Dream with Quill
 
 **Touch the spiral** to hear a nearby change. Drag across it, use the slider or press **←** or **→** to separate neighboring sounds. Choose one hand to hear its changes alone. The center holds the last reading. On a crowded night, three or more bearings with routine power changes within a minute can sound together. Choose **Each power shift** for the longer version. **M** toggles sound. **Esc** returns to Dreaming.
 
+## Hear the hands that answered
+
+Press **E**, or tap the count beside **Fold time**. On Kite’s first night it reads **Hear 1 step**. The button counts the mining and refining steps credited in the retained score. Each gets a turn, even if several arrived in the same second. Power changes fall quiet. A credit can advance the work without adding ore or Alpha to the stores.
+
+Close your eyes. Listen for the hand’s side and taps. When the same hand’s matching start survived in memory, its tool sounds first. The answer repeats its mark. The two threads meet at the rim, cyan for the start and gold for the credit. An answer can sound alone. The pause between these sounds gives each one room. Use the displayed times for the actual interval between readings.
+
+With a local English voice, **N** adds or removes spoken names during step replay. A picture reopened from a file uses hand numbers. Personal names stay out of the picture and sound export. Use **←** and **→** to revisit a step or **E** to return to the full score. Choose a bearing first to count just its steps. A hand without a retained credit has no steps button.
+
 ## Fold time
 
 ![A thin line of light reaches Rain on the right. A cut waits farther round the spiral.](fold-time.jpg)

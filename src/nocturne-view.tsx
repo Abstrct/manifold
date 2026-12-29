@@ -28,13 +28,17 @@ import {
 } from './nocturne'
 import { closest, plate, position, seat, souvenir } from './nocturne-art'
 import type { DreamLog } from './dream-log'
-import { sound } from './hearing'
+import { byName } from './dream-bearing'
+import { localVoice, sound } from './hearing'
 import { marker } from './sonify'
 import { tool } from './nocturne-cues'
+import { earnedSteps, type EarnedStep } from './nocturne-fold'
 import { FoldTime } from './fold-time'
 import './nocturne.css'
 
-export type Album = { n: Nocturne; source: 'file' | 'here' | 'sample' }
+// Local names travel only as far as this player. The score, image,
+// Fold time worker and audio export all receive the anonymous night.
+export type Album = { n: Nocturne; source: 'file' | 'here' | 'sample'; names?: ReadonlyMap<number, string> }
 export function Press({ log, open, disabled }: { log?: DreamLog; open: (a: Album) => void; disabled: boolean }) {
   const own = useMemo(() => log && pressNight(log), [log])
   const chooser = useRef<HTMLInputElement>(null)
@@ -73,7 +77,13 @@ export function Press({ log, open, disabled }: { log?: DreamLog; open: (a: Album
         </button>
       )}
       {own && (
-        <button disabled={reading || disabled} onClick={() => open({ n: own, source: 'here' })}>
+        <button
+          disabled={reading || disabled}
+          onClick={() => {
+            const names = log && !log.public ? new Map(log.hands.map((h) => [h.slot, byName(h)])) : undefined
+            open({ n: own, source: 'here', names })
+          }}
+        >
           <Disc3 size={17} /> Press this night
         </button>
       )}
@@ -118,21 +128,71 @@ export function RecordPlayer(props: Props) {
   if (folded) return <FoldTime {...props} back={() => fold(false)} />
   return <Turntable {...props} fold={() => fold(true)} />
 }
+
+// The original tool cues each begin with this hand's bearing and taps.
+// Give the two sounds separate room, including at the lowest playback pitch.
+function performStep(step: EarnedStep, pitch: number, muted: boolean, spoken: string, next: () => void) {
+  let live = true,
+    timer = 0
+  const answer = () => {
+    if (!live || document.hidden) return
+    if (!muted) sound.recollect(tool(step.note)!, step.note.slot)
+    timer = window.setTimeout(next, Math.max(1750, 1600 / (pitch || 1)))
+  }
+  const start = () => {
+    if (!live || document.hidden) return
+    if (!step.start) return answer()
+    if (!muted) sound.recollect(tool(step.start)!, step.note.slot)
+    timer = window.setTimeout(answer, Math.max(1380, 1260 / (pitch || 1)))
+  }
+  if (muted || !spoken || !sound.nameMemory(spoken, start)) start()
+  return () => {
+    live = false
+    window.clearTimeout(timer)
+    sound.stop()
+    sound.dream([])
+  }
+}
+
 function Turntable({ album, muted, toggle, enable, back, pitch, quiet, fold }: Props & { fold: () => void }) {
   const { n, source } = album
   const [all, show] = useState(false)
   const [focus, hold] = useState<number>()
+  const [onlySteps, chooseSteps] = useState(false)
+  const [sayNames, narrate] = useState(false)
+  const [canSpeak, voiceAvailable] = useState(() => !!localVoice())
+  useEffect(() => {
+    const check = () => voiceAvailable(!!localVoice())
+    window.speechSynthesis?.addEventListener?.('voiceschanged', check)
+    return () => window.speechSynthesis?.removeEventListener?.('voiceschanged', check)
+  }, [])
   const [cursor, seek] = useState<number>(-1)
   const [mode, run] = useState<'pause' | 'touch' | 'play' | 'done'>('pause')
   const [stored, say] = useState('')
   const [image, display] = useState('')
   const canJoin = useMemo(() => playOrder(n).some((b) => b.group), [n])
-  const score = useMemo(() => playOrder(n, all, focus), [n, all, focus])
+  const steps = useMemo(() => earnedSteps(n, focus), [n, focus])
+  const selected = onlySteps && !!steps.length
+  const score = useMemo<Beat[]>(
+    () => (selected ? steps.map((s) => s.note) : playOrder(n, all, focus)),
+    [n, all, focus, selected, steps],
+  )
   const beat = score[Math.min(score.length - 1, Math.max(0, cursor))]
+  const step = selected ? steps[cursor] : undefined
+  const origin = step?.start && position(step.start, n)
+  const localName = source === 'here' && !n.witness ? album.names?.get(beat.slot) : undefined
+  const name =
+    localName && localName.length <= 18
+      ? localName
+      : source === 'sample' && beat.slot === 1
+        ? 'Kite'
+        : 'Hand ' + (beat.slot + 1)
+  const spoken = step && sayNames && canSpeak ? name + '.' : ''
   const playing = mode === 'play'
   const hit = cursor >= 0
   const [strike, replay] = useState(0)
   const title = useRef<HTMLHeadingElement>(null)
+  const transport = useRef<HTMLButtonElement>(null)
   const close = useRef(back)
   close.current = back
   useEffect(() => {
@@ -156,7 +216,7 @@ function Turntable({ album, muted, toggle, enable, back, pitch, quiet, fold }: P
         : beat.group
           ? 'Together'
           : 'Silence'
-      : 'Hand ' + (beat.slot + 1) + ' · ' + marker(beat.slot)
+      : (step ? name : 'Hand ' + (beat.slot + 1)) + ' · ' + marker(beat.slot)
   const label = !hit ? 'Nocturne' : thought(beat)
   const trail = hit
     ? body + ' · ' + elapsed(beat.at)
@@ -180,6 +240,17 @@ function Turntable({ album, muted, toggle, enable, back, pitch, quiet, fold }: P
   function reset() {
     seek(-1)
     run('pause')
+    chooseSteps(false)
+    narrate(false)
+  }
+  function hearSteps() {
+    if (!steps.length) return
+    if (selected) return reset()
+    if (!muted) enable()
+    chooseSteps(true)
+    seek(0)
+    run('play')
+    transport.current?.focus({ preventScroll: true })
   }
   function save() {
     try {
@@ -196,6 +267,11 @@ function Turntable({ album, muted, toggle, enable, back, pitch, quiet, fold }: P
   }
   useEffect(() => {
     if (!hit || (!playing && mode !== 'touch')) return
+    function next() {
+      if (playing && cursor < score.length - 1) seek(cursor + 1)
+      else run(playing ? 'done' : 'pause')
+    }
+    if (step) return performStep(step, pitch, muted, spoken, next)
     if (!muted) {
       if (end && focus === undefined) sound.dream(chord(n))
       else if (beat.slot >= 0 || beat.group) {
@@ -219,23 +295,27 @@ function Turntable({ album, muted, toggle, enable, back, pitch, quiet, fold }: P
       }
     }
     const wait = end && focus === undefined ? 5200 : beat.group ? 3000 : Math.max(1820, 1720 / (pitch || 1))
-    const timer = window.setTimeout(() => {
-      if (playing && cursor < score.length - 1) seek(cursor + 1)
-      else run(playing ? 'done' : 'pause')
-    }, wait)
+    const timer = window.setTimeout(next, wait)
     return () => {
       window.clearTimeout(timer)
       sound.stop()
       sound.dream([])
     }
-  }, [beat, mode, muted, pitch, strike])
+  }, [beat, mode, muted, pitch, strike, step, spoken])
   useEffect(() => {
+    const rest = () => {
+      run('pause')
+      sound.stop()
+      sound.dream([])
+    }
     const sleep = () => {
-      if (document.hidden) run('pause')
+      if (document.hidden) rest()
     }
     document.addEventListener('visibilitychange', sleep)
+    window.addEventListener('manifold-rest', rest)
     return () => {
       document.removeEventListener('visibilitychange', sleep)
+      window.removeEventListener('manifold-rest', rest)
       sound.stop()
       sound.dream([])
     }
@@ -255,6 +335,16 @@ function Turntable({ album, muted, toggle, enable, back, pitch, quiet, fold }: P
         return
       }
       if (e.repeat) return
+      if (e.key.toLowerCase() === 'e' && steps.length) {
+        e.preventDefault()
+        hearSteps()
+        return
+      }
+      if (e.key.toLowerCase() === 'n' && selected && canSpeak) {
+        e.preventDefault()
+        narrate(!sayNames)
+        return
+      }
       if (e.key.toLowerCase() === 'm') toggle()
       if (e.code === 'Space' && !(e.target instanceof HTMLButtonElement)) {
         e.preventDefault()
@@ -316,6 +406,12 @@ function Turntable({ album, muted, toggle, enable, back, pitch, quiet, fold }: P
                 const [x, y] = seat(s)
                 return (
                   <g key={s}>
+                    {origin && (
+                      <g stroke="#86f8e5" fill="none" opacity=".8">
+                        <path d={'M' + origin.join(' ') + ' Q540 540 ' + x + ',' + y} strokeWidth="1.7" />
+                        <circle cx={origin[0]} cy={origin[1]} r="15" strokeWidth="3" />
+                      </g>
+                    )}
                     <path
                       d={'M' + x + ',' + y + ' Q540 540 ' + center.join(',')}
                       stroke="currentColor"
@@ -340,24 +436,33 @@ function Turntable({ album, muted, toggle, enable, back, pitch, quiet, fold }: P
             {source === 'file' ? 'From a file' : source === 'here' ? 'Pressed here' : 'Kite’s first night'} ·
             Replay only
           </div>
-          <h1 ref={title} tabIndex={-1} aria-live="polite">
+          <h1 ref={title} tabIndex={-1} aria-live="polite" aria-atomic={!!step}>
+            {step && (
+              <span className="nc-spoken">
+                {name}. Step {cursor + 1} of {steps.length}.{' '}
+              </span>
+            )}
             {label}
           </h1>
           <div className="nc-time">{trail}</div>
           <p className="nc-line">
             {!hit
               ? 'From first signal to last. Touch the spiral to hear a single change.'
-              : end
-                ? focus === undefined
-                  ? group.length + ' of ' + n.hands.length + ' hands in reach at the last reading.'
-                  : voice[beat.state]
-                : beat.group
-                  ? beat.readings + ' changes close in time.'
-                  : beat.kind === 'suspension'
-                    ? 'Part of the night is missing.'
-                    : beat.kind === 'mine' || beat.kind === 'refine'
-                      ? 'One credited step. The stores have their own signal.'
-                      : 'A change I kept from the night.'}
+              : step
+                ? step.start
+                  ? 'I heard the start at ' + elapsed(step.start.at) + '. One step credited.'
+                  : 'One step credited. I have no matching start.'
+                : end
+                  ? focus === undefined
+                    ? group.length + ' of ' + n.hands.length + ' hands in reach at the last reading.'
+                    : voice[beat.state]
+                  : beat.group
+                    ? beat.readings + ' changes close in time.'
+                    : beat.kind === 'suspension'
+                      ? 'Part of the night is missing.'
+                      : beat.kind === 'mine' || beat.kind === 'refine'
+                        ? 'One credited step. The stores have their own signal.'
+                        : 'A change I kept from the night.'}
           </p>
           <div className="nc-rail">
             <input
@@ -365,7 +470,7 @@ function Turntable({ album, muted, toggle, enable, back, pitch, quiet, fold }: P
               min={0}
               max={Math.max(0, score.length - 1)}
               value={Math.max(0, cursor)}
-              aria-label="Trace the night"
+              aria-label={selected ? 'Trace credited steps' : 'Trace the night'}
               aria-valuetext={label + ' ' + trail}
               onChange={(e) => tune(+e.target.value)}
             />
@@ -374,16 +479,20 @@ function Turntable({ album, muted, toggle, enable, back, pitch, quiet, fold }: P
             </span>
           </div>
           <div className="nc-transport">
-            <button className="nc-live" onClick={play}>
+            <button ref={transport} className="nc-live" onClick={play}>
               {playing ? <Pause /> : mode === 'done' ? <RotateCcw /> : <Play />}
               {playing ? 'Pause' : mode === 'done' ? 'Play again' : hit ? 'Continue' : 'Play Nocturne'}
             </button>
-            <button disabled={cursor <= 0} aria-label="Earlier change" onClick={() => tune(cursor - 1)}>
+            <button
+              disabled={cursor <= 0}
+              aria-label={selected ? 'Earlier step' : 'Earlier change'}
+              onClick={() => tune(cursor - 1)}
+            >
               <StepBack />
             </button>
             <button
               disabled={cursor >= score.length - 1}
-              aria-label="Next change"
+              aria-label={selected ? 'Next step' : 'Next change'}
               onClick={() => tune(cursor + 1)}
             >
               <StepForward />
@@ -401,6 +510,19 @@ function Turntable({ album, muted, toggle, enable, back, pitch, quiet, fold }: P
               <Disc3 />
               Fold time
             </button>
+            {steps.length > 0 && (
+              <button
+                className="nc-steps"
+                onClick={hearSteps}
+                title={
+                  selected ? 'Return to the whole score [E]' : 'Hear each credited mining and refining step [E]'
+                }
+                aria-keyshortcuts="E"
+              >
+                {selected ? 'All changes' : 'Hear ' + steps.length + (steps.length === 1 ? ' step' : ' steps')}
+                <kbd aria-hidden>E</kbd>
+              </button>
+            )}
             <select
               aria-label="Choose a bearing"
               value={focus ?? ''}
@@ -416,7 +538,18 @@ function Turntable({ album, muted, toggle, enable, back, pitch, quiet, fold }: P
                 </option>
               ))}
             </select>
-            {!canJoin || focus !== undefined ? null : (
+            {selected && canSpeak && (
+              <button
+                aria-pressed={sayNames}
+                aria-keyshortcuts="N"
+                title="Use a voice on this device [N]"
+                onClick={() => narrate(!sayNames)}
+              >
+                {source === 'sample' || (source === 'here' && album.names) ? 'Speak names' : 'Speak hand numbers'}
+                <kbd aria-hidden>N</kbd>
+              </button>
+            )}
+            {selected || !canJoin || focus !== undefined ? null : (
               <button
                 aria-pressed={all}
                 onClick={() => {
