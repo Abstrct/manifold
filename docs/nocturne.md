@@ -49,6 +49,16 @@ A thread connects a witnessed start and a matching finish on the same hand. It c
 
 **Save sound** renders this mix on the device as a 32 kHz, 16-bit stereo WAV, at most 54 seconds. Pitch, width and mono affect the performance. The player’s listening volume and mute control affect playback only. The WAV holds audio alone. Keep the picture too if you want to play each hand separately later.
 
+## Afterglow
+
+![Hush’s five hands come together in a copy of the night playing without a connection](afterglow.jpg)
+
+Choose **Keep offline · HTML** inside **Fold time**. Open the saved file in a browser. Start softly, listen for its bearings, then jump to **Last reading**. Expand the step count to hear a specific cut or refining step. The mix keeps the spacing of the original watch. Two hands can answer almost together.
+
+The page includes its own stereo sound, playable picture, controls and light. There is no connection to the game and no authority over the hands. It uses the same numeric score as the picture, including its gaps. Hand numbers and recognizable patterns remain. Personal names and the date stay out. The page labels an imported score as unverified.
+
+To share just the score, use the **Playable picture** link at the bottom and send that SVG. The recipient can open it from **Dreaming** and choose their own mix. The game accepts only the picture in **Open a Nocturne**. It does not need to run someone else’s HTML.
+
 ## Take a night with you
 
 1. Wake from a Dream or open a finished one in **Nights in memory**. Pause any playback. Choose **Press this night**.

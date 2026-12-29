@@ -229,3 +229,57 @@ test('A listener can fold, skip to a step, mute, scrub, leave, and carry the sou
   )
   assert.deepEqual(errors, [])
 })
+
+test('Afterglow carries sound and the rebuilt score alone, with steps and a last reading offline', async (t) => {
+  const { p, errors } = await room(t)
+  const score = { ...kite, missing: 3, broken: true, witness: true }
+  const svg = souvenir(score)
+  const tampered = svg.replace(
+    '</svg>',
+    '<title>PRIVATE WORDS</title><image href="https://unwanted.test/art"/></svg>',
+  )
+  await p.keyboard.press('z')
+  await p.getByLabel('Choose a Nocturne').setInputFiles({
+    name: 'PRIVATE NAME.svg',
+    mimeType: 'image/svg+xml',
+    buffer: Buffer.from(tampered),
+  })
+  const tap = (name) => p.getByRole('button', { name, exact: true }).tap()
+  await tap('Fold time')
+  const [file] = await Promise.all([p.waitForEvent('download'), tap('Keep offline · HTML')])
+  assert.equal(file.suggestedFilename(), 'Manifold-Afterglow.html')
+  const body = readFileSync(await file.path(), 'utf8')
+  assert.doesNotMatch(body, /PRIVATE|unwanted|@@|MANIFOLD_AFTERGLOW_SCORE|localStorage|fetch\(/)
+  assert.ok(body.length < 11e6)
+  const mix = body.match(/data:audio\/wav;base64,([A-Za-z0-9+\/=]+)/)[1]
+  const img = body.match(/data:image\/svg\+xml;base64,([A-Za-z0-9+\/=]+)/)[1]
+  assert.equal(Buffer.from(img, 'base64').toString(), svg)
+  assert.equal(Buffer.from(mix, 'base64').length, 44 + 4 * sampleRate * foldPlan(score).duration)
+  const night = await p.context().newPage()
+  night.setDefaultTimeout(7000)
+  night.on('pageerror', (e) => errors.push(e.message))
+  const requests = []
+  await night.route('**/*', (r) => {
+    requests.push(r.request().url())
+    if (requests.length === 1) return r.fulfill({ contentType: 'text/html', body })
+    return r.abort()
+  })
+  await night.goto('https://offline.test/')
+  await night.setViewportSize({ width: 320, height: 590 })
+  await night.getByText(/File · unverified.*Public watch.*Interrupted.*3 earlier changes missing/).waitFor()
+  await night.getByText('1 earned step').tap()
+  const step = night.getByRole('button', { name: /Hand 2 · One cut answered/ })
+  await step.tap()
+  await night.waitForFunction(
+    () => !document.querySelector('audio').paused && document.querySelector('audio').currentTime > 12,
+  )
+  assert.ok(
+    await night.evaluate(() => document.body.scrollWidth <= innerWidth && document.images[0].naturalWidth > 0),
+  )
+  await night.getByRole('button', { name: 'Last reading' }).tap()
+  await night.getByText('2 of 2 hands in reach at the end.').waitFor()
+  await night.getByRole('button', { name: 'From the start' }).tap()
+  await night.waitForFunction(() => document.querySelector('audio').currentTime < 2)
+  assert.deepEqual(requests, ['https://offline.test/'])
+  assert.deepEqual(errors, [])
+})

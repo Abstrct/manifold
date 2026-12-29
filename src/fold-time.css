@@ -72,6 +72,11 @@
   font-size: 14px;
   padding: 0 8px;
 }
+.ft-copies {
+  display: flex;
+  gap: 0 20px;
+  flex-wrap: wrap;
+}
 .ft .nc-save p + p {
   color: #ffc996;
   min-height: 0;

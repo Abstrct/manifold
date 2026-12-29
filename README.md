@@ -30,7 +30,7 @@ Press **Y** from Other. Touch the center to feel all your hands. Try a different
 
 Press **Z** to rest with your hands. On the original playtest Mac, open [Dream with Manifold.command](Dream%20with%20Manifold.command) to use the linked 33. **Listen only** follows live readings. **Work & dream** takes on production in a linked profile. At dawn, tap the dark field and press **W** to [rise with all the hands](docs/dreaming.md#rise-together). Press **↑** to follow one or **I** to return to the living field. [Hear a quiet morning](docs/rise-together.mp3). [How the watch works](#dreaming).
 
-[Next turn](docs/dreaming.md#next-turn) finds hands waiting on a new window. Try [Quieter hands first on ties](docs/dreaming.md#quieter-hands-first-on-ties) for one watch. At dawn, press your night into a [Nocturne](docs/nocturne.md), then press **E** to hear the steps. [Watch Hush’s first cut](docs/hush.mp4) in a five-hand Dream.
+[Next turn](docs/dreaming.md#next-turn) finds hands waiting on a new window. Try [Quieter hands first on ties](docs/dreaming.md#quieter-hands-first-on-ties) for one watch. At dawn, press your night into a [Nocturne](docs/nocturne.md), then press **E** to hear the steps. [Watch Hush’s first cut](docs/hush.mp4) in a five-hand Dream. **Fold time → Keep offline** makes [Afterglow](docs/nocturne.md#afterglow), a playable page you can open without a connection.
 
 On the playtest Mac, [Dream and Feel.command](Dream%20and%20Feel.command) pairs the game with the [tactile field](docs/field.md#fall-asleep-to-a-real-watch). Mark one reading with **T** before you sleep. At dawn, use **D** to compare the two, **A** to hear the changes and **F** to find the most work. For a silent background watch, see [Keep Dreaming](docs/night-companion.md).
 

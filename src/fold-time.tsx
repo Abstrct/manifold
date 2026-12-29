@@ -6,6 +6,7 @@ import { foldPlan, foldSound, foldWav, original, type Stereo } from './nocturne-
 import { sampleRate } from './sonify'
 import { sound } from './hearing'
 import { illuminate } from './fold-light'
+import { afterglow } from './afterglow'
 import type { Props } from './nocturne-view'
 import './fold-time.css'
 
@@ -95,15 +96,20 @@ export function FoldTime({ album: { n, source }, pitch, muted, toggle, enable, q
     if (done) seek(0)
     run(true)
   }
-  function save() {
+  function save(offline = false) {
     if (!pcm) return
     try {
       const a = document.createElement('a')
-      a.href = URL.createObjectURL(new Blob([foldWav(pcm)], { type: 'audio/wav' }))
-      a.download = 'Manifold-Nocturne.wav'
+      const file = offline
+        ? afterglow(n, pcm, source === 'file', quiet)
+        : new Blob([foldWav(pcm)], { type: 'audio/wav' })
+      a.href = URL.createObjectURL(file)
+      a.download = offline ? 'Manifold-Afterglow.html' : 'Manifold-Nocturne.wav'
       a.click()
       setTimeout(() => URL.revokeObjectURL(a.href), 20000)
-      say('WAV prepared on this device.')
+      say(
+        offline ? 'Open the saved HTML in a browser to hear this night offline.' : 'WAV prepared on this device.',
+      )
     } catch {
       say('I couldn’t save the sound here.')
     }
@@ -313,14 +319,20 @@ export function FoldTime({ album: { n, source }, pitch, muted, toggle, enable, q
             </button>
           </div>
           <div className="nc-save">
-            <button disabled={!pcm} onClick={save}>
-              <Download />
-              Save sound · WAV
-            </button>
+            <div className="ft-copies">
+              <button disabled={!pcm} onClick={() => save()}>
+                <Download />
+                Save sound · WAV
+              </button>
+              <button disabled={!pcm} onClick={() => save(true)}>
+                <Download />
+                Keep offline · HTML
+              </button>
+            </div>
             <p role="status">
               {saved ||
                 (done ? 'The night has passed. ' : '') +
-                  'All hands, with the space between changes kept in proportion.'}
+                  'The offline player keeps the picture, sound and timings. Hand numbers only.'}
             </p>
             {(!!n.missing || n.broken || n.witness) && (
               <p>

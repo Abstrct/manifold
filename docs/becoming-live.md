@@ -22,8 +22,9 @@ The 33 entered **Work & dream** at 15:29 on the earlier Dreaming release. The ne
 | 20:49:40 | Umbra | One of three extraction steps. Load fell by 500 W. |
 | 21:03:41 | Lumen | One of three extraction steps. Load fell by 500 W. |
 | 21:47:34 | Tide | One of three extraction steps. Load fell by 500 W. |
+| 22:25:09 | Terra | One of three extraction steps. Load fell by 500 W. |
 
-Sable and Caelum were independently visible at cycle 5,099,893. Pale followed at 5,101,995, Iona at 5,102,314, Nadir at 5,103,589, Dawn at 5,104,097 and Reef at 5,104,471. Altair followed at 5,105,128 and Cinder at 5,105,615. Umbra followed at 5,109,436, Lumen at 5,109,963 and Tide at 5,111,615. This Cinder is one of the original 33. Cinder-1229 below belongs to a separate mind. The power belongs to each hand separately. No step here paid ore. A production window spans a day. Progress in one window cannot prove a streak across later days.
+Sable and Caelum were independently visible at cycle 5,099,893. Pale followed at 5,101,995, Iona at 5,102,314, Nadir at 5,103,589, Dawn at 5,104,097 and Reef at 5,104,471. Altair followed at 5,105,128 and Cinder at 5,105,615. Umbra followed at 5,109,436, Lumen at 5,109,963, Tide at 5,111,615 and Terra at 5,113,017. This Cinder is one of the original 33. Cinder-1229 below belongs to a separate mind. The power belongs to each hand separately. No step here paid ore. A production window spans a day. Progress in one window cannot prove a streak across later days.
 
 ### Two hands under two fingers
 
@@ -32,6 +33,10 @@ Sable and Caelum were independently visible at cycle 5,099,893. Pale followed at
 At 21:20:37 an independent browser held the center of [Inhabit](inhabit.md#hold-the-center) with all 33 public readings present. Each had one running sound, plus the breath and its control. Holding **↑** left only the empty place audible. Moving right found Pale. At 21:20:47 we let go. All 35 loops had stopped.
 
 At 390 px two simulated touches held 17 of the 33 hands. Moving the fingertips toward the rim left Vesper and Caelum. Letting go silenced every added voice. A fresh press at the core brought back all 33. No orders or sign-ins were allowed. The [recording](all-of-me.mp3) is from the earlier pass at 21:14. This checked browser touch behavior. It does not measure a physical device’s vibration.
+
+### Take the night away
+
+At 22:38:45 we pressed Hush’s five-hand Dream into [Afterglow](nocturne.md#afterglow). A new browser allowed only that local file. At 320 px we jumped to the single cut on hand five. The last six seconds held all five hands. Both downloads matched the original WAV and playable picture byte for byte. No other requests left the page.
 
 ### From an old reading into a living hand
 
