@@ -43,6 +43,8 @@ const { rhythm, clock, atClock, inside, validPlan, boundary, limitsAt, interrupt
 const { ConductorController } = load('conductor', {
   react: {},
   './shifts': api,
+  './instinct-watch': {},
+  './orders/protocol': {},
   './campaign': { canPatrol: () => true },
   './strategy': { raidHold: () => '' },
   './energy': { condition: (_p, k) => (k === 'refine' ? 'Dry' : '') },

@@ -42,7 +42,14 @@ export interface CampaignFleet {
   tag?: string
   retryAt?: number
 }
-export type PatrolScope = { tag: string; until: number; reserve: number }
+export type PatrolScope = {
+  tag: string
+  until: number
+  reserve: number
+  risk?: number
+  minOre?: number
+  permits?: () => boolean
+}
 type Sweep = {
   small?: boolean
   page: number
@@ -460,6 +467,7 @@ export class CampaignController {
       stopTagged: this.stopTagged,
       stopAll: this.stopAll,
       scout: this.scout,
+      scoutTagged: this.scoutTagged,
     }
   }
   // These preferences may veto an outbound patrol. They never choose a
@@ -556,8 +564,7 @@ export class CampaignController {
     this.render()
   }
   private policy = (id: string) => limits(this.policies[id] || {})
-  private version(id: string) {
-    const policy = this.policy(id)
+  private version(id: string, policy = this.policy(id)) {
     const previous = this.versions.find((v) => v.playerId === id)
     if (previous && JSON.stringify(previous.policy) === JSON.stringify(policy)) return previous
     const time = Date.now()
@@ -580,7 +587,7 @@ export class CampaignController {
     const entry = capture(
       p,
       options,
-      this.version(s.id),
+      this.version(s.id, this.context(s.id).policy),
       Math.max(p.height, this.mind.state.height),
       disposition,
       reason,
@@ -644,14 +651,21 @@ export class CampaignController {
       else avoid.push(planet)
     }
     const owner = identities.find((i) => i.playerId === id)
+    // A temporary instinct can only narrow the fleet’s standing limits.
+    // A forecast remembers exactly the limits in force for that departure.
+    const session = this.sessions.get(id)
+    const policy = this.policy(id)
+    if (session?.scope) {
+      policy.risk = Math.min(policy.risk, session.scope.risk ?? 100)
+      policy.minOre = Math.max(policy.minOre, session.scope.minOre ?? 1)
+    }
+    if (session?.line) policy.risk = Math.min(policy.risk, this.war!.ceiling)
     return {
       bodies,
       identities,
       memories,
       lessons: this.lessons,
-      policy: this.sessions.get(id)?.line
-        ? { ...this.policy(id), risk: Math.min(this.war!.ceiling, this.policy(id).risk) }
-        : this.policy(id),
+      policy,
       withdraw: !!(this.sessions.get(id)?.line && this.war?.exit),
       avoid,
       obligations: this.obligations(id),
@@ -667,6 +681,7 @@ export class CampaignController {
     const p = state.bodies[s.id]
     if (
       s.abort.signal.aborted ||
+      (s.scope?.permits && !s.scope.permits()) ||
       Date.now() >= s.expiresAt ||
       (p?.observedAt != null && (Date.now() - p.observedAt > 90_000 || Date.now() < p.observedAt)) ||
       this.sessions.get(s.id) !== s ||
@@ -735,6 +750,8 @@ export class CampaignController {
   }
   private start = (id: string, scope?: PatrolScope) => this.begin(id, true, scope)
   private scout = (id: string, small = false) => this.begin(id, false, undefined, undefined, small)
+  private scoutTagged = (id: string, small: boolean, tag: string) =>
+    this.begin(id, false, { tag, until: Date.now() + 90_000, reserve: 0 }, undefined, small)
   private begin(id: string, enabled: boolean, scope?: PatrolScope, line?: WarLine, small = false) {
     if (this.war?.active && this.war.reserve === id) return
     if (this.sessions.has(id)) return
@@ -746,7 +763,11 @@ export class CampaignController {
         !Number.isSafeInteger(scope.until) ||
         scope.until <= Date.now() ||
         !Number.isFinite(scope.reserve) ||
-        scope.reserve < 0)
+        scope.reserve < 0 ||
+        (scope.permits !== undefined && (typeof scope.permits !== 'function' || !scope.permits())) ||
+        (scope.risk !== undefined && (!Number.isSafeInteger(scope.risk) || scope.risk < 0 || scope.risk > 100)) ||
+        (scope.minOre !== undefined &&
+          (!Number.isSafeInteger(scope.minOre) || scope.minOre < 1 || scope.minOre > 1_000_000)))
     )
       return
     const { state, identities } = this.mind
@@ -791,6 +812,7 @@ export class CampaignController {
       expiresAt: enabled ? s.expiresAt : undefined,
     })
     void this.run(s, enabled).catch(() => {
+      if (!s.abort.signal.aborted && !s.record && s.scope?.permits && !s.scope.permits()) return this.stop(id)
       if (!s.abort.signal.aborted) this.stop(id, 'The signal broke. I stopped before issuing another order.')
     })
   }
@@ -1157,7 +1179,7 @@ export class CampaignController {
           latest.ore !== p.ore ||
           latest.refine?.progress !== p.refine?.progress ||
           this.context(id).policy.risk !== ctx.policy.risk ||
-          this.policy(id).minOre !== ctx.policy.minOre)
+          this.context(id).policy.minOre !== ctx.policy.minOre)
       )
         continue
       const recall = step.action === 'recall' || !!(s.line && this.war?.exit)

@@ -8,7 +8,7 @@ const modules = {
   react: {},
   './network': {},
   './orders': {},
-  './orders/protocol': {},
+  './orders/protocol': { CHAIN: 'test-only' },
   './model': {},
   './raid-log': {},
 }
@@ -35,6 +35,8 @@ for (const name of [
   'instinct',
   'campaign',
   'shifts',
+  'activities',
+  'instinct-watch',
   'conductor',
 ]) {
   const source = readFileSync(new URL('../src/' + name + '.ts', import.meta.url), 'utf8')
@@ -106,6 +108,7 @@ function harness(count = 32) {
   const m = {
     identities: bodies.map((p) => ({ playerId: p.id, address: 'A' + p.id, permissions: '16777215' })),
     state: {
+      chainId: 'test-only',
       time: new Date(Clock.now).toISOString(),
       height: 500,
       bodyStatus: Object.fromEntries(bodies.map((p) => [p.id, 'live'])),
@@ -832,4 +835,578 @@ test('existing frames and rigs share two sleeping workers under the same quiet r
   assert.equal(h.orders.length, 2)
   h.c.view().stop()
   assert.ok(h.c.view().shift.plan)
+})
+
+const watch = { minutes: 30, workers: 2, patrols: 0, reserve: 25, first: 'nearest', frames: 0, rest: false }
+test('Instinct is a separate grant. It rejects invalid bounds, duplicate links, stale authority and missing adapters', async () => {
+  const h = harness(2)
+  for (const patch of [
+    { minutes: 91 },
+    { minutes: 0 },
+    { workers: 3 },
+    { workers: 0 },
+    { patrols: 5 },
+    { reserve: -1 },
+    { first: 'raid' },
+    { frames: 9 },
+    { frames: 1 },
+    { frames: 0.1 },
+    { rest: true },
+    { rest: 1 },
+    { risk: 101 },
+    { minOre: 0 },
+    { roles: { '1-1': 'raid' } },
+    { roles: { '1-0': 'guard' } },
+    { prefer: ['1-2', '1-2'] },
+    { prefer: ['9-1'] },
+  ])
+    assert.equal(await h.c.view().startInstinct({ ...watch, ...patch }), false, JSON.stringify(patch))
+  for (const [obj, key, value] of [
+    [h.m, 'preview', true],
+    [h.m.state, 'chainId', 'elsewhere'],
+    [h.m.identities[0], 'address', h.m.identities[1].address],
+    [h.m.identities[0], 'playerId', h.m.identities[1].playerId],
+    [h.m, 'tasks', { '1-1': { name: 'Other work' } }],
+  ]) {
+    const previous = obj[key]
+    obj[key] = value
+    assert.equal(await h.c.view().startInstinct(watch), false)
+    obj[key] = previous
+  }
+  assert.deepEqual(h.jobLog, [])
+  const plan = { ...watch, prefer: ['1-2'], roles: { '1-2': 'guard' }, workers: 1 }
+  assert.equal(await h.c.view().startInstinct(plan), true)
+  plan.roles['1-2'] = 'hunt'
+  plan.prefer[0] = '1-1'
+  h.c.view().configure({ workers: 2 })
+  h.c.view().stopDream()
+  assert.equal(h.c.view().instinct.workers, 1)
+  assert.equal(h.c.view().instinct.roles['1-2'], 'guard')
+  assert.deepEqual(h.c.view().instinct.prefer, ['1-2'])
+  assert.equal(await h.c.view().startDream(120), false)
+  h.m.state.chainId = 'elsewhere'
+  h.c.sync(h.m)
+  assert.equal(h.c.view().active, false)
+  assert.equal(h.c.view().instinct, undefined)
+  assert.deepEqual(h.c.view().deferred, ['1-1'])
+  assert.equal(h.c.view().options.workers, 2)
+})
+
+test('128 seats share two turns at a time. A preference rotates missed hands and new arrivals cannot inherit a turn', async () => {
+  const h = harness(130)
+  const prefer = ['1-128', '1-34']
+  assert.equal(await h.c.view().startInstinct({ ...watch, prefer }), true)
+  assert.equal(h.c.view().rows.length, 128)
+  assert.deepEqual(
+    h.jobLog.map((j) => j.id),
+    ['1-34', '1-128'],
+  )
+  h.m.identities.push({ playerId: '1-131', address: 'A131', permissions: '16777215' })
+  h.c.view().stop()
+  assert.equal(h.c.view().deferred.length, 126)
+  assert.equal(h.c.view().rows.length, 33)
+  assert.equal(await h.c.view().startInstinct({ ...watch, prefer: h.c.view().deferred }), true)
+  for (let i = 0; i < 64; i++) {
+    assert.equal(h.active(h.plans).length, 2)
+    h.credit()
+    h.advance()
+  }
+  const ids = h.jobLog.slice(2).map((j) => j.id)
+  assert.equal(new Set(ids).size, 128)
+  assert.ok(ids.slice(0, 126).every((id) => !prefer.includes(id)))
+  assert.equal(ids.includes('1-129'), false)
+  assert.equal(h.c.view().rows.length, 128)
+  h.c.view().stop()
+  assert.deepEqual(h.c.view().deferred, [])
+})
+
+test('urgent streaks precede bookings. Equally urgent work spreads over branches and honors role and headroom', async () => {
+  const h = harness(7)
+  for (const p of h.bodies) p.ore = 2
+  const [a, b, c, d, e, f, g] = h.bodies
+  c.deadline = Clock.now / 1000 + 120
+  c.mine.solvedToday = true
+  c.refine.progress = 4
+  d.mine.online = true
+  d.structs[1].online = true
+  d.load += 500
+  a.substationId = b.substationId = e.substationId
+  f.capacity += 100
+  g.refine.progress = 5
+  await h.c.view().startInstinct({
+    ...watch,
+    first: 'mine',
+    roles: { '1-1': 'refine', '1-2': 'refine' },
+    prefer: [a.id, b.id, f.id],
+  })
+  assert.deepEqual(
+    h.jobLog.map((j) => [j.id, j.mode]),
+    [
+      [c.id, 'refine'],
+      [d.id, 'mine'],
+    ],
+  )
+  h.credit()
+  h.advance()
+  assert.deepEqual(
+    h.jobLog.slice(2).map((j) => [j.id, j.mode]),
+    [
+      [a.id, 'refine'],
+      [f.id, 'mine'],
+    ],
+  )
+  h.c.view().stop()
+  const other = harness(2)
+  other.bodies[1].ore = 1
+  other.bodies[1].refine.progress = 5
+  await other.c.view().startInstinct({ ...watch, workers: 1 })
+  assert.equal(other.jobLog[0].id, '1-2')
+  assert.equal(other.jobLog[0].mode, 'refine')
+  other.c.view().stop()
+})
+
+test('hunt leads patrols. Guard and explore remain home while risk and yield limits stay with the tag', async () => {
+  const h = harness(8)
+  const roles = { '1-1': 'guard', '1-2': 'explore', '1-8': 'hunt' }
+  await h.c.view().startInstinct({ ...watch, roles, risk: 17, minOre: 4, patrols: 4 })
+  assert.equal(h.fleetLog.length, 4)
+  assert.equal(h.fleetLog[0].id, '1-8')
+  assert.ok(
+    h.fleetLog.every((f) => f.risk === 17 && f.minOre === 4 && f.permits() && !['1-1', '1-2'].includes(f.id)),
+  )
+  assert.ok(h.jobLog.every((f) => ['1-1', '1-2'].includes(f.id)))
+  h.c.view().release('1-8')
+  assert.equal(h.fleetLog[0].permits(), false)
+  assert.equal(h.fleetLog[1].permits(), true)
+  h.fleets[h.fleetLog[1].id].tag = 'independent'
+  Clock.now += 90_001
+  assert.equal(h.fleetLog[1].permits(), false)
+  h.c.tick()
+  assert.equal(h.c.view().active, false)
+  assert.equal(h.fleets[h.fleetLog[1].id].enabled, true)
+  assert.equal(h.c.view().shift.records[0].kind, 'gap')
+})
+
+// Run the actual order adapter and opening checks. Only the transport, React
+// state and game responses are stand-ins. No browser, profile or signer.
+function careHarness(count = 1, options = {}) {
+  const h = harness(count)
+  const { m, bodies, c } = h,
+    commands = [],
+    tracked = []
+  m.state.player = bodies[0]
+  for (const p of bodies) {
+    p.structs = p.structs.filter((u) => u.type === 1)
+    if (options.ore) p.ore = 2
+    if (options.rest) {
+      const id = '5-' + (Number(p.id.slice(2)) * 100 + 14)
+      p.structs.push({
+        id,
+        type: 14,
+        name: 'Extractor',
+        online: true,
+        built: true,
+        hp: 6,
+        locationId: p.planetId,
+        ambit: 'land',
+        slot: 0,
+        draw: 500,
+      })
+      Object.assign(p.mine, { online: true, attempt: '2', structId: id })
+      p.load += 500
+      p.capacity -= 1
+    }
+  }
+  modules['./network'].readPlayer = async (id) => structuredClone(m.state.bodies[id])
+  modules['./orders/protocol'].lcd = async (path) => {
+    const id = path.split('/').at(-1)
+    const p = bodies.find((p) => p.planetId === id || p.structs.some((u) => u.id === id))
+    if (path.startsWith('/structs/planet/')) {
+      if (options.before) await options.before
+      const land = [0, 1, 2, 3].map((i) => p.structs.find((u) => u.ambit === 'land' && u.slot === i)?.id || '')
+      if (options.occupied) land[0] = '5-999'
+      return { Planet: { id, owner: options.owner || p.id, status: 'active', land, locationListStart: '' } }
+    }
+    const u = p.structs.find((u) => u.id === id)
+    if (path.startsWith('/structs/production/struct/'))
+      return {
+        window: {
+          chainId: 'test-only',
+          deadline: String(p.deadline),
+          day: '1',
+          version: 1,
+          height: String(p.height),
+        },
+        production: {
+          ...p.mine,
+          playerId: p.id,
+          planetId: p.planetId,
+          kind: 1,
+          underRaid: false,
+          job: { draw: '500000', version: 1, day: '1', step: 1 },
+          ...options.booking,
+        },
+      }
+    if (path.startsWith('/structs/work/build/'))
+      return {
+        objectId: id,
+        category: 'build',
+        planetId: p.planetId,
+        proofVersion: 1,
+        height: String(p.height),
+        status: p.height >= 520 ? 'eligible' : 'waiting',
+        startHeight: options.start || '500',
+        firstLegalHeight: '520',
+      }
+    assert.equal(path, '/structs/struct/' + id)
+    return {
+      Struct: {
+        ...u,
+        operatingAmbit: u.ambit,
+        type: String(u.type),
+        owner: p.id,
+        locationType: 'planet',
+        buildOpening: { startHeight: '500' },
+      },
+      structAttributes: { isBuilt: u.built, isDestroyed: false },
+    }
+  }
+  Object.assign(modules.react, {
+    useState: () => [
+      m.tasks,
+      (fn) => {
+        m.tasks = fn(m.tasks)
+      },
+    ],
+    useRef: (current) => ({ current }),
+    useEffect() {},
+  })
+  Object.assign(modules['./orders'], {
+    orderError: () => 'Interrupted',
+    submitOrderFor: async (id, order, { signal }) => {
+      commands.push({ id, order, signal })
+      if (options.after) await options.after
+      if (options.lost) throw new Error('Lost')
+      if (options.rejected) return { status: 'rejected' }
+      const p = m.state.bodies[id]
+      const u = p.structs.find((u) => u.id === order.structId)
+      if (order.kind === 'deactivate' && !options.silent) {
+        u.online = false
+        u.draw = 0
+        p.mine.online = false
+        p.load -= 500
+      } else if (order.kind === 'build' && !options.silent) {
+        p.structs.push({
+          id: '5-' + (Number(id.slice(2)) * 100 + order.typeId),
+          type: order.typeId,
+          ambit: order.ambit,
+          slot: order.slot,
+          locationId: p.planetId,
+          built: false,
+          online: false,
+          draw: 500,
+          hp: 6,
+          name: 'New rig',
+        })
+        p.load += 500
+      } else if (order.kind === 'completeBuild') {
+        u.built = true
+        u.draw = 0
+        p.load -= 500
+      }
+      return { status: 'confirmed', height: p.height }
+    },
+  })
+  Object.assign(m.assembly, {
+    track: async () => tracked.push('track'),
+    queue: () => tracked.push('queue'),
+    pause() {},
+  })
+  const actions = modules['./activities'].useActivities({
+    ...m,
+    identity: m.identities[0],
+    own: true,
+    open() {},
+    save: (e) => m.memories.unshift(e),
+  })
+  c.sync(m, actions.finish, actions.care)
+  const pace = async (height = 500) => {
+    m.state.height = height
+    for (const p of bodies) p.height = height
+    h.advance()
+    await flush()
+  }
+  const start = async (patch = {}) => {
+    assert.equal(
+      await c.view().startInstinct({ ...watch, frames: options.rest ? 0 : 1, rest: !!options.rest, ...patch }),
+      true,
+    )
+    await flush()
+  }
+  return { ...h, actions, commands, tracked, pace, start }
+}
+
+test('new frames bind to one witnessed opening. The same hand finishes on time and gets a rig turn', async () => {
+  for (const ore of [false, true]) {
+    const h = careHarness(3, { ore })
+    await h.start({ first: 'refine' })
+    assert.deepEqual(
+      h.commands.map((x) => x.order),
+      [{ kind: 'build', typeId: ore ? 15 : 14, slot: 0, ambit: 'land' }],
+    )
+    assert.equal(
+      h.c.view().shift.records.some((r) => r.kind === 'credit' && r.after.includes('new frame')),
+      true,
+    )
+    await h.pace(549)
+    assert.equal(h.commands.length, 1)
+    await h.pace(550)
+    assert.equal(h.commands[1]?.order.kind, 'completeBuild')
+    await h.pace(551)
+    assert.equal(h.jobLog[0].id, '1-1')
+    assert.equal(h.jobLog[0].mode, ore ? 'refine' : 'mine')
+    assert.equal(h.commands.length, 2)
+    assert.deepEqual(h.tracked, [])
+    h.c.view().stop()
+  }
+})
+
+test('reserve repair cancels only the matching uncredited booking. A relieved hand stays at rest', async () => {
+  const h = careHarness(1, { rest: true })
+  await h.start({ patrols: 4 })
+  assert.deepEqual(
+    h.commands.map((x) => x.order),
+    [{ kind: 'deactivate', structId: '5-114' }],
+  )
+  assert.equal(h.bodies[0].load, 75)
+  assert.match(h.c.view().rows[0].reason, /restored/)
+  await h.pace()
+  assert.deepEqual(h.jobLog, [])
+  assert.deepEqual(h.fleetLog, [])
+  assert.equal(h.commands.length, 1)
+  h.c.view().stop()
+  for (const patch of [
+    { attempt: '3' },
+    { playerId: '1-999' },
+    { underRaid: true },
+    { progress: 1 },
+    { solvedToday: true },
+    { job: undefined },
+  ]) {
+    const g = careHarness(1, { rest: true, booking: patch })
+    await g.start()
+    assert.deepEqual(g.commands, [], JSON.stringify(patch))
+    g.c.view().stop()
+  }
+})
+
+test('rest refuses partial progress, a machine with no active draw, or a release too small to restore reserve', async () => {
+  for (const mutate of [
+    (p) => {
+      p.mine.progress = 1
+    },
+    (p) => {
+      p.mine.solvedToday = true
+    },
+    (p) => {
+      p.structs[1].draw = 0
+    },
+    (p) => {
+      p.capacity -= 500
+    },
+    (p) => {
+      p.mine.attempt = ''
+    },
+    (p) => {
+      p.visitor = '9-9'
+    },
+  ]) {
+    const h = careHarness(1, { rest: true })
+    mutate(h.bodies[0])
+    await h.start()
+    assert.deepEqual(h.commands, [], String(mutate))
+    h.c.view().stop()
+  }
+})
+
+test('formation needs free land, matching ownership, permission, protected supply and an unpromised input', async () => {
+  for (const mutate of [
+    (p, m) => {
+      m.identities[0].permissions = '1'
+    },
+    (p) => {
+      p.capacity--
+    },
+    (p) => {
+      p.charge = 0
+    },
+    (p) => {
+      p.planetOre = 0
+    },
+    (p) => {
+      p.planetOre = 1
+      Memory.set(modules['./last-ore'].vowKey(p), '1')
+    },
+    (p) => {
+      p.structs[0].online = false
+    },
+    (p) => {
+      p.fleetStatus = 'away'
+    },
+    (p) => {
+      p.powerVerified = false
+    },
+    (p) => {
+      p.visitor = '9-9'
+    },
+    (p) => {
+      p.mine.online = true
+    },
+    (p) => {
+      p.structs.push({ type: 14, locationId: p.planetId, built: false, id: '5-9' })
+    },
+    (p) => {
+      Memory.set('structs.echo.pending.A' + p.id, '1')
+    },
+    (p) => {
+      Memory.set(
+        'echo.collective.pledges',
+        JSON.stringify([
+          {
+            id: 'p',
+            playerId: p.id,
+            guildId: '0-3',
+            role: 'Stabilize power',
+            watts: 1,
+            target: 'home',
+            createdAt: Clock.now,
+            expiresAt: Clock.now + 10000,
+            rehearsal: false,
+          },
+        ]),
+      )
+    },
+  ]) {
+    const h = careHarness()
+    mutate(h.bodies[0], h.m)
+    await h.start()
+    assert.deepEqual(h.commands, [], String(mutate))
+    h.c.view().stop()
+  }
+  for (const options of [{ occupied: true }, { owner: '1-999' }]) {
+    const h = careHarness(1, options)
+    await h.start()
+    assert.deepEqual(h.commands, [])
+    h.c.view().stop()
+  }
+})
+
+test('preflight races, release and page loss close care before it can send', async () => {
+  for (const change of [
+    (h) => h.c.view().release('1-1'),
+    (h) => h.c.pageHidden(),
+    (h) => {
+      Clock.now += 90_001
+    },
+    (h) => {
+      h.bodies[0].visitor = '9-2'
+    },
+    (h) => {
+      h.bodies[0].capacity--
+    },
+    (h) => {
+      h.m.identities[0].address = 'changed'
+    },
+    (h) => {
+      h.m.tasks['1-1'] = { name: 'Moving' }
+    },
+    (h) => {
+      h.m.chronicle.records.push({ label: 'Outcome unknown', playerId: '1-1' })
+    },
+  ]) {
+    const gate = Promise.withResolvers()
+    const h = careHarness(1, { before: gate.promise })
+    await h.start()
+    change(h)
+    gate.resolve()
+    await flush()
+    assert.deepEqual(h.commands, [], String(change))
+    h.c.view().stop()
+  }
+})
+
+test('no readback, wrong opening or a late receipt consumes the allowance without detached assembly', async () => {
+  for (const options of [{ lost: true }, { silent: true }, { rejected: true }, { start: '499' }]) {
+    const h = careHarness(3, options)
+    await h.start()
+    await h.pace(550)
+    await h.pace(600)
+    assert.equal(h.commands.length, 1)
+    assert.deepEqual(h.tracked, [])
+    assert.equal(
+      h.c.view().shift.records.some((r) => r.kind === 'credit'),
+      false,
+    )
+    h.c.view().stop()
+  }
+  const gate = Promise.withResolvers()
+  const h = careHarness(4, { after: gate.promise })
+  await h.start({ frames: 4 })
+  assert.equal(h.commands.length, 2)
+  h.c.view().stop()
+  assert.ok(h.commands.every((x) => x.signal.aborted))
+  gate.resolve()
+  await h.pace(550)
+  assert.deepEqual(h.tracked, [])
+  assert.equal(h.commands.length, 2)
+})
+
+test('ordinary Chorus ignores smuggled care options and Instinct obeys separate quiet limits', async () => {
+  const h = careHarness(3)
+  h.c.view().start({ ...watch, frames: 3, rest: true })
+  await flush()
+  assert.deepEqual(h.commands, [])
+  h.c.view().stop()
+  const { rhythm, atClock } = modules['./shifts'],
+    from = atClock(Clock.now)
+  h.c.view().shift.setPlan({ ...rhythm, from, to: (from + 1) % 1440, assembly: false })
+  await h.start()
+  assert.deepEqual(h.commands, [])
+  h.advance(60_000)
+  await flush()
+  assert.equal(h.commands.length, 1)
+  h.c.view().stop()
+})
+
+test('save a first turn through assembly, even when every other seat has a booked rig', async () => {
+  const h = careHarness(3)
+  for (let i = 0; i < 2; i++) {
+    const p = h.bodies[i]
+    p.structs.push({ ...body(i + 1).structs[1], online: true, draw: 500, ambit: 'land', slot: 0 })
+    Object.assign(p.mine, { online: true, attempt: '1', structId: p.structs[1].id })
+    p.load += 500
+  }
+  await h.start({ firstTurn: '1-3' })
+  assert.equal(h.commands[0].id, '1-3')
+  assert.equal(h.jobLog.length, 1)
+  await h.pace(549)
+  assert.equal(h.jobLog.length, 1)
+  await h.pace(550)
+  assert.equal(h.commands[1].order.kind, 'completeBuild')
+  await h.pace(551)
+  assert.deepEqual(
+    h.jobLog.map((j) => j.id),
+    ['1-1', '1-3'],
+  )
+  h.c.view().stop()
+})
+
+test('a first turn cannot displace an urgent streak', async () => {
+  const h = harness(2)
+  const p = h.bodies[0]
+  p.deadline = Clock.now / 1000 + 75
+  p.mine.progress = 2
+  assert.equal(await h.c.view().startInstinct({ ...watch, firstTurn: '1-2', workers: 1 }), true)
+  assert.equal(h.jobLog[0].id, '1-1')
+  h.c.view().stop()
 })

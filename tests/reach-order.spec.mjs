@@ -44,6 +44,7 @@ for (const name of [
   'instinct',
   'campaign',
   'shifts',
+  'instinct-watch',
   'conductor',
   'reach-order',
 ]) {
@@ -455,4 +456,117 @@ test('an earlier permitted payout that leaves exactly one ore still gets its cre
   m.duties.start(p.id, { mode: 'mine', first: 'mine', reserve: 25, windows: 1 })
   await flush()
   assert.equal(m.duties.plans[p.id].credits, 1)
+})
+
+const instinctPlan = { first: 'mine', frames: 0, rest: false, minutes: 30, reserve: 25, workers: 2, patrols: 0 }
+test('Instinct takes two roles through activation, verification and one actual duty credit each', async () => {
+  const { m, bodies, sent, duties } = fixture(2)
+  bodies[1].ore = 2
+  assert.equal(await m.conductor.startInstinct({ ...instinctPlan, roles: { '1-2': 'refine' } }), true)
+  await flush()
+  assert.deepEqual([...sent].sort(), [
+    ['1-1', 'activate', '5-1'],
+    ['1-2', 'activate', '5-102'],
+  ])
+  now += 7000
+  duties.tick()
+  await flush()
+  assert.deepEqual(sent.slice(2).sort(), [
+    ['1-1', 'mine', '5-1'],
+    ['1-2', 'refine', '5-102'],
+  ])
+  assert.equal(m.duties.active, 0)
+  for (const p of bodies) assert.equal(m.duties.plans[p.id].credits, 1)
+  m.conductor.stop()
+})
+
+test('Instinct recovers two interrupted preflight reads at most and does not resend after a lost outcome', async () => {
+  for (const failures of [2, 3, 'after']) {
+    const { m, p, sent, duties } = fixture()
+    const read = modules['./network'].readPlayer
+    let tries = 0
+    modules['./network'].readPlayer = async (id) => {
+      tries++
+      if (failures === 'after' ? sent.length > 0 : tries <= failures) throw new Error('Interrupted')
+      return read(id)
+    }
+    await m.conductor.startInstinct(instinctPlan)
+    await flush()
+    for (const delta of [6_000, 12_000, 6_000, 20_000]) {
+      now += delta
+      m.state.time = new Date(now).toISOString()
+      duties.tick()
+      await flush()
+    }
+    if (failures === 2) {
+      assert.deepEqual(sent, [
+        [p.id, 'activate', '5-1'],
+        [p.id, 'mine', '5-1'],
+      ])
+      assert.equal(m.duties.plans[p.id].credits, 1)
+    } else {
+      assert.equal(tries, failures === 'after' ? 2 : 3)
+      assert.equal(m.duties.plans[p.id].phase, 'stopped')
+      assert.equal(sent.length, failures === 'after' ? 1 : 0)
+    }
+    m.conductor.stop()
+  }
+})
+
+test('the independent production check cannot inherit another booking or override new reserve obligations', async () => {
+  for (const change of ['booking', 'pledge', 'sleep', 'chain', 'stop']) {
+    const { m, p, sent } = fixture()
+    if (change === 'booking') activate(p)
+    const gate = Promise.withResolvers()
+    modules['./network'].readPlayer = async () => gate.promise
+    assert.equal(await m.conductor.startInstinct(instinctPlan), true)
+    const actor = structuredClone(p)
+    if (change === 'booking') actor.mine.attempt = '2'
+    if (change === 'pledge')
+      storage.set(
+        'echo.collective.pledges',
+        JSON.stringify([
+          {
+            id: 'p',
+            playerId: p.id,
+            guildId: '0-3',
+            role: 'Stabilize power',
+            watts: 1,
+            target: 'home',
+            createdAt: now,
+            expiresAt: now + 10000,
+            rehearsal: false,
+          },
+        ]),
+      )
+    if (change === 'chain') m.state.chainId = 'other'
+    if (change === 'sleep') now += 90_001
+    if (change === 'stop') m.conductor.stop()
+    gate.resolve(actor)
+    await flush()
+    assert.deepEqual(sent, [], change)
+    assert.equal(m.duties.active, 0)
+    m.conductor.stop()
+  }
+})
+
+test('a canceled booking cannot silently authorize another activation', async () => {
+  const { m, p, sent } = fixture()
+  activate(p)
+  const actor = structuredClone(p)
+  const raw = modules['./orders/protocol'].lcd
+  modules['./network'].readPlayer = async () => actor
+  modules['./orders/protocol'].lcd = async (path) => {
+    const report = await raw(path)
+    Object.assign(report.production, { online: false, job: null })
+    return report
+  }
+  actor.mine.online = false
+  actor.structs[0].online = false
+  actor.load -= 500
+  assert.equal(await m.conductor.startInstinct(instinctPlan), true)
+  await flush()
+  assert.deepEqual(sent, [])
+  assert.equal(m.duties.active, 0)
+  m.conductor.stop()
 })

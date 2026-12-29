@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Body, Frame } from './assembly'
+import type { CareStep } from './instinct-watch'
 import type { Mind } from './model'
 import { submitAssemblyFor, submitOrderFor, checkOrder, orderError, type Order } from './orders'
 
@@ -70,6 +71,60 @@ export function useActivities({ assembly, state, identity, own, save, notify, op
     )
       throw Error('This rig is outside the duty.')
     return run(order, description, id, undefined, signal)
+  }
+  function care(id: string, step: CareStep, signal: AbortSignal) {
+    const p = state.bodies[id]
+    if (
+      !identity ||
+      !p?.planetId ||
+      p.planetId !== step.world ||
+      p.fleetId !== step.fleet ||
+      p.fleetLocation !== p.planetId ||
+      p.fleetStatus !== 'onStation' ||
+      p.visitor ||
+      !p.powerVerified ||
+      p.deadline !== step.deadline ||
+      !['mine', 'refine'].includes(step.key) ||
+      !Number.isInteger(step.slot) ||
+      step.slot < 0 ||
+      step.slot > 3
+    )
+      throw Error('I lost my place at home.')
+    const typeId = step.key === 'mine' ? 14 : 15
+    const home = p.structs.filter((u) => u.locationId === p.planetId)
+    const work = p[step.key]
+    const margin = p.capacity - p.load - step.buffer
+    if (
+      step.kind === 'frame' &&
+      step.typeId === typeId &&
+      margin >= 500 &&
+      !home.some((u) => u.type === typeId || (u.ambit === 'land' && u.slot === step.slot))
+    ) {
+      const label = typeId === 14 ? 'Forming an extractor' : 'Forming a refinery'
+      return run({ kind: 'build', typeId, ambit: 'land', slot: step.slot }, label, id, undefined, signal)
+    }
+    if (
+      step.kind === 'rest' &&
+      margin < 0 &&
+      margin >= -500 &&
+      work.structId === step.structId &&
+      work.online &&
+      !work.solvedToday &&
+      work.progress === 0 &&
+      work.attempt === step.attempt &&
+      home.some(
+        (u) =>
+          u.type === typeId &&
+          u.id === step.structId &&
+          u.built &&
+          u.online &&
+          u.slot === step.slot &&
+          u.draw === 500,
+      )
+    ) {
+      return run({ kind: 'deactivate', structId: step.structId }, 'Resting a rig', id, undefined, signal)
+    }
+    throw Error('My rig or power changed.')
   }
   async function run(
     order: Order,
@@ -151,7 +206,15 @@ export function useActivities({ assembly, state, identity, own, save, notify, op
         receipt.height,
       )
       if (receipt.status === 'confirmed') {
-        if (order.kind === 'build' && receipt.height && !signal.aborted && life === generation.current) {
+        // An automatic frame belongs to its limited watch. Never leave it
+        // in the independent assembly queue after those orders expire.
+        if (
+          !automatic &&
+          order.kind === 'build' &&
+          receipt.height &&
+          !signal.aborted &&
+          life === generation.current
+        ) {
           void assembly
             .track(player, order, receipt.height)
             .catch(() => status('I lost track of the frame. Resume assembly in Processes.'))
@@ -219,5 +282,5 @@ export function useActivities({ assembly, state, identity, own, save, notify, op
       void run({ kind: 'completeBuild', structId: frame.id }, 'Assembling ' + frame.name, id, frame)
     }
   }, [state.height, state.bodyStatus, state.bodies, assembly.frames, Object.keys(tasks).length])
-  return { task, tasks, issue, execute, produce, finish, stopAll }
+  return { task, tasks, issue, execute, produce, finish, care, stopAll }
 }

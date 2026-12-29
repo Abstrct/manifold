@@ -190,14 +190,54 @@ test('standing raid orders stay scoped to each opt-in fleet', async (t) => {
   move(a)
   scene.storage.clear()
 
+  // The mind can tighten a watch, never loosen standing limits. Archive
+  // the real policy with every hold and clear temporary limits on release.
+  const reflex = create()
+  const guard = { tag: 'will', until: now + 60000, reserve: 0, risk: 12, minOre: 26 }
+  for (const patch of [
+    { minOre: 0 },
+    { risk: NaN },
+    { risk: 101 },
+    { minOre: 1.1 },
+    { permits: false },
+    { permits: () => false },
+  ]) {
+    reflex.view().start(one, { ...guard, ...patch })
+    assert.equal(reflex.view().fleets[one], undefined)
+  }
+  reflex.view().start(one, guard)
+  await flush()
+  assert.equal(orders.length, 4)
+  assert.equal(reflex.view().records[0].policy.risk, 12)
+  assert.equal(reflex.view().records[0].policy.minOre, 26)
+  reflex.view().stopTagged(one, guard.tag)
+  await flush()
+  reflex.view().configure(one, { risk: 7, minOre: 49 })
+  reflex.view().start(one, guard)
+  await flush()
+  assert.equal(reflex.view().records[0].policy.risk, 7)
+  assert.equal(reflex.view().records[0].policy.minOre, 49)
+  reflex.view().stop(one)
+  assert.equal(reflex.view().policy(one).risk, 7)
+  reflex.close()
+  await flush()
+  scene.storage.clear()
+
   // Stale preflight results, stop, logout and disposal cannot resume a send.
-  for (const exit of ['stop', 'logout', 'close', 'changePolicy']) {
+  for (const exit of ['stop', 'logout', 'close', 'expired', 'changePolicy']) {
     const pilot = create()
     let finish
+    let permit = true
     scene.check = (_, target) => new Promise((r) => (finish = () => r(target)))
-    pilot.view().start(one)
+    pilot
+      .view()
+      .start(
+        one,
+        exit === 'expired' ? { tag: 'will', until: now + 60000, reserve: 0, permits: () => permit } : undefined,
+      )
     await flush()
-    if (exit === 'logout') pilot.sync({ ...mind, identities: [] }, execute)
+    if (exit === 'expired') permit = false
+    else if (exit === 'logout') pilot.sync({ ...mind, identities: [] }, execute)
     else if (exit === 'close') pilot.close()
     else if (exit === 'changePolicy') pilot.view().configure(one, { risk: 0 })
     else pilot.view().stop(one)

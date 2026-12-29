@@ -24,6 +24,8 @@ export type DutyScope = {
   tag: string
   until: number
   workers?: number
+  // Two extra reads per bounded turn, never a repeated command.
+  recoverReads?: boolean
   // A short gesture can narrow a duty, never broaden its permissions.
   permits?: (m: Source, p: Player, booking?: string) => boolean
 }
@@ -48,6 +50,7 @@ type Session = {
   running: boolean
   next: number
   started: boolean
+  readsLeft: number
 }
 type Reading = {
   window: {
@@ -283,6 +286,7 @@ export class EnergyDuties {
       running: false,
       next: 0,
       started: false,
+      readsLeft: scope?.recoverReads === true && scope.permits ? 2 : 0,
     }
     this.sessions.set(id, s)
     this.publish(s, {})
@@ -392,10 +396,20 @@ export class EnergyDuties {
       return this.hold(s, reason)
     }
     this.publish(s, { phase: 'checking', reason: 'Reading the owner, window and reserve.' })
-    const [actor, reading] = await Promise.all([
+    const evidence = await Promise.all([
       readPlayer(id),
       lcd<Reading>('/structs/production/struct/' + slot.id),
-    ])
+    ]).catch((error) => {
+      // Retry only this read pair. Any error after assigning the attempt
+      // token remains terminal, including lost receipts and missing credits.
+      if (!s.readsLeft || until - Date.now() <= 45_000) throw error
+      if (!this.scope(s)) return
+      s.readsLeft--
+      this.mind.refresh(id)
+      this.hold(s, 'I lost my reading. Checking again before acting.', s.readsLeft ? 6_000 : 12_000)
+    })
+    if (!evidence) return
+    const [actor, reading] = evidence
     const latest = this.scope(s)
     if (!latest) return
     if (!this.permitted(s, actor)) return
