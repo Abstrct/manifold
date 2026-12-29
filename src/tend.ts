@@ -4,6 +4,7 @@ import { embody, maxHands } from './will'
 import { read } from './model'
 import { CHAIN } from './orders/protocol'
 import { point } from './sonify'
+import { limitsAt } from './shifts'
 
 type Motion = 'cut' | 'heat' | 'frame' | 'held' | 'still'
 export type PalmLine = { slot: number; name: string; motion: Motion; phase: number }
@@ -113,7 +114,7 @@ export function palm(b: Being, one: boolean, now = Date.now()) {
         rows.get(h.id)?.fresh === true
       )
     })
-  const reason = !linked
+  const blocked = !linked
     ? ''
     : busy
       ? 'A watch is already here.'
@@ -127,9 +128,51 @@ export function palm(b: Being, one: boolean, now = Date.now()) {
               ? 'I need a clear reading from every hand, with visitors gone and enough power.'
               : !canInstinct(m, now)
                 ? 'Let the other orders finish first.'
-                : !moving.length
-                  ? 'No rig or frame can begin now.'
-                  : ''
+                : ''
+  // A quiet rim can mean that the newest hand has landed with nowhere
+  // to work. Ask the same scheduler what one shared frame could change.
+  // The projected rows stay out of the sweep, release key and actual plan.
+  const mayForm =
+    linked &&
+    !blocked &&
+    permits &&
+    (one || !moving.length) &&
+    limitsAt(c.shift?.plan, now, now + plan.minutes * 60_000).assembly > now + 30_000
+  const frames = mayForm
+    ? (one ? [...rows.values()] : projectInstinct(m, { ...plan, frames: 1 }, now)).flatMap((r) => {
+        const hand = id.get(r.id)
+        const care = r.care
+        if (
+          !hand ||
+          !r.p ||
+          hand.body !== r.p ||
+          !r.fresh ||
+          r.phase !== 'ready' ||
+          care?.kind !== 'frame' ||
+          care.world !== r.p.planetId ||
+          care.fleet !== r.p.fleetId ||
+          care.deadline !== r.p.deadline ||
+          care.deadline * 1000 <= now + 30_000 ||
+          r.margin == null ||
+          !(r.margin >= 500)
+        )
+          return []
+        return [{ name: hand.name, slot: hand.slot, rig: care.key === 'mine' ? 'an extractor' : 'a refinery' }]
+      })
+    : []
+  // List alternatives, never promise which hand a shared watch will pick.
+  const newest = frames.at(-1)
+  const hint =
+    frames.length === 1
+      ? frames[0].name + ' could start ' + frames[0].rig
+      : frames.length === 2
+        ? frames[0].name + ' or ' + frames[1].name + ' could build'
+        : newest
+          ? newest.name + ' or one of ' + (frames.length - 1) + ' other hands could build'
+          : ''
+  const reason =
+    blocked ||
+    (!linked || moving.length ? '' : hint ? hint + ' if I allow one frame.' : 'No rig or frame can begin now.')
   // A live update may add spare watts or advance the clock. It may not
   // change the roster, worlds, rigs, promised work or limits under a hold.
   const key = linked
@@ -137,6 +180,7 @@ export function palm(b: Being, one: boolean, now = Date.now()) {
         plan,
         m.identities.map((i) => {
           const p = m.state.bodies[i.playerId]
+          const row = rows.get(i.playerId)
           return [
             i.playerId,
             i.address,
@@ -151,12 +195,13 @@ export function palm(b: Being, one: boolean, now = Date.now()) {
             p?.fleetStatus,
             id.get(i.playerId)?.reserved,
             p?.structs.map((u) => [u.id, u.built, u.online]),
-            ready(rows.get(i.playerId)),
+            ready(row),
+            row?.care?.kind === 'frame' ? row.care : null,
           ]
         }),
       ])
     : 'witness'
-  return { plan, key, lines, held, moving, permits, reason, owned, forming, busy }
+  return { plan, key, lines, held, moving, permits, reason, owned, forming, busy, frames, hint }
 }
 
 export function canRelease(start: Palm, latest: Palm, live: boolean, elapsed: number) {

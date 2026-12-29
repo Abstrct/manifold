@@ -21,6 +21,7 @@ import { room } from './public-room.mjs'
 const sonify = load('sonify')
 const tend = load('tend', {
   './sonify': sonify,
+  './shifts': load('shifts'),
   './will': {
     maxHands: 128,
     embody: (s, ring, h, bounds) => ({ plan: { frames: s.build ? bounds.frames : 0 } }),
@@ -30,7 +31,12 @@ const tend = load('tend', {
   './conductor': {
     canInstinct: (m) => !m.delayed,
     productionLimit: () => 4,
-    projectInstinct: (m, plan) => m.rows.map((r) => ({ ...r, assemblyReady: plan.frames === 1 && r.canBuild })),
+    projectInstinct: (m, plan) =>
+      m.rows.map((r) => ({
+        ...r,
+        assemblyReady: plan.frames === 1 && r.canBuild,
+        ...(plan.frames === 1 && r.proposal ? { phase: 'ready', care: r.proposal } : {}),
+      })),
   },
 })
 const { drawBreath } = load('tend-ear', { './sonify': sonify, './tend': tend, './hearing': {} })
@@ -152,6 +158,74 @@ test('A rig under construction remains visible between placing the frame and the
   assert.equal(canRelease(v, v, true, sweep), false)
   b.m.rows[3].fresh = false
   assert.deepEqual(palm(b, false, now).forming, [])
+})
+function landed() {
+  const b = field(2)
+  const child = b.hands[1]
+  child.name = 'Moth'
+  const p = child.body
+  p.deadline = now / 1000 + 1200
+  b.m.rows = b.hands.map((h) => ({ id: h.id, p: h.body, fresh: true, phase: 'quiet', margin: 700 }))
+  b.m.rows[1].proposal = {
+    kind: 'frame',
+    key: 'mine',
+    world: p.planetId,
+    fleet: p.fleetId,
+    deadline: p.deadline,
+    slot: 0,
+    buffer: 575,
+    typeId: 14,
+  }
+  return b
+}
+test('A possible new frame stays out of the sweep and requires its own explicit grant', () => {
+  const b = landed()
+  const before = palm(b, false, now)
+  assert.match(before.reason, /Moth could start an extractor/)
+  assert.match(before.reason, /Allow one frame/i)
+  assert.equal(before.frames[0].slot, 1)
+  assert.equal(before.plan.frames, 0)
+  assert.equal(before.moving.length, 0)
+  assert.equal(before.lines.find((l) => l.slot === 1).motion, 'still')
+  assert.equal(canRelease(before, before, true, sweep), false)
+  const after = palm(b, true, now)
+  assert.equal(after.plan.frames, 1)
+  assert.equal(after.moving[0].motion, 'frame')
+  assert.equal(after.reason, '')
+  assert.equal(canRelease(before, after, true, sweep), false)
+  assert.equal(canRelease(after, after, true, sweep), true)
+  b.m.rows[1].proposal = { ...b.m.rows[1].proposal, slot: 1 }
+  assert.equal(canRelease(after, palm(b, true, now), true, sweep), false)
+})
+test('Tend suggests no new frame from missing, blocked or already occupied hands', () => {
+  for (const change of [
+    (b) => (b.self.build = false),
+    (b) => (b.m.delayed = true),
+    (b) => (b.m.rows[0].eligible = 'mine'),
+    (b) => (b.m.rows[1].margin = 499),
+    (b) => (b.m.rows[1].fresh = false),
+    (b) => b.m.rows[1].proposal.deadline++,
+    (b) => (b.m.rows[1].proposal.kind = 'rest'),
+    (b) => (b.m.rows[1].proposal.world = '2-42'),
+    (b) => (b.m.rows[1].proposal.fleet = '9-42'),
+    (b) => (b.m.rows[1].p = { ...b.hands[1].body }),
+    (b) => (b.hands[0].body.visitor = '9-2'),
+    (b) => (b.m.conductor.active = true),
+    (b) => (b.m.afterTurn.active = true),
+    (b) => (b.choice.observeOnly = true),
+    (b) => (b.linked = false),
+  ]) {
+    const b = landed()
+    change(b)
+    assert.equal(palm(b, false, now).hint, '', String(change))
+  }
+  const b = landed()
+  const d = new Date(now)
+  const at = d.getHours() * 60 + d.getMinutes()
+  b.m.conductor.shift = { plan: { from: at, to: (at + 10) % 1440, assembly: false } }
+  assert.equal(palm(b, false, now).hint, '')
+  b.m.conductor.shift.plan.assembly = true
+  assert.ok(palm(b, false, now).hint)
 })
 test('The contact noise travels with the rim, folds to mono and stays under its peak limit even at 128', () => {
   for (const [n, width] of [

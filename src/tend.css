@@ -71,6 +71,7 @@
 .td-scene p {
   font: 14px/1.5 var(--head);
   color: #c1cfd8;
+  overflow-wrap: anywhere;
   margin: 0;
 }
 .td-scene p + p {
@@ -103,6 +104,16 @@
   font-size: 14px;
   color: #cad9e2;
   padding: 4px 10px;
+}
+.td-actions .td-frame[data-offer='true'],
+.td-actions .td-frame[aria-pressed='true'] {
+  color: var(--td-calm);
+  border-radius: 30px;
+  box-shadow: inset 0 0 0 1px #86fadb80;
+}
+.td-actions .td-frame[aria-pressed='true'] {
+  background: #86fadb1a;
+  box-shadow: inset 0 0 0 1px var(--td-calm);
 }
 .td-actions .td-hold {
   border: 1px solid var(--td-calm);
@@ -210,6 +221,30 @@
   .td-cue {
     margin-top: 5px;
     font-size: 11px;
+  }
+}
+/* Keep the new hand visible behind the choice on a short phone. */
+@media (max-width: 630px) and (max-height: 680px) {
+  .td-scene:has(.td-frame) h1 {
+    font-size: 24px;
+    margin: 9px 0 6px;
+  }
+  .td-scene:has(.td-frame) p {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  .td-actions:has(.td-frame) button {
+    min-width: 0;
+    min-height: 40px;
+    padding-inline: 3px;
+    font-size: 12px;
+  }
+  .td-actions:has(.td-frame) .td-hold {
+    grid-area: 2/1;
+    width: 100%;
+  }
+  .td-actions:has(.td-frame) .td-details {
+    grid-column: 2;
   }
 }
 @media (max-height: 550px) and (orientation: landscape) {

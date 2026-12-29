@@ -9,6 +9,8 @@ import { rootOffer } from './rooting'
 import { num } from './model'
 import { sound } from './hearing'
 import { openingFor, type Opening } from './next-hand'
+import { sense } from './first-gram-track'
+import type { Reading } from './first-gram-model'
 
 export type Reach = {
   title: string
@@ -19,12 +21,50 @@ export type Reach = {
   disabled?: boolean
   live?: boolean
 }
+
+// The current window can date a new opening. A balance on its own cannot
+// tell us which cut made it into storage, or whether a gram was earned.
+function progress(r: Reading) {
+  const next =
+    new Date((r.day + 1) * r.seconds * 1000).toLocaleString([], {
+      weekday: 'short',
+      hour: 'numeric',
+      minute: '2-digit',
+    }) + ' local.'
+  if (r.ore) {
+    const held = num(r.ore) + ' stored'
+    const heat = 'heat ' + r.refine.step + ' of 6'
+    const detail =
+      r.refine.last === r.day
+        ? held + ' · ' + (r.refine.step ? heat : 'heat credited') + ' · next opening ' + next
+        : !r.refine.unit
+          ? held + ' · I need a refinery.'
+          : !r.refine.ready
+            ? held + ' · My refinery is still.'
+            : held + ' · ' + heat + '.'
+    return { title: 'Ore is here.', detail }
+  }
+  if (!r.buried) return { title: 'This world is empty.', detail: 'No ore in store or below me.' }
+  if (r.kept && r.buried === 1)
+    return { title: 'I’m keeping the last ore.', detail: 'My promise holds this seam.' }
+  const step = r.mine.step
+  const count = 'Cut ' + step + ' of 3'
+  const detail =
+    r.mine.last === r.day
+      ? (step ? count : 'Cut credited') + ' · next opening ' + next
+      : step
+        ? count + ' · ' + num(r.buried) + ' buried.'
+        : num(r.buried) + ' buried · none in store.'
+  return { title: step === 2 ? 'One cut to storage.' : 'I can feel the seam.', detail }
+}
+
 export function useFirstReach(b: Being, nursery: Nursery, offer: (o: Opening) => void) {
   const { hands, linked, m, choice } = b
   const c = m.conductor
   const local =
     linked &&
     m.own &&
+    !m.preview &&
     !choice.observeOnly &&
     m.state.chainId === CHAIN &&
     m.identities.length === hands.length &&
@@ -145,8 +185,39 @@ export function useFirstReach(b: Being, nursery: Nursery, offer: (o: Opening) =>
       true,
     )
   }
-  if (p.ore || !p.planetOre || p.refine.structId || p.mine.progress > 1) return
   const mine = p.mine
+  const opening = !nursery.rule && !nursery.answer && openingFor(b, id)
+  function imagine(o: Opening) {
+    return () => {
+      nursery.pick(o.guild)
+      offer(o)
+    }
+  }
+  if (
+    p.ore ||
+    !p.planetOre ||
+    p.refine.structId ||
+    p.refine.progress ||
+    p.refine.solvedToday ||
+    p.structs.some((u) => u.type === 15 && u.locationId === p.planetId) ||
+    mine.progress > 1 ||
+    (mine.solvedToday && !mine.progress)
+  ) {
+    const reading = m.state.bodies[id] === p && sense(m, id)
+    if (!reading)
+      return result(
+        'I feel for my next turn.',
+        'I need a fresh reading of my rigs and stores.',
+        'Listen again',
+        () => m.refresh(id),
+      )
+    const { title, detail } = progress(reading)
+    const canCut = reading.mine.ready && reading.buried > 0 && !(reading.kept && reading.buried === 1)
+    if (opening && (opening.when === 'power' || canCut))
+      return result(title, detail + ' In Hunger I can trace a gram.', 'Imagine a second hand', imagine(opening))
+    const waiting = nursery.rule ? ' Waiting for ' + nursery.rule.name + '.' : ''
+    return result(title, detail + waiting, 'Find a gram', feel)
+  }
   const row = c.rows.find((r) => r.id === id)
   const building = p.structs.some((u) => u.type === 14 && !u.built && u.locationId === p.planetId)
   const paid = mine.solvedToday === true && mine.progress > 0
@@ -170,16 +241,12 @@ export function useFirstReach(b: Being, nursery: Nursery, offer: (o: Opening) =>
       'Feel the next turn',
       feel,
     )
-  const opening = openingFor(b, id)
-  if (opening && (paid || cutting) && !nursery.answer) {
+  if (opening && (paid || cutting)) {
     return result(
       title,
       part + (paid ? ' I can reach for another world.' : ' When this cut comes, another hand could answer.'),
       'Imagine a second hand',
-      () => {
-        nursery.pick(opening.guild)
-        offer(opening)
-      },
+      imagine(opening),
     )
   }
   if (c.active || m.assembly.frames.length || m.tasks[id] || m.duties.plans[id]?.enabled)

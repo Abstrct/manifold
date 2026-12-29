@@ -36,6 +36,7 @@ function Ring({
   open: boolean
 }) {
   const index = new Map(s.hands.map((h) => [h.slot, h]))
+  const possible = new Set(v.plan.frames ? [] : v.frames.map((f) => f.slot))
   const w = Math.max(1, s.w),
     h = Math.max(1, s.h)
   return (
@@ -52,6 +53,16 @@ function Ring({
             style={{ '--td-delay': delay + 'ms' } as CSSProperties}
             color={pigment[mark.motion]}
           >
+            {possible.has(mark.slot) && (
+              <circle
+                r={v.lines.length >= 60 ? 10 : 18}
+                fill="none"
+                stroke={pigment.frame}
+                strokeWidth="1.5"
+                strokeDasharray="2 5"
+                opacity=".8"
+              />
+            )}
             {strong && (
               <circle
                 r={v.lines.length >= 60 ? 8 : 14}
@@ -106,6 +117,7 @@ export default function Tend({ being: b, scene: s, leave, flash }: Props) {
   const ready = phase === 'ready'
   const busy = view.busy
   const watts = view.plan.reserve
+  const suggest = !one && !!view.hint
   const interrupt = !!h.scanning || (h.caption?.priority ?? 0) >= 70 || c.shift.active || h.relayGate.speaking
   const listen = !!(h.active && h.mix.level && !h.mix.still && !sound.isolated && !interrupt)
   useInstinctRelay(m, !!c.instinct && !c.gentle && !taking && !vocal && listen)
@@ -120,7 +132,9 @@ export default function Tend({ being: b, scene: s, leave, flash }: Props) {
     : linked
       ? view.moving.length
         ? noun(view.moving.length) + (view.moving.length === 1 ? ' is ready.' : ' are ready.')
-        : 'I feel for an opening.'
+        : suggest
+          ? 'I have room to build.'
+          : 'I feel for an opening.'
       : 'I can reach ' + noun(view.lines.length) + '.'
   const limits = busy
     ? (c.until ? 'Up to ' + Math.max(0, Math.ceil((c.until - Date.now()) / 60000)) + ' min · ' : '') +
@@ -142,7 +156,11 @@ export default function Tend({ being: b, scene: s, leave, flash }: Props) {
     : view.reason ||
       (linked
         ? 'Cut, refine and finish existing frames. ' +
-          (view.plan.frames ? 'I may start one new rig.' : 'No new frames.')
+          (view.plan.frames
+            ? view.hint
+              ? 'One shared frame. ' + view.hint + '.'
+              : 'I may start one new rig.'
+            : 'No new frames.')
         : count(view.moving.length - supply, 'hand') +
           ' with power booked · ' +
           count(supply, 'frame') +
@@ -235,6 +253,7 @@ export default function Tend({ being: b, scene: s, leave, flash }: Props) {
       const ok = await now.m.conductor.startInstinct(hold.start.plan)
       if (!alive.current) return
       if (ok) {
+        frame(false)
         say('I gave one watch.')
         flash()
         if (listen) sound.play('ready', 0)
@@ -248,6 +267,7 @@ export default function Tend({ being: b, scene: s, leave, flash }: Props) {
   useLayoutEffect(() => {
     last.current = b
     selection.current = one
+    if (one && (busy || !linked || !view.permits)) frame(false)
     if (
       current.current &&
       (interrupt || (!current.current.audition && (view.key !== current.current.start.key || !canHold)))
@@ -298,11 +318,13 @@ export default function Tend({ being: b, scene: s, leave, flash }: Props) {
   }, [h.active, h.mix.level, h.mix.still, interrupt])
   const defaultLine = busy
     ? 'I can return to the field while I work.'
-    : !canHold
-      ? 'I can still listen. Press V to hear what I need.'
-      : listen
-        ? 'Hold Space through the sweep. Release on the high note.'
-        : 'Hold through the sweep. Release when the rim turns white.'
+    : suggest
+      ? 'One frame for the whole watch. I’ll wait for the sweep.'
+      : !canHold
+        ? 'I can still listen. Press V to hear what I need.'
+        : listen
+          ? 'Hold Space through the sweep. Release on the high note.'
+          : 'Hold through the sweep. Release when the rim turns white.'
   const cue =
     phase === 'hearing'
       ? 'I am listening.'
@@ -398,7 +420,13 @@ export default function Tend({ being: b, scene: s, leave, flash }: Props) {
             {taking ? 'Let go' : 'Hear the sweep'}
           </button>
           {linked && !busy && view.permits && (
-            <button aria-pressed={one} disabled={taking || sent} onClick={toggleFrame}>
+            <button
+              className="td-frame"
+              data-offer={suggest}
+              aria-pressed={one}
+              disabled={taking || sent}
+              onClick={toggleFrame}
+            >
               {one && <Check size={15} />}Allow one frame
             </button>
           )}
