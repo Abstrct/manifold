@@ -182,9 +182,16 @@ function dispatch(session: Signer, order: Order, options: Progress): Promise<Rec
   const { onProgress, stillAuthorized, recheckPosition } = options
   const key = 'structs.echo.control.' + session.device.address
   const intent = { ...order }
+  let position = recheckPosition
+  if (intent.kind === 'explore' && intent.origin) {
+    if (!stillAuthorized || position || typeof intent.origin.survey !== 'function')
+      throw Error('My home changed.')
+    intent.origin = { ...intent.origin }
+    position = intent.origin.survey
+  }
   return navigator.locks.request(key, { ifAvailable: true }, (lock) => {
     if (!lock) throw new Error('Another order is in progress.')
-    return submit(session.device, session.identity, intent, signal, onProgress, stillAuthorized, recheckPosition)
+    return submit(session.device, session.identity, intent, signal, onProgress, stillAuthorized, position)
   })
 }
 

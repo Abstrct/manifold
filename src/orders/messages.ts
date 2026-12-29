@@ -4,8 +4,17 @@ import type { Job } from './work'
 import type { Relief } from '../accord-orbit'
 
 const ambits = { water: 1, land: 2, air: 3, space: 4 }
+// Local to the current gesture. The ordinary exploration message has no
+// world field. Never send a first landing as a departure, or vice versa.
+type Origin = {
+  playerId: string
+  guildId: string
+  planetId: string
+  fleetId: string
+  survey: () => Promise<boolean>
+}
 export type Order =
-  | { kind: 'explore' }
+  | { kind: 'explore'; origin?: Origin }
   | { kind: 'move'; planetId: string; relief?: Relief }
   | { kind: 'shift'; structId: string; ambit: keyof typeof ambits }
   | { kind: 'build'; typeId: number; ambit: keyof typeof ambits; slot: number }
@@ -58,8 +67,19 @@ export function message(owner: Identity, order: Order, work?: { nonce: string; p
     return { typeUrl: '/structs.structs.Msg' + type, value: writer.finish() }
   }
   switch (order.kind) {
-    case 'explore':
+    case 'explore': {
+      const from = order.origin
+      if (
+        from
+          ? owner.playerId !== from.playerId ||
+            owner.guildId !== from.guildId ||
+            owner.planetId !== id(from.planetId, 2) ||
+            owner.fleetId !== id(from.fleetId, 9)
+          : owner.planetId !== '' || owner.fleetId !== ''
+      )
+        throw Error('My home changed.')
       return encode('PlanetExplore', id(owner.playerId, 1))
+    }
     case 'move':
       if (order.relief && order.planetId !== owner.planetId) throw Error('Home changed.')
       return encode('FleetMove', id(owner.fleetId, 9), id(order.planetId, 2))

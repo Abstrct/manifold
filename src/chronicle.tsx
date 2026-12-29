@@ -187,8 +187,9 @@ export function Chronicle() {
           {erasing && (
             <div className="ct-fact">
               <p>
-                Erase kept imprints or also clear local observations? Saved game identities, orders, pledges,
-                study runs and public history remain. Fresh observations will start again.
+                Erase kept imprints or also clear local observations and the skies in Memory? Saved game
+                identities, orders, pledges, study runs and public history remain. Fresh observations will start
+                again.
               </p>
               <div className="ct-options">
                 <button

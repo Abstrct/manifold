@@ -45,6 +45,7 @@ import type { NetworkEvent, Player, Struct } from './network'
 import { directive, useDesigns, type Designs } from './formation'
 import { extractionHold } from './last-ore'
 import './world-bodies.css'
+import { WorldAtlas } from './migration-view'
 
 function Intro({ label, title, children }: { label: string; title: string; children?: ReactNode }) {
   return (
@@ -922,8 +923,10 @@ function Guilds() {
 }
 
 function Memory() {
-  const { state, memories, save, open, notify, bodies, distributed, direct } = useMind()
+  const { state, memories, save, open, notify, bodies, distributed, direct, own, preview } = useMind()
   const [tab, setTab] = useState('All')
+  const [scouts, showScouts] = useState(false)
+  const atlas = own && !preview && tab === 'Worlds' && !scouts
   const [search, setSearch] = useState('')
   const [selected, select] = useState<NetworkEvent | null>(null)
   const source = (e: NetworkEvent) =>
@@ -971,93 +974,115 @@ function Memory() {
           placeholder={distributed ? 'Search memories, names, worlds' : 'Search memories'}
           aria-label="Search memories"
         />
-        <Tabs options={['All', 'Saved', 'Worlds', 'Orders']} selected={tab} choose={setTab} />
+        <Tabs
+          options={['All', 'Saved', 'Worlds', 'Orders']}
+          selected={tab}
+          choose={(t) => {
+            showScouts(false)
+            setTab(t)
+          }}
+        />
+        {tab === 'Worlds' && own && !preview && (
+          <div>
+            <button className="text-link" onClick={() => showScouts(!scouts)}>
+              {scouts ? 'Remembered skies' : 'Scout records'} <ArrowRight size={15} />
+            </button>
+          </div>
+        )}
         {tab === 'Worlds' && (
           <button className="text-link" onClick={() => open('recon')}>
             Scout worlds <ArrowUpRight size={15} />
           </button>
         )}
         <p className="notice">
-          Signals fade. Keep a thought or signal to carry it into the next awakening on this device.
+          {atlas
+            ? 'I keep up to 64 crossings on this device. Clear my local Chronicle to forget them all.'
+            : 'Signals fade. Keep a thought or signal to carry it into the next awakening on this device.'}
         </p>
         <button className="text-link" onClick={() => open('transmissions')}>
           Guild reports <ArrowUpRight size={15} />
         </button>
       </section>
-      <section className="unit-list">
-        <Label icon={Layers}>{rows.length} records</Label>
-        <div className="scroll-list">
-          {rows.map((e) => {
-            const [, Glyph, tint] = classify(e)
-            const owner = distributed && source(e)
-            return (
-              <button
-                key={e.id}
-                className={'signal ' + tint}
-                aria-pressed={active === e}
-                onClick={() => {
-                  select(e)
-                  if (matchMedia('(max-width:800px)').matches) trace(e)
-                }}
-              >
-                <span className="signal-icon">
-                  <Glyph size={16} />
-                </span>
-                <span className="signal-text">
-                  <span>
-                    {e.label}
-                    <time>{formatTime(e.time)}</time>
-                  </span>
-                  <small>{e.detail}</small>
-                  {owner && (
-                    <Trace body={owner}>
-                      {place(owner)} · {owner.name}
-                    </Trace>
-                  )}
-                </span>
-              </button>
-            )
-          })}
-          {!rows.length && <p className="notice">No memories found.</p>}
-        </div>
-      </section>
-      <section className="recollection">
-        {active && (
-          <>
-            <div className={'seal ' + color}>
-              <span className="signal-icon">
-                <Icon size={34} />
-              </span>
+      {atlas ? (
+        <WorldAtlas search={search} />
+      ) : (
+        <>
+          <section className="unit-list">
+            <Label icon={Layers}>{rows.length} records</Label>
+            <div className="scroll-list">
+              {rows.map((e) => {
+                const [, Glyph, tint] = classify(e)
+                const owner = distributed && source(e)
+                return (
+                  <button
+                    key={e.id}
+                    className={'signal ' + tint}
+                    aria-pressed={active === e}
+                    onClick={() => {
+                      select(e)
+                      if (matchMedia('(max-width:800px)').matches) trace(e)
+                    }}
+                  >
+                    <span className="signal-icon">
+                      <Glyph size={16} />
+                    </span>
+                    <span className="signal-text">
+                      <span>
+                        {e.label}
+                        <time>{formatTime(e.time)}</time>
+                      </span>
+                      <small>{e.detail}</small>
+                      {owner && (
+                        <Trace body={owner}>
+                          {place(owner)} · {owner.name}
+                        </Trace>
+                      )}
+                    </span>
+                  </button>
+                )
+              })}
+              {!rows.length && <p className="notice">No memories found.</p>}
             </div>
-            <div className="eyebrow">{category}</div>
-            <h2>{active.label}</h2>
-            <p className="quiet">{active.detail}</p>
-            {origin && (
-              <button className="trace-location" onClick={() => direct(origin.id, 'body')}>
-                <Trace body={origin}>
-                  {place(origin)} · {origin.name}
-                </Trace>
-                <ArrowUpRight size={14} />
-              </button>
+          </section>
+          <section className="recollection">
+            {active && (
+              <>
+                <div className={'seal ' + color}>
+                  <span className="signal-icon">
+                    <Icon size={34} />
+                  </span>
+                </div>
+                <div className="eyebrow">{category}</div>
+                <h2>{active.label}</h2>
+                <p className="quiet">{active.detail}</p>
+                {origin && (
+                  <button className="trace-location" onClick={() => direct(origin.id, 'body')}>
+                    <Trace body={origin}>
+                      {place(origin)} · {origin.name}
+                    </Trace>
+                    <ArrowUpRight size={14} />
+                  </button>
+                )}
+                <Readout name="Cycle" value={num(active.height)} />
+                <button className="text-link" onClick={() => trace(active)}>
+                  Trace signal <ArrowUpRight size={15} />
+                </button>
+                <button
+                  className="secondary row"
+                  disabled={memories.some((e) => e.id === active.id)}
+                  onClick={() => {
+                    save(active)
+                    notify('Signal held in memory.')
+                  }}
+                >
+                  <Bookmark size={15} />
+                  {memories.some((e) => e.id === active.id) ? 'Saved' : 'Keep memory'}
+                </button>
+              </>
             )}
-            <Readout name="Cycle" value={num(active.height)} />
-            <button className="text-link" onClick={() => trace(active)}>
-              Trace signal <ArrowUpRight size={15} />
-            </button>
-            <button
-              className="secondary row"
-              disabled={memories.some((e) => e.id === active.id)}
-              onClick={() => {
-                save(active)
-                notify('Signal held in memory.')
-              }}
-            >
-              <Bookmark size={15} />
-              {memories.some((e) => e.id === active.id) ? 'Saved' : 'Keep memory'}
-            </button>
-          </>
-        )}
-      </section>
+          </section>
+        </>
+      )}
     </div>
   )
 }

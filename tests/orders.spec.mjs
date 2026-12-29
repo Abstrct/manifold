@@ -478,6 +478,11 @@ test('guest recovery, replicants, authenticated reads and verified order settlem
     [[], []],
   )
   await assert.rejects(direct('1-3'), /Connection closed/)
+  // A first landing that reaches dispatch after the home has changed may
+  // never become an accidental departure. Test both unbound landings below.
+  await assert.rejects(direct(first.playerId), /My home changed/)
+  const settled = { ...guests.get(first.address) }
+  for (const owner of [first, second]) Object.assign(guests.get(owner.address), { planetId: '', fleetId: '' })
   const parallel = await Promise.all([direct(second.playerId), direct(first.playerId)])
   assert.deepEqual(
     parallel.map((r) => r.status),
@@ -494,6 +499,47 @@ test('guest recovery, replicants, authenticated reads and verified order settlem
   })
   assert.deepEqual(owners.sort(), [first.address, second.address].sort())
   assert.equal(sends, 8)
+  // A departure carries its old home and a second survey only inside this
+  // browser. The two exploration messages still have identical fields.
+  guests.set(first.address, settled)
+  const depart = (mode) =>
+    page.evaluate(
+      ({ mode, home }) => {
+        window.surveys = 0
+        const origin = {
+          playerId: home.id,
+          guildId: home.guildId,
+          planetId: mode === 'other' ? '2-88' : home.planetId,
+          fleetId: home.fleetId,
+          survey: async () => {
+            window.surveys++
+            return mode !== 'late'
+          },
+        }
+        return api.submitOrderFor(
+          home.id,
+          { kind: 'explore', origin },
+          mode === 'missing' ? {} : { stillAuthorized: () => true },
+        )
+      },
+      { mode, home: settled },
+    )
+  await assert.rejects(depart('missing'), /My home changed/)
+  await assert.rejects(depart('other'), /My home changed/)
+  assert.equal(await page.evaluate(() => window.surveys), 0)
+  await assert.rejects(depart('late'))
+  assert.equal(await page.evaluate(() => window.surveys), 1)
+  assert.equal(sends, 8)
+  const initial = messages.slice(-2).find((msg) => {
+    const reader = new BinaryReader(msg.value)
+    reader.uint32()
+    return reader.string() === first.address
+  })
+  assert.equal((await depart('named')).status, 'confirmed')
+  assert.equal(await page.evaluate(() => window.surveys), 1)
+  assert.equal(sends, 9)
+  assert.equal(messages.at(-1).typeUrl, initial.typeUrl)
+  assert.deepEqual(messages.at(-1).value, initial.value)
   await assert.rejects(issue({ kind: 'explore' }, second.playerId), /identity mismatch/)
   await page.evaluate(() => api.disconnectWallet())
   await assert.rejects(direct(first.playerId), /Connection closed/)

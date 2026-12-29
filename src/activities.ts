@@ -218,7 +218,8 @@ export function useActivities(
     if (order.kind === 'completeBuild') assembly.pause(order.structId)
     busy.current.set(id, abort)
     update(job)
-    if (!background && !automatic && !stay) open(null)
+    // A migration stays in the last survey until the new home answers.
+    if (!background && !automatic && !stay && !(order.kind === 'explore' && order.origin)) open(null)
     status(description + '…')
     const remember = (outcome: string, height = state.height) => {
       save({

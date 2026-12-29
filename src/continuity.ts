@@ -17,6 +17,7 @@ import {
   type Trace,
 } from './history'
 import type { Pledge } from './collective'
+import { usePlaces, forgetPlace } from './migration-places'
 
 type Input = Pick<
   Mind,
@@ -39,6 +40,7 @@ function load() {
 }
 
 export function useContinuity(m: Input, pledges: Pledge[]) {
+  const places = usePlaces(m)
   const book = useRef<Story | null>(null)
   const ledger = (book.current ??= load())
   const [returns, report] = useState<Wake[]>([])
@@ -327,6 +329,7 @@ export function useContinuity(m: Input, pledges: Pledge[]) {
     redraw()
   }
   function erase() {
+    forgetPlace()
     epoch.current++
     requests.current.clear()
     ledger.events = []
@@ -350,6 +353,7 @@ export function useContinuity(m: Input, pledges: Pledge[]) {
   const scopeIds = new Set(sources.split(','))
   return {
     ledger,
+    places,
     revision,
     records: records.filter((e) => scopeIds.has(e.playerId)),
     returns,

@@ -138,13 +138,15 @@ interface PlanetData {
     sector: Value
     maxOre: Value
     locationListStart: string
+    locationListLast?: string
+    locationListCount?: Value
     status: string
   }
   gridAttributes: Grid
   planetAttributes: Grid
 }
 interface FleetData {
-  Fleet: Slots & { id: string; commandStruct: string; locationId: string; status: string }
+  Fleet: Slots & { id: string; owner?: string; commandStruct: string; locationId: string; status: string }
 }
 interface PlayerData {
   Player: { id: string; name: string; guildId: string; planetId: string; fleetId: string; substationId: string }
@@ -152,7 +154,7 @@ interface PlayerData {
   playerInventory: { rocks?: { amount: Value } }
 }
 interface StructData {
-  Struct: { id: string; type: string; operatingAmbit: string; slot: Value; locationId: string }
+  Struct: { id: string; owner?: string; type: string; operatingAmbit: string; slot: Value; locationId: string }
   structAttributes: { health: Value; isOnline: boolean; isBuilt: boolean; isDestroyed: boolean }
 }
 export interface TypeData {
@@ -281,7 +283,12 @@ interface ProfileRefresh {
   cancelled: () => boolean
 }
 
-async function readStructs(planet?: PlanetData, fleet?: FleetData, refresh?: ProfileRefresh): Promise<Struct[]> {
+async function readStructs(
+  planet?: PlanetData,
+  fleet?: FleetData,
+  refresh?: ProfileRefresh,
+  surveyOwner?: string,
+): Promise<Struct[]> {
   const ids = [
     ...new Set(
       [fleet?.Fleet.commandStruct || '', ...slots(fleet?.Fleet), ...slots(planet?.Planet)].filter(Boolean),
@@ -300,9 +307,20 @@ async function readStructs(planet?: PlanetData, fleet?: FleetData, refresh?: Pro
         result[index] = existing
         continue
       }
-      const { Struct: row, structAttributes: attrs } = await get<StructData>(
+      const { Struct: row, structAttributes: attrs } = await (surveyOwner ? request : get)<StructData>(
         `${LCD}/structs/struct/${ids[index]}`,
       )
+      if (
+        surveyOwner &&
+        (row.id !== ids[index] ||
+          row.owner !== surveyOwner ||
+          attrs.isDestroyed !== false ||
+          typeof attrs.isBuilt !== 'boolean' ||
+          typeof attrs.isOnline !== 'boolean' ||
+          !/^\d+$/.test(String(attrs.health)) ||
+          !types.has(row.type))
+      )
+        throw Error('A machine changed under me.')
       if (attrs.isDestroyed) continue
       const kind = types.get(row.type)
       const draw = !attrs.isBuilt ? kind?.buildDraw : attrs.isOnline ? kind?.passiveDraw : 0
@@ -377,16 +395,30 @@ export function readPlayer(playerId: string, options?: { requireKnownOre: boolea
   return profile(playerId, undefined, options?.requireKnownOre)
 }
 
-async function profile(playerId: string, refresh?: ProfileRefresh, requireKnownOre = false): Promise<Player> {
+// One complete, uncached reading for deliberate departure. Do not let
+// display defaults, reused machinery or a previous planet authorize it.
+type Departure = { planetId: string; fleetId: string; guildId: string; chainId: string }
+export function surveyDeparture(playerId: string, from: Departure) {
+  return profile(playerId, undefined, true, from)
+}
+async function profile(
+  playerId: string,
+  refresh?: ProfileRefresh,
+  requireKnownOre = false,
+  from?: Departure,
+): Promise<Player> {
   requireId(playerId, 'player')
   const observedAt = Date.now()
+  const read = from ? request : get
   const {
     Player: row,
     gridAttributes: grid,
     playerInventory,
-  } = await get<PlayerData>(`${LCD}/structs/player/${playerId}`)
+  } = await read<PlayerData>(`${LCD}/structs/player/${playerId}`)
   if (refresh?.cancelled()) throw new Error('Observation cancelled.')
   if (row.id !== playerId) throw new Error('Unexpected player record.')
+  if (from && (row.planetId !== from.planetId || row.fleetId !== from.fleetId || row.guildId !== from.guildId))
+    throw Error('My home changed.')
   // A display fallback of zero must never qualify a world for combat.
   if (requireKnownOre) {
     const store = grid?.ore
@@ -398,14 +430,14 @@ async function profile(playerId: string, refresh?: ProfileRefresh, requireKnownO
       throw Error('I cannot verify the ore store.')
   }
   const [planet, fleet, substation, work] = await Promise.all([
-    row.planetId ? get<PlanetData>(`${LCD}/structs/planet/${row.planetId}`) : undefined,
-    row.fleetId ? get<FleetData>(`${LCD}/structs/fleet/${row.fleetId}`) : undefined,
+    row.planetId ? read<PlanetData>(`${LCD}/structs/planet/${row.planetId}`) : undefined,
+    row.fleetId ? read<FleetData>(`${LCD}/structs/fleet/${row.fleetId}`) : undefined,
     row.substationId
-      ? get<{ Substation?: { id: string }; gridAttributes: Grid }>(
+      ? read<{ Substation?: { id: string }; gridAttributes: Grid }>(
           `${LCD}/structs/substation/${row.substationId}`,
         )
       : undefined,
-    get<WorkData>(`${LCD}/structs/production/player/${playerId}`),
+    read<WorkData>(`${LCD}/structs/production/player/${playerId}`),
   ])
   const height = number(work.window.height)
   if (
@@ -421,6 +453,49 @@ async function profile(playerId: string, refresh?: ProfileRefresh, requireKnownO
     (typeof value === 'string' || typeof value === 'number') &&
     /^\d+$/.test(String(value)) &&
     Number.isSafeInteger(Number(value))
+  if (
+    from &&
+    (!planet ||
+      !fleet ||
+      work.window.chainId !== from.chainId ||
+      !known(work.window.height) ||
+      height <= 0 ||
+      planet.Planet.id !== from.planetId ||
+      planet.Planet.owner !== playerId ||
+      planet.Planet.status !== 'active' ||
+      planet.Planet.locationListStart !== '' ||
+      planet.Planet.locationListLast !== '' ||
+      !known(planet.Planet.locationListCount) ||
+      Number(planet.Planet.locationListCount) !== 0 ||
+      !known(planet.gridAttributes.ore) ||
+      Number(planet.gridAttributes.ore) !== 0 ||
+      !known(planet.Planet.sector) ||
+      !known(planet.planetAttributes.planetaryShield) ||
+      fleet.Fleet.id !== from.fleetId ||
+      fleet.Fleet.owner !== playerId ||
+      fleet.Fleet.status !== 'onStation' ||
+      fleet.Fleet.locationId !== from.planetId ||
+      ![planet.Planet, fleet.Fleet].every((place) =>
+        [place.air, place.land, place.water, place.space].every(
+          (list) =>
+            Array.isArray(list) &&
+            list.length <= 4 &&
+            list.every((id) => id === '' || /^5-[1-9]\d{0,18}$/.test(id)),
+        ),
+      ) ||
+      (fleet.Fleet.commandStruct !== '' && !/^5-[1-9]\d{0,18}$/.test(fleet.Fleet.commandStruct)) ||
+      typeof row.substationId !== 'string' ||
+      (row.substationId && !known(substation?.gridAttributes.connectionCapacity)) ||
+      ![work.mine, work.refine].every(
+        (w) =>
+          w.online === false &&
+          typeof w.solvedToday === 'boolean' &&
+          known(w.progress) &&
+          known(w.required) &&
+          Number(w.required) > 0,
+      ))
+  )
+    throw Error('I cannot verify this crossing.')
   return {
     id: row.id,
     name: row.name || row.id,
@@ -463,7 +538,7 @@ async function profile(playerId: string, refresh?: ProfileRefresh, requireKnownO
       [work.mine, work.refine].every((w) => known(w.progress) && known(w.required) && Number(w.required) > 0),
     load: (number(grid.load) + number(grid.structsLoad)) / 1000,
     charge: Math.max(0, height - number(grid.lastAction)),
-    structs: await readStructs(planet, fleet, refresh),
+    structs: await readStructs(planet, fleet, refresh, from && playerId),
     mine: production(work.mine),
     refine: production(work.refine),
   }

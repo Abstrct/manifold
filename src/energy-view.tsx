@@ -581,8 +581,8 @@ function Power({ p, owned, pledged, now }: { p: Player; owned: boolean; pledged:
 }
 
 export function Energy() {
-  const { state, bodies, identities, preview, duties, refresh, open } = useMind()
-  const [id, look] = useState('')
+  const { state, bodies, identities, preview, duties, refresh, open, scoped } = useMind()
+  const [id, look] = useState(scoped ?? '')
   const [now, tick] = useState(Date.now)
   const pledges = usePledges()
   const all = bodies.length ? bodies : [state.player]

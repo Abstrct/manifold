@@ -40,6 +40,7 @@ import { Transmissions } from './Transmissions'
 import { Build, UnitOrders, Route } from './directives'
 
 import { BodySense, bodyLinks, intentions, type Item } from './intentions'
+import { Departure, PlanetReturn } from './migration-view'
 import { directive, useDesigns, type FormationOrder } from './formation'
 import { Identities } from './lives'
 import { Recon } from './Recon'
@@ -265,7 +266,7 @@ function Scout() {
 }
 
 function PlanetView({ id }: { id: string }) {
-  const { distributed, scoped, bodies, direct } = useMind()
+  const { distributed, scoped, bodies, direct, chronicle, state } = useMind()
   const {
     watch,
     open,
@@ -277,12 +278,15 @@ function PlanetView({ id }: { id: string }) {
   const [result, show] = useState<Planet | null>()
   const [name, setName] = useState('')
   const [attempt, retry] = useState(0)
+  const memory = own && chronicle.places.find((v) => v.from.id === id && state.bodies[v.owner]?.planetId !== id)
+  const retired = !!memory
   useEffect(() => {
+    if (retired) return
     let closed = false
     show(undefined)
     scoutPlanet(id)
       .then((data) => {
-        if (!closed) show(data)
+        if (!closed) show(data.id === id ? data : null)
       })
       .catch(() => {
         if (!closed) show(null)
@@ -290,8 +294,9 @@ function PlanetView({ id }: { id: string }) {
     return () => {
       closed = true
     }
-  }, [id, attempt])
-  if (!result)
+  }, [id, attempt, retired])
+  if (memory) return <PlanetReturn entry={memory} />
+  if (!result || result.id !== id)
     return (
       <>
         <h2>{id}</h2>
@@ -304,13 +309,20 @@ function PlanetView({ id }: { id: string }) {
       </>
     )
   const local = p.planetId === id
+  const depleted = own && local && p.planetOre === 0
   return (
     <>
-      <div className="eyebrow">
-        <Orbit size={16} />
-        Sector {result.sector} · {id}
-      </div>
-      <h2>{result.name}</h2>
+      {depleted ? (
+        <Departure key={id + p.id} world={result} retry={() => retry((x) => x + 1)} />
+      ) : (
+        <>
+          <div className="eyebrow">
+            <Orbit size={16} />
+            Sector {result.sector} · {id}
+          </div>
+          <h2>{result.name}</h2>
+        </>
+      )}
       <Readout name="Underground ore" value={result.ore + ' / ' + result.maxOre} />
       <Readout name="Planetary shield" value={num(result.shield)} />
       <Readout name="Visiting fleet" value={result.visitor || 'None'} />
@@ -348,14 +360,6 @@ function PlanetView({ id }: { id: string }) {
               title="Recall fleet"
               icon={Ship}
               action={() => issue({ kind: 'move', planetId: id }, 'Recalling the fleet')}
-            />
-          )}
-          {p.planetOre === 0 && p.fleetStatus === 'onStation' && (
-            <Row
-              title={'Abandon ' + result.name + ' and explore'}
-              detail={'Permanently dismantles all ' + result.structs.length + ' planetary Structs.'}
-              icon={Globe2}
-              action={() => issue({ kind: 'explore' }, 'Leaving the old world')}
             />
           )}
         </>

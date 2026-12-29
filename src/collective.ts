@@ -70,6 +70,17 @@ function load(): Pledge[] {
     return []
   }
 }
+
+// An irreversible departure cannot treat inaccessible or partial records
+// as an empty list of obligations.
+export function verifiedPledges(): Pledge[] | undefined {
+  try {
+    const raw = JSON.parse(localStorage.getItem(key) ?? '[]')
+    if (Array.isArray(raw) && raw.every(valid)) return raw
+  } catch {
+    /* The home must wait. */
+  }
+}
 let entries = load()
 const subscribers = new Set<() => void>()
 let timer: number | undefined
