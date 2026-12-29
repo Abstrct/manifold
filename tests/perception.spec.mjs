@@ -166,6 +166,14 @@ test('power and charge move across meaningful boundaries without sounding every 
   assert.deepEqual(kinds(read(650, 3)), ['recovery', 'recovery'])
 })
 
+test('the same voice carries the name of a hand until its world has a name', () => {
+  const { locations } = api()
+  const [first, second] = locations(link([{ ...a, planetName: a.planetId }, { ...b, planetName: 'Hush' }]))
+  assert.equal(first.name, a.name)
+  assert.equal(second.name, 'Hush')
+  assert.equal(locations(link([{ ...a, name: a.id }]))[0].name, 'Hand 1')
+})
+
 test('fleet, visitor and hull changes follow the right body and exclude rival losses', () => {
   const { Perception } = api()
   const d = new Perception()
@@ -180,9 +188,9 @@ test('fleet, visitor and hull changes follow the right body and exclude rival lo
   assert.deepEqual(
     events.map((e) => [e.kind, e.id, e.name]),
     [
-      ['damage', b.id, b.planetId],
-      ['visitor', b.id, b.planetId],
-      ['fleet', a.id, a.planetId],
+      ['damage', b.id, b.name],
+      ['visitor', b.id, b.name],
+      ['fleet', a.id, a.name],
     ],
   )
   assert.deepEqual(d.update(link([away, damage])), [])

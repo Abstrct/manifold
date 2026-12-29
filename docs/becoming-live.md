@@ -52,6 +52,14 @@ At 18:25:38 Briar answered Cinder. The new hand found its first world at 18:25:4
 
 Cinder placed one extractor at 18:30:07 and Briar another at 18:30:19. At 18:30:32 Undertone picked up both tasks alongside 98 others. At 18:30:51 neither remained on the first page. We looked for the actual machines on their own worlds. At cycle 5,104,233 both were complete and unpowered, with six hull. Both hands drew 75 W.
 
+## A command by ear
+
+At 18:42:17 a single release in [Grip](inhabit.md) started Cinder's first booking. Our driver stopped the session when the next screen showed the number of the planet instead of Cinder's name. The new build keeps the name. At cycle 5,104,666 Cinder drew 575 W. Briar was idle at 75 W.
+
+We resumed work on that booking at 18:43:05 and chose both hands for a 90-minute watch with 239 W held per hand. Cinder submitted its first step at 18:46:47. The watch requested power for Briar at 18:46:49. Cycle 5,104,844 showed Cinder with the credit, already back at 75 W. Briar had the live booking and drew 575 W. Each still had an empty store.
+
+[Hear the 24-second performance inside the field](handoff.mp3). The grip changes the future of a single hand. The separate watch lets it pass the work on.
+
 ## The other clock
 
 ![Two different positions and independent rhythms in Accord](accord-two.jpg)

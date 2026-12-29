@@ -103,7 +103,10 @@ export function locations(m: Field): Location[] {
         ? m.state.bodies[id] || players.get(id)
         : undefined
     const status = observing ? m.state.status : m.state.bodyStatus[id]
-    const name = player?.planetName || player?.planetId || player?.name || identity?.planetId || id
+    const name =
+      (player?.planetName && player.planetName !== player.planetId && player.planetName) ||
+      (player?.name && player.name !== id && player.name) ||
+      'Hand ' + (slot + 1)
     return { id, slot, name, player, live: player?.id === id && status === 'live' }
   })
 }
