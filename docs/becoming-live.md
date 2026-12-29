@@ -128,6 +128,14 @@ Fennec and Cinder returned to the same world for [Relief](accord.md#five-minutes
 
 At 18:25:00 the two readings agreed that the shield held and work credit was blocked. Fennec withdrew its own fleet at 18:25:01. Both sides saw clearance at 18:25:10 and compared their final observations a second later. The host sent a farewell to the visiting profile. At cycle 5,104,016 both Command Ships were home with six hull each. Fennec's artillery retained all three hull. Neither side fired or collected ore. This tested one brief visit between our own players. No one was waiting on a production step at that world.
 
+## Holding watch from another shore
+
+At 20:24:43 Fennec left for Briar's world. Cycle 5,108,501 showed one visiting fleet, a guard at home and all 25 shield points. A third player, Quill, stayed at home. Our driver missed a manual sharing control, so we started a fresh request on the same visit at 20:25:58.
+
+Quill accepted. At 20:26:09 their independent readings agreed. Ore credit was blocked even with the shields up. The pair exchanged new observations at 20:27:13, 20:28:17 and 20:29:21. Four minutes into the watch, Quill still heard a single visitor. Only Fennec could withdraw that fleet. Fennec left at 20:30:05. Both sides heard the orbit clear at 20:30:13, compared one last observation and exchanged a farewell.
+
+At cycle 5,108,695 all three fleets were home, with six hull each on their Command Ships and 25 shield points on each world. No one fired or collected ore. These were three controlled browser profiles. The observations sampled the visit at intervals. A hostile encounter, a second visitor and independent human responses remain separate tests.
+
 ## A dissenting voice
 
 ![Three seats in Council. The third dissents.](council.jpg)
@@ -188,7 +196,7 @@ On reopening Find a gram, only Quill lacked a refinery. The next opportunity for
 
 ![First light remembers Kite’s path to one gram](kite-at-light.jpg)
 
-At 20:21:01 Quill and Kite took a one-minute Dream together. Both were in the work rotation. Both stayed at rest. At 20:22:03 First light remembered Kite's path to one gram, the one credited cut and the next opening at midnight UTC. This hand’s night isolated Kite’s two readings. There was no extra credit for listening.
+At 20:21:01 Quill and Kite took a one-minute Dream together. Both were in the work rotation. Both stayed at rest. At 20:22:03 First light remembered Kite's path to one gram, the one credited cut and the next opening at midnight UTC. This hand’s night isolated Kite’s two readings. There was no extra credit for listening. At 20:30:31 reopening that memory and choosing All hands → Open Metabolism returned to Kite's saved path. This replay had no access to gameplay orders.
 
 ## A single answer
 
@@ -228,4 +236,4 @@ At 20:17:16 a sweep through Tern read six worlds in two guild searches. On a rea
 
 ## What these observations leave open
 
-The small mind proves a worker can move on. It cannot establish the performance of a production watch across 128 live hands. The 512- and 1,024-hand fields are perceptual rehearsals. Synthetic checks also cover paid power delivery and interruption, losing a shared supply, carrying memories between devices and replaying a night. A full ore-to-Alpha streak, paid delivery with eligible test players, sustained relief and the feel of physical haptics require separate evidence.
+The small mind proves a worker can move on. It cannot establish the performance of a production watch across 128 live hands. The 512- and 1,024-hand fields are perceptual rehearsals. Synthetic checks also cover paid power delivery and interruption, losing a shared supply, carrying memories between devices and replaying a night. A full ore-to-Alpha streak, paid delivery with eligible test players, relief across a change of visitor and the feel of physical haptics require separate evidence.
