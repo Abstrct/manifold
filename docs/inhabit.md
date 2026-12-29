@@ -31,6 +31,14 @@ From Other, Reach, Mind, Desire or Instinct, press **I**. Choose **Inhabit** in 
 - **Shift + L** follows the hands one by one. A scan takes the foreground. Press again to end it. **M** mutes. **F** hides the text. Press **Esc** to resurface, release a hand or return to Desire.
 - **Z** opens [Dreaming](dreaming.md). **Shift + X** stops unsent work. Moving between senses does not change any duty.
 
+## Close a hand around a task
+
+Press **G** or choose **Hunger → Grip**. Try it once as a witness. Hold **E** to extract or **R** to refine. The two large pads do the same thing. Two pulses pull inward. When the high note sounds and the pad fills with light, let go. The answer comes from the bearing of the first hand. In practice, the lights and sounds are imagined.
+
+With your hands linked, the same release gives one production step to each responding hand. Without a focus, up to two may answer among the first 33 hands. Touch a particular hand before holding to reach only it. Its siblings can keep working. If it loses power or the window closes, nobody takes its place. A ready rig can book 500 W. Your reserve, existing commitments and smaller worker limit still apply. No ship, construction or birth is part of a grip.
+
+Let go early, drag away, press **Esc** or hold for 7.6 seconds to cancel. A change of focus, interruption or switch to another tab also lets go. **G** closes the controls. A duty already given continues under its own deadline. **Shift + X** stops further work. The sound of a hand taking up work is distinct from an earned step.
+
 An observed rig can be online while its worker is elsewhere. Only this mind's own duties can supply the cutting and refining contacts. Listening does not start a duty, a patrol or a birth. Choose a desire and set a watch in [Becoming](becoming.md) to direct the hands.
 
 The iris, motion, contacts and mix use live readings. The original 90-second instrumental *Drift* comes from Sound with a 6 dB lift and soft fades. It loads only when drifting with the music audible. The linked stereo capture uses the game's own output with a 4 dB lift and short fades. No microphone is involved.

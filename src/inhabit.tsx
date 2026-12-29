@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Eye,
   EyeOff,
+  Hand,
   Pause,
   Play,
   ScanLine,
@@ -20,6 +21,7 @@ import { senses, type InsideSense, type InsideScene } from './inside'
 import { sceneFor, nearest, stepHand, thought, titles } from './inside-lens'
 import { InsideEar, type InsideCue } from './inside-ear'
 import { localVoice, sound } from './hearing'
+import Grip from './grip'
 import { UndertoneDoor } from './undertone-door'
 import { side, taps } from './sonify'
 import { paint } from './inside-field'
@@ -172,12 +174,13 @@ export default function Inhabit({ being: b, quiet, message, toggleSound }: Props
   const [pace, speed] = useState<(typeof clocks)[number]>(1)
   const [bare, strip] = useState(false)
   const [seen, show] = useState(!document.hidden)
+  const [grip, grasp] = useState(false)
   const [guide, teach] = useState(false)
   const [naming, name] = useState(false)
   const [seenHint, taught] = useState(false)
   const alert = h.caption && h.mix.captions ? h.caption : undefined
   const taking = h.scanning
-  const interrupted = taking || (h.caption?.priority ?? 0) >= 70 || !seen || guide
+  const interrupted = taking || (h.caption?.priority ?? 0) >= 70 || !seen || guide || grip
   const wandering = gliding && !interrupted
   const attention = h.caption && (taking || h.caption.priority >= 85) ? h.caption.slot : focus
   const s = sceneFor(w, height, hands, sense, attention, quiet)
@@ -353,11 +356,25 @@ export default function Inhabit({ being: b, quiet, message, toggleSound }: Props
     strip(!bare)
     box.current?.focus({ preventScroll: true })
   }
+  function gesture(on: boolean) {
+    if (taking) h.stop()
+    teach(false)
+    strip(false)
+    glide(false)
+    if (on) {
+      look('hunger')
+      taught(true)
+    }
+    grasp(on)
+    box.current?.focus({ preventScroll: true })
+  }
   function key(e: React.KeyboardEvent) {
     if (e.altKey || e.ctrlKey || e.metaKey || e.repeat || e.defaultPrevented) return
     const k = e.key.toLowerCase()
     const i = senses.indexOf(sense)
-    if (k === 'escape' && (bare || guide || focus !== undefined)) {
+    if (grip && !['arrowup', 'arrowdown'].includes(k)) return
+    if (k === 'g') gesture(true)
+    else if (k === 'escape' && (bare || guide || focus !== undefined)) {
       if (bare) seeLess()
       else if (guide) teach(false)
       else touch(undefined)
@@ -417,8 +434,8 @@ export default function Inhabit({ being: b, quiet, message, toggleSound }: Props
               <Square size={15} />
             </button>
           )}
-          {!bare && <DreamDoor place="become" />}
-          {!bare && (
+          {!bare && !grip && <DreamDoor place="become" />}
+          {!bare && !grip && (
             <button
               aria-label="Controls"
               aria-expanded={guide}
@@ -428,15 +445,27 @@ export default function Inhabit({ being: b, quiet, message, toggleSound }: Props
               ?
             </button>
           )}
-          <button aria-label={bare ? 'Show controls' : 'Hide controls'} title="Focus [F]" onClick={seeLess}>
-            {bare ? <Eye size={18} /> : <EyeOff size={18} />}
-          </button>
+          {!grip && (
+            <button aria-label={bare ? 'Show controls' : 'Hide controls'} title="Focus [F]" onClick={seeLess}>
+              {bare ? <Eye size={18} /> : <EyeOff size={18} />}
+            </button>
+          )}
           <button onClick={toggleSound} title="Sound [M]" aria-label="Sound" aria-pressed={reading}>
             {reading ? <Volume2 size={19} /> : <VolumeX size={19} />}
           </button>
         </div>
       </div>
-      {!bare && (
+      {grip && (
+        <Grip
+          being={b}
+          scene={s}
+          focus={focus}
+          leave={() => gesture(false)}
+          flash={() => flash(performance.now())}
+          quiet={quiet}
+        />
+      )}
+      {!bare && !grip && (
         <div className="inc-bottom">
           <div className="inc-present">
             <button aria-label="Previous bearing" onClick={() => feel(stepHand(s, -1))}>
@@ -493,6 +522,11 @@ export default function Inhabit({ being: b, quiet, message, toggleSound }: Props
                 {pace}×
               </button>
             )}
+            {sense === 'hunger' && !gliding && (
+              <button className="inc-grasp" title="Grip [G]" onClick={() => gesture(true)}>
+                <Hand size={15} /> Grip
+              </button>
+            )}
             <button onClick={() => open(go)} className="inc-go">
               {action}
               <ArrowUpRight size={15} />
@@ -500,7 +534,7 @@ export default function Inhabit({ being: b, quiet, message, toggleSound }: Props
           </div>
         </div>
       )}
-      {!bare && !guide && (!seenHint || hint) && (
+      {!bare && !guide && !grip && (!seenHint || hint) && (
         <div className="inc-hint">{hint || 'Touch a hand or press the center'}</div>
       )}
       {guide && !bare && (
@@ -522,6 +556,13 @@ export default function Inhabit({ being: b, quiet, message, toggleSound }: Props
           <p>
             Public readings can show a powered rig. Only my own hands can tell me exactly what they’re working on.
           </p>
+          <p>
+            <b>G</b> Open Grip. Hold <b>E</b> to extract or <b>R</b> to refine. Release on the high note.{' '}
+            {linked ? 'One step on my own rigs.' : 'Practice only.'}
+          </p>
+          <button className="inc-voice" onClick={() => gesture(true)}>
+            {linked ? 'Direct my hands' : 'Practice grip'}
+          </button>
           <div className="inc-guild">
             <UndertoneDoor />
           </div>

@@ -17,7 +17,8 @@ type Choice = {
   score: number
   permits: NonNullable<DutyScope['permits']>
 }
-type Press = { at: number; key: Rig; reserve: number; choices: Choice[] }
+type Press = { at: number; key: Rig; reserve: number; base: number; workers?: number; choices: Choice[] }
+type Narrow = { id?: string; reserve: number; workers: number }
 const presses = new WeakMap<ReachScope, Press>()
 
 function production(verb: string) {
@@ -42,13 +43,14 @@ function blocked(m: Mind, live: boolean) {
   )
     return 'I can sense these hands only.'
   if (m.conductor.active) return 'The chorus already guides my hands.'
+  if (m.afterTurn?.active) return 'I am waiting for this turn to end.'
   const { reserve, workers } = m.conductor.options
   if (!Number.isSafeInteger(reserve) || reserve < 0 || !Number.isSafeInteger(workers) || workers < 1)
     return 'I need a clear measure of my limits.'
   return ''
 }
 
-function free(m: Mind) {
+function free(m: Mind, workers = m.conductor.options.workers) {
   const busy = new Set(
     Object.values(m.duties.plans)
       .filter((p) => p.enabled)
@@ -58,7 +60,7 @@ function free(m: Mind) {
     if (['mine', 'refine'].includes(jobTone(task.name))) busy.add(id)
   return Math.max(
     0,
-    Math.min(m.conductor.options.workers, productionLimit()) - Math.max(m.duties.active, busy.size),
+    Math.min(workers, m.conductor.options.workers, productionLimit()) - Math.max(m.duties.active, busy.size),
   )
 }
 
@@ -182,16 +184,23 @@ function bind(owner: Identity, p: Player, key: Rig, reserve: number): Choice | u
   }
 }
 
-export function captureReach(m: Mind, verb: string, live: boolean): ReachScope {
+export function captureReach(m: Mind, verb: string, live: boolean, narrow?: Narrow): ReachScope {
   const key = production(verb)
   const reason = blocked(m, live)
   if (reason || !key) return { ids: [], reason: reason || 'I can feel this possibility.' }
-  const slots = free(m)
+  if (
+    narrow &&
+    (![narrow.reserve, narrow.workers].every(Number.isSafeInteger) || narrow.reserve < 0 || narrow.workers < 1)
+  )
+    return { ids: [], reason: 'I need a clear measure of my limits.' }
+  const slots = free(m, narrow?.workers)
   if (!slots) return { ids: [], reason: 'All my working hands are occupied.' }
-  const { reserve } = m.conductor.options
+  const base = m.conductor.options.reserve
+  const reserve = Math.max(base, narrow?.reserve ?? 0)
   const choices: Choice[] = []
   const eligible = ready(m, key)
   for (const owner of m.identities) {
+    if (narrow?.id !== undefined && owner.playerId !== narrow.id) continue
     const p = m.state.bodies[owner.playerId]
     if (!p || !eligible.has(owner.playerId)) continue
     const choice = bind(owner, p, key, reserve)
@@ -201,7 +210,7 @@ export function captureReach(m: Mind, verb: string, live: boolean): ReachScope {
   const selected = choices.slice(0, slots)
   if (!selected.length) return { ids: [], reason: 'No free hands can take this work yet.' }
   const scope = Object.freeze({ ids: Object.freeze(selected.map((c) => c.id)), reason: '' })
-  presses.set(scope, { at: Date.now(), key, reserve, choices: selected })
+  presses.set(scope, { at: Date.now(), key, reserve, base, workers: narrow?.workers, choices: selected })
   return scope
 }
 
@@ -216,12 +225,12 @@ export function commitReach(m: Mind, scope: ReachScope, verb: string, live: bool
   const message = 'My reach changed. Reach again.'
   if (!press) return { started, message: scope.reason || message }
   const age = Date.now() - press.at
-  if (age < 0 || age >= 20000 || press.key !== production(verb) || press.reserve !== m.conductor.options.reserve)
+  if (age < 0 || age >= 20000 || press.key !== production(verb) || press.base !== m.conductor.options.reserve)
     return { started, message }
   const reason = blocked(m, live)
   if (reason) return { started, message: reason }
 
-  const slots = free(m)
+  const slots = free(m, press.workers)
   const { key, reserve } = press
   const workers = m.duties.active + slots
   const eligible = ready(m, key)

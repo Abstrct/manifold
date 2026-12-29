@@ -636,3 +636,37 @@ test('a canceled booking cannot silently authorize another activation', async ()
   assert.equal(m.duties.active, 0)
   m.conductor.stop()
 })
+
+test('a grip on one hand binds it alone, can only tighten reserves and never spills into siblings', async () => {
+  const { m, bodies, sent, duties } = fixture(3)
+  const lens = { workers: 1, id: '1-3', reserve: 25 }
+  const press = () => captureReach(m, 'mine', true, lens)
+  assert.deepEqual(press().ids, ['1-3'])
+  assert.deepEqual(captureReach(m, 'mine', true, { ...lens, reserve: 26 }).ids, [])
+  assert.deepEqual(captureReach(m, 'mine', true, { ...lens, id: '1-77' }).ids, [])
+  assert.deepEqual(captureReach(m, 'mine', true, { ...lens, workers: Infinity }).ids, [])
+  const held = press()
+  bodies[2].capacity -= 1
+  assert.deepEqual(commitReach(m, held, 'mine', true).started, [])
+  bodies[2].capacity += 1
+  const changed = press()
+  m.afterTurn = { active: true }
+  assert.deepEqual(commitReach(m, changed, 'mine', true).started, [])
+  m.afterTurn.active = false
+  assert.deepEqual(commitReach(m, press(), 'mine', true).started, ['1-3'])
+  await flush()
+  assert.deepEqual(sent, [['1-3', 'activate', '5-3']])
+  now += 7000
+  duties.tick()
+  await flush()
+  assert.deepEqual(sent.slice(1), [['1-3', 'mine', '5-3']])
+  assert.equal(m.duties.plans['1-3'].credits, 1)
+})
+
+test('a whole field grip stays within the smaller number of workers', () => {
+  const { m } = fixture(5)
+  const scope = captureReach(m, 'mine', true, { workers: 1, reserve: 25 })
+  assert.equal(scope.ids.length, 1)
+  assert.equal(commitReach(m, scope, 'mine', true).started.length, 1)
+  assert.equal(captureReach(m, 'mine', true, { workers: 1, reserve: 25 }).ids.length, 0)
+})

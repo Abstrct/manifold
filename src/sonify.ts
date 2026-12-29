@@ -16,7 +16,8 @@ export function marker(slot: number) {
   return side(slot) + ' · ' + count + (count === 1 ? ' tap' : ' taps')
 }
 
-export type Effect = CueKind | 'ready' | 'bearing' | 'steady' | 'beat' | 'touch' | 'yes' | 'no'
+export type Effect =
+  CueKind | 'gripDraw' | 'gripLift' | 'ready' | 'bearing' | 'steady' | 'beat' | 'touch' | 'yes' | 'no'
 const rate = 32000
 const tau = Math.PI * 2
 export const sampleRate = rate
@@ -45,7 +46,13 @@ export function material(data: Float32Array, hz: number): Texture {
 // One-shot timbres only. The two original soundtrack beds play independently.
 // Deterministic envelopes make it possible to test levels without a sound card.
 export function renderEffect(kind: Effect, slot: number, foley?: Texture) {
-  const short = kind === 'beat' || kind === 'touch' || kind === 'yes' || kind === 'no'
+  const short =
+    kind === 'gripDraw' ||
+    kind === 'gripLift' ||
+    kind === 'beat' ||
+    kind === 'touch' ||
+    kind === 'yes' ||
+    kind === 'no'
   const frames = new Float32Array(Math.ceil(rate * (short ? 0.39 : kind === 'bearing' ? 0.32 : 1.12)))
   function layer(start: number, d: number, fn: (t: number) => number) {
     const offset = Math.round(start * rate)
@@ -97,6 +104,15 @@ export function renderEffect(kind: Effect, slot: number, foley?: Texture) {
     })
   }
   if (short) {
+    if (kind === 'gripDraw') {
+      burst(0, 0.29, 0.21, 153, 67, 0.014, 3.2)
+      burst(0, 0.13, 0.082, 312, 177, 0.004, 3)
+      hiss(0, 0.14, 0.05, 0.11)
+    }
+    if (kind === 'gripLift') {
+      burst(0, 0.38, 0.15, 812, 1218, 0.012, 2.2)
+      burst(0, 0.32, 0.055, 1618, 2441, 0.016, 2.8)
+    }
     if (kind === 'beat') burst(0, 0.32, 0.097, 116, 48, 0.01, 4.1)
     if (kind === 'touch') burst(0, 0.085, 0.051, 1170, 520)
     if (kind === 'yes') burst(0, 0.28, 0.19, 490, 1310, 0.012, 3.7)

@@ -14,8 +14,9 @@ The 33 entered **Work & dream** at 15:29 on the earlier Dreaming release. The ne
 | 16:34:56 | Caelum | One of three extraction steps. Load fell by 500 W. |
 | 17:31:00 | Pale | One of three extraction steps. Load fell by 500 W. |
 | 17:39:52 | Iona | One of three extraction steps. Load fell by 500 W. |
+| 18:13:43 | Nadir | One of three extraction steps. Load fell by 500 W. |
 
-Sable and Caelum were independently visible at cycle 5,099,893. Pale followed at 5,101,995 and Iona at 5,102,314. The power belongs to each hand separately. No step here paid ore. A production window spans a day. Progress in one window cannot prove a streak across later days.
+Sable and Caelum were independently visible at cycle 5,099,893. Pale followed at 5,101,995, Iona at 5,102,314 and Nadir at 5,103,589. The power belongs to each hand separately. No step here paid ore. A production window spans a day. Progress in one window cannot prove a streak across later days.
 
 ## A smaller mind
 

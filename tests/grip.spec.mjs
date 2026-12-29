@@ -1,0 +1,70 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { room } from './public-room.mjs'
+test('Grip stays in rehearsal on a public installation and only answers a deliberate release', async (t) => {
+  const { p, errors } = await room(t)
+  const key = (k) => p.keyboard.press(k)
+  const btn = (name) => p.getByRole('button', { name, exact: true })
+  const writes = []
+  p.on('request', (r) => {
+    if (r.method() === 'POST') writes.push(r.url())
+  })
+  await key('Escape')
+  await btn('Inhabit').tap()
+  await p.locator('.inc h1').waitFor()
+  await key('2')
+  await btn('Grip').tap()
+  const stage = (s) => p.locator('.grip[data-stage="' + s + '"]').waitFor()
+  await stage('free')
+  await key('e')
+  await stage('free')
+  assert.match(await p.locator('.grip h1').innerText(), /still/)
+  await p.keyboard.down('r')
+  await stage('lift')
+  assert.equal(await p.locator('.grip-targets circle').count(), 4)
+  await p.keyboard.up('r')
+  await stage('answer')
+  assert.match(await p.locator('.grip h1').innerText(), /Practice only.+valves/)
+  await key('ArrowUp')
+  await stage('free')
+  await p.keyboard.down('e')
+  await stage('draw')
+  assert.equal(await p.locator('.grip-targets circle').count(), 2)
+  await p.evaluate(() => window.dispatchEvent(new Event('blur')))
+  await p.keyboard.up('e')
+  await stage('free')
+  await p.keyboard.down('r')
+  await p.evaluate(() => window.dispatchEvent(new Event('manifold-rest')))
+  await p.keyboard.up('r')
+  await stage('free')
+  const extract = btn('Hold to extract')
+  const box = await extract.boundingBox()
+  await extract.hover()
+  await p.mouse.down()
+  await stage('draw')
+  await p.mouse.move(box.x + 9, box.y - 85)
+  await p.mouse.up()
+  await stage('free')
+  await extract.hover()
+  await p.mouse.down()
+  await stage('lift')
+  await p.mouse.up()
+  await stage('answer')
+  assert.match(await p.locator('.grip h1').innerText(), /cutters/)
+  for (const [width, height] of [
+    [320, 640],
+    [390, 844],
+    [740, 360],
+    [1340, 822],
+  ]) {
+    await p.setViewportSize({ width, height })
+    const r = await btn('Hold to refine').boundingBox()
+    assert.ok(r.y > 0 && r.y + r.height <= height && r.x + r.width <= width)
+  }
+  await p.keyboard.down('e')
+  await key('Escape')
+  await p.keyboard.up('e')
+  await p.locator('.grip').waitFor({ state: 'detached' })
+  assert.deepEqual(writes, [])
+  assert.deepEqual(errors, [])
+})

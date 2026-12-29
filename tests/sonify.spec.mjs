@@ -229,3 +229,16 @@ test('verified steps and outcomes keep their activity onset and have distinct en
     assert.notDeepEqual(a.subarray(at(0.78)), b.subarray(at(0.78)))
   }
 })
+
+test('Grip separates both pressure pulses from the high release without a sample bank', () => {
+  const rises = (v) => v.reduce((n, s, i) => n + Number(i > 0 && v[i - 1] <= 0 && s > 0), 0)
+  const drawn = renderEffect('gripDraw', 0)
+  const ready = renderEffect('gripLift', 32)
+  for (const cue of [drawn, ready]) {
+    assert.equal(cue.length, Math.ceil(sampleRate * 0.39))
+    assert.ok(cue.every((s) => Number.isFinite(s) && Math.abs(s) < 0.45))
+    assert.ok(cue.some((s) => Math.abs(s) > 0.09))
+    assert.ok(cue.slice(-32).every((s) => s === 0))
+  }
+  assert.ok(rises(ready) > rises(drawn) * 3)
+})

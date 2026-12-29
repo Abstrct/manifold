@@ -533,7 +533,8 @@ class SoundField {
         generation: [80, 34, 217],
         stalled: [67, 153, 33],
       }
-      navigator.vibrate(mark.concat(texture[kind] || []))
+      if (kind === 'gripDraw' || kind === 'gripLift') navigator.vibrate(kind === 'gripLift' ? 148 : 48)
+      else navigator.vibrate(mark.concat(texture[kind] || []))
     }
     const key = kind + '/' + slot
     let buffer = this.cache.get(key)
