@@ -40,6 +40,8 @@ import {
   type Access,
 } from './accord-council-actions'
 import Chamber, { left, localTime, type Desk } from './accord-council-field'
+import Common, { type Face } from './accord-council-common'
+import { erase, recall } from './accord-council-echo'
 import './accord-council.css'
 
 type Props = Lens & { quiet: boolean; foreground: boolean; chooseHand: (id: string) => void }
@@ -134,6 +136,7 @@ export default function Council(a: Props) {
   const [term, limit] = useState<number>(5)
   const [status, say] = useState('')
   const [working, busy] = useState('')
+  const [face, conduct] = useState<Face>()
   const [preferReport, prefer] = useState(false)
   const [forget, ask] = useState(false)
   const list = usePledges()
@@ -260,16 +263,29 @@ export default function Council(a: Props) {
   const desks: Desk[] = h
     ? h.voices.map((v, i) => {
         const mine = v.seat.id === own
+        const report = v.report?.voice
         const holding = mine
           ? !!myHold && active(myHold, now)
-          : !!(v.report?.voice.action === 'hold' && v.report.voice.held + duration(h.proposal) > now)
+          : !!(report?.action === 'hold' && report.at <= now && report.held + duration(h.proposal) > now)
+        const released = mine ? myHold?.endedAt : report?.action === 'release' ? report.at : undefined
+        const end = mine ? myHold?.expiresAt : report && report.held + duration(h.proposal)
+        const ended = released && released <= now ? 'released' : end && end <= now ? 'elapsed' : undefined
         return {
           ...v.seat,
           n: i + 1,
           stance: v.stance,
           at: v.conflict?.voice.at || v.vote?.voice.at,
           holding: holding && v.stance === 'support',
-          note: mine ? (holding ? 'I hold until ' + localTime(myHold!.expiresAt) : '') : reportNote(v, now),
+          ended: v.stance === 'support' ? ended : undefined,
+          note: mine
+            ? holding
+              ? 'I hold until ' + localTime(myHold!.expiresAt)
+              : ended === 'released'
+                ? 'I released at ' + localTime(released!)
+                : ended === 'elapsed'
+                  ? 'My term ended ' + localTime(end!)
+                  : ''
+            : reportNote(v, now),
         }
       })
     : Array.from({ length: Math.max(3, others.length + 1) }, (_, i) => ({
@@ -341,6 +357,7 @@ export default function Council(a: Props) {
     <div className="cc-grid">
       <Chamber
         desks={desks}
+        face={face}
         mine={own}
         active={foreground && !delivery && !invalid}
         quiet={quiet}
@@ -348,20 +365,30 @@ export default function Council(a: Props) {
         draft={!h}
         time={c && !h?.closed ? (deadline(c) - now) / sessionLength : undefined}
         shared={
-          shared && shared.reports ? (
-            <div className="cc-together">
-              <strong>
-                {shared.until ? 'Possible overlap until ' + localTime(shared.until) : 'Listening for holds'}
-              </strong>
-              <small>
-                {shared.local ? 'I hold here. ' : ''}
-                {shared.reports === 1
-                  ? 'One other seat reports a hold.'
-                  : shared.reports + ' other seats report holds.'}{' '}
-                A release may still be on its way.
-              </small>
-            </div>
-          ) : undefined
+          <>
+            <Common
+              key={own + '/' + (c?.id || '')}
+              a={here}
+              book={h}
+              enabled={!blocked && !delivery && !invalid && !forget}
+              pledges={list}
+              conduct={conduct}
+            />
+            {shared && shared.reports ? (
+              <div className="cc-together">
+                <strong>
+                  {shared.until ? 'Possible overlap until ' + localTime(shared.until) : 'Listening for holds'}
+                </strong>
+                <small>
+                  {shared.local ? 'I hold here. ' : ''}
+                  {shared.reports === 1
+                    ? 'One other seat reports a hold.'
+                    : shared.reports + ' other seats report holds.'}{' '}
+                  A release may still be on its way.
+                </small>
+              </div>
+            ) : undefined}
+          </>
         }
       />
       <div className="cc-panel">
@@ -656,17 +683,20 @@ export default function Council(a: Props) {
                 <>
                   <small>
                     Erase this council and decline its marks here. Copies already given out remain readable. My
-                    local duties keep their own time.
+                    local duties keep their own time. A memory kept from this meeting will fade here.
                   </small>
                   <button
                     disabled={blocked}
                     onClick={() =>
                       void act('Forgetting…', async (a) => {
-                        await lock(own, () => {
+                        const cleared = await lock(own, () => {
                           check(a.current())
                           forgetHere(own, c.id)
+                          return recall(own)?.made !== c.created || erase(own, c.created)
                         })
-                        return 'I forgot this council here.'
+                        return cleared
+                          ? 'I forgot this council here.'
+                          : 'The council is gone. I could not erase its memory. Try Erase memory.'
                       })
                     }
                   >

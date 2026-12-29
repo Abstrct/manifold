@@ -4,7 +4,12 @@ import { processLoop, renderEffect, sampleRate } from './sonify'
 import type { Mind } from './model'
 import type { Stance } from './accord-council-book'
 
-export type Answer = { n: number; stance: Stance; holding: boolean }
+export type Answer = {
+  n: number
+  stance: Stance
+  holding: boolean
+  ended?: 'released' | 'elapsed'
+}
 export const position = (n: number, size: number) => -Math.cos((Math.PI * (n - 1)) / (size - 1))
 export const posture: Record<Stance, string> = {
   support: 'Supports',
@@ -31,6 +36,11 @@ export function answerPCM(mark: Answer) {
   if (mark.stance === 'support') {
     add(t, renderEffect('yes', 0), 0.75)
     if (mark.holding) add(t + 0.36, renderEffect('work', 0), 1, 0.218, 0.38)
+    else if (mark.ended === 'released') add(t + 0.36, renderEffect('no', 0), 0.54)
+    else if (mark.ended === 'elapsed') {
+      air ??= processLoop('refine')
+      add(t + 0.36, air, 0.39, 0.35, 0.38)
+    }
   } else if (mark.stance === 'oppose') add(t, renderEffect('no', 0), 0.85)
   else if (mark.stance === 'withdraw' || mark.stance === 'close' || mark.stance === 'conflict') {
     air ??= processLoop('refine')

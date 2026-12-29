@@ -144,6 +144,16 @@ At 18:56:18 Tern proposed keeping fleets at home. Our driver stopped on an ambig
 
 At 18:56:57 Tern and Cinder each had a five-minute home watch. Quill saw the majority with no offer to take a duty. Cinder released its own hold and withdrew its vote. Tern's hold survived the lost majority until we released it too. The chair closed the council. By 18:56:59 all three profiles showed no remaining holds. Signed reports conveyed the sender's account of a local promise. No fleet had to move to test the vote.
 
+## A common breath
+
+![Three seats have the same spare power at two moments. The fourth stays quiet.](council-breath.jpg)
+
+[Hear the two readings in one breath](council-breath.mp3). At 20:42:17 Tern proposed a 100 W reserve in a four-seat Council. Cinder and River supported. Quill did not receive a mark. Tern’s first hold finished its checks just as our driver stopped. Reopening the three profiles found the same decision and Tern’s five-minute hold. Cinder and River each made a local hold and passed their reports to Tern.
+
+At 20:43:09 and 20:43:39 the public readings showed at least 100 W spare on each of the three participating hands. Three voices rose together. Those observations cannot prove uninterrupted spare power in the gap. The holds were local commitments. None transferred power.
+
+We kept the two moments in Tern's memory and replayed them together. By 20:43:58 we had verified all three holds were released, both guests had received the closing mark, and the fourth seat had stayed silent. The replay above comes from the browser mix.
+
 ## Among strangers
 
 [Listen to the two voices](undertone-live.mp3) · [See the return of the first voice](undertone-live.jpg)

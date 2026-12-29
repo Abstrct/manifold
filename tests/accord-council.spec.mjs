@@ -31,6 +31,7 @@ function council(size = 3) {
     return found
   }
   const stations = ids.map((mine, i) => {
+    const intervals = new Set()
     const key = secp256k1.utils.randomPrivateKey(),
       pubkey = secp256k1.getPublicKey(key)
     const addressFor = (bytes) => 'synthetic' + hex.encode(bytes)
@@ -83,7 +84,22 @@ function council(size = 3) {
         fetch: async () => {
           throw Error('no transport')
         },
-        window: { clearTimeout() {} },
+        document: {
+          get hidden() {
+            return !!state.hidden
+          },
+        },
+        performance: { now: () => state.monotonic ?? state.time - start },
+        window: {
+          clearTimeout() {},
+          setInterval(fn) {
+            intervals.add(fn)
+            return fn
+          },
+          clearInterval(fn) {
+            intervals.delete(fn)
+          },
+        },
         navigator: {
           locks: {
             request: async (k, fn) => {
@@ -160,6 +176,9 @@ function council(size = 3) {
       mark,
       book,
       actions,
+      sensor,
+      protocol,
+      intervals,
       duties,
       model,
       identity,
@@ -591,4 +610,444 @@ test('a stale local signer or corrupted signer mapping cannot create a local dut
   h.storage.setItem(k, JSON.stringify(record))
   assert.throws(h.get)
   assert.deepEqual(h.duties.readPledges(), [])
+})
+
+// The same independent keys, votes and live local hold checks as the
+// ordinary Council. Public conditions are synthetic and individually
+// interruptible. No signature or pledge may follow from an observation.
+async function common(cause = 'spare', size = 3, count = Math.floor(size / 2) + 1) {
+  const group = council(size)
+  const { h, call, stations, state } = group
+  const joining = stations.slice(1, count)
+  await call(cause)
+  for (const s of joining) {
+    await s.receive(h.vote())
+    await s.answer('support')
+    await h.receive(s.vote())
+  }
+  const local = await h.hold()
+  for (const s of joining) {
+    for (const other of joining) if (other !== s) await s.receive(other.vote())
+    await s.hold()
+    await s.answer('hold')
+    await h.receive(s.report())
+  }
+  const model = h.model('accord-council-breath')
+  const archive = h.model('accord-council-echo')
+  const sensor = h.model('accord-council-observe')
+  const run = h.model('accord-council-watch')
+  const offer = () => model.invite(h.get(), h.mine, h.duties.readPledges(), state.time)
+  const plan = offer().plan
+  assert.equal(plan.places.length, count)
+  const traffic = []
+  let height = 5000
+  h.sensor.publicGet = async (path, signal) => {
+    traffic.push(path)
+    assert.ok(signal instanceof AbortSignal)
+    assert.doesNotMatch(path, /MANIFOLD\.|@|\||https|\?|#|council/i)
+    const clock = '/cosmos/base/tendermint/v1beta1/blocks/latest'
+    if (path === clock)
+      return {
+        block: {
+          header: {
+            chain_id: h.protocol.CHAIN,
+            height: String(++height),
+            time: new Date(state.time).toISOString(),
+            ...state.clock,
+          },
+        },
+      }
+    const [, , kind, token] = path.split('/')
+    const index = stations.findIndex((s) =>
+      kind === 'address'
+        ? s.identity.address === token
+        : kind === 'player'
+          ? s.mine === token
+          : kind === 'planet'
+            ? s.body.planetId === token
+            : kind === 'fleet'
+              ? s.body.fleetId === token
+              : kind === 'substation'
+                ? token === '4-' + s.mine.slice(2)
+                : false,
+    )
+    assert.ok(index >= 0 && index < count, 'only named, reporting seats')
+    const seat = stations[index],
+      { body, identity, mine } = seat
+    const data = {
+      address: { address: identity.address, permissions: '1', playerId: mine },
+      player: {
+        Player: {
+          id: mine,
+          name: index ? 'Iris' : 'Vela',
+          guildId: identity.guildId,
+          planetId: body.planetId,
+          fleetId: body.fleetId,
+          substationId: '4-' + mine.slice(2),
+        },
+        gridAttributes: { capacity: '150000', load: '50000', structsLoad: '20000' },
+      },
+      planet: { Planet: { id: body.planetId, owner: mine } },
+      fleet: { Fleet: { id: body.fleetId, owner: mine, status: 'onStation', locationId: body.planetId } },
+      substation: { Substation: { id: '4-' + mine.slice(2) }, gridAttributes: { connectionCapacity: '20000' } },
+    }
+    if (state.public) await state.public(kind, index, data[kind], signal)
+    return data[kind]
+  }
+  const ctl = new AbortController()
+  const begin = (then = () => {}) => run.meet(h.access, h.get(), plan, ctl.signal, then)
+  const wait = () => {
+    const receipt = Promise.withResolvers()
+    const done = begin(receipt.resolve)
+    return receipt.promise.then((first) => ({ first, done }))
+  }
+  const move = (gap = model.pause) => {
+    state.time += gap
+    for (const pulse of h.intervals) pulse()
+  }
+  return { ...group, model, sensor, archive, local, traffic, plan, offer, ctl, begin, wait, move }
+}
+
+test('a real local pledge and separate reports underwrite exactly two public samples of the participating hands', async () => {
+  for (const [cause, size, attending, requests] of [
+    ['home', 3, 2, 4],
+    ['spare', 4, 3, 3],
+    ['spare', 6, 6, 3],
+  ]) {
+    const { h, b, stations, state, model, plan, traffic, move, wait } = await common(cause, size, attending)
+    const snapshot = () =>
+      stations.map((s) => [s.seen.length, s.storage.getItem(s.book.bookKey(s.mine)), s.duties.readPledges()])
+    const before = snapshot()
+    const { first, done } = await wait()
+    assert.equal(traffic.length, 1 + attending * requests)
+    assert.ok(traffic.every((path) => !path.includes('undefined')))
+    assert.equal(first.signs, '+'.repeat(attending) + '.'.repeat(size - attending))
+    assert.equal(first.names[0], 'Vela')
+    assert.equal(first.names[1], 'Iris')
+    move(model.pause - 1)
+    assert.equal(traffic.length, 1 + attending * requests)
+    move(1)
+    const { echo } = await done
+    assert.equal(state.time, echo.second.at)
+    assert.equal(model.compare(echo).resolved, true)
+    assert.equal(model.compare(echo).count, attending)
+    assert.equal(traffic.length, 2 * (1 + attending * requests))
+    assert.ok(traffic.includes('/structs/address/' + b.identity.address))
+    assert.equal(h.intervals.size, 0)
+    move(8000)
+    assert.equal(traffic.length, 2 * (1 + attending * requests))
+    assert.deepEqual(snapshot(), before)
+    assert.equal(model.since(h.get(), plan, first.names, h.duties.readPledges(), state.time), '')
+  }
+})
+
+test('a different majority on each reading cannot resolve the chorus. Neither can a majority excluding my hand', async () => {
+  const { state, model, wait, move } = await common('spare', 3, 3)
+  state.public = (kind, index, data) => {
+    if (kind === 'substation' && index === (state.time === start ? 2 : 1))
+      data.gridAttributes.connectionCapacity = '19999'
+  }
+  const { first, done } = await wait()
+  assert.equal(first.signs, '++-')
+  move()
+  const { echo } = await done
+  assert.equal(echo.second.signs, '+-+')
+  assert.deepEqual(model.compare(echo), { count: 1, need: 2, resolved: false, returned: '+-.' })
+  const both = { signs: '?++' }
+  const absent = { ...echo, first: both, second: both }
+  assert.equal(model.compare(absent).resolved, false)
+  assert.match(model.result(absent), /own hand/)
+  assert.doesNotMatch(model.result(absent), /refused|failed|betrayed|we won/i)
+})
+
+test('unknown ownership, missing power fields and stale clocks cannot sound like live agreement', async () => {
+  const { model, plan, state, sensor, traffic, ctl } = await common()
+  const probe = () => sensor.observeDuty(plan, ctl.signal, () => {})
+  for (const [type, change] of [
+    ['address', (r) => (r.address = 'other')],
+    ['address', (r) => (r.permissions = '0')],
+    ['address', (r) => (r.permissions = '01')],
+    ['address', (r) => (r.permissions = '18446744073709551619')],
+    ['address', (r) => (r.playerId = ids[0])],
+    ['player', (r) => (r.Player.guildId = '0-48')],
+    ['player', (r) => (r.Player.id = ids[0])],
+    ['player', (r) => delete r.gridAttributes.structsLoad],
+    ['player', (r) => (r.gridAttributes.capacity = '1e8')],
+    ['player', (r) => (r.Player.substationId = '4-9/path')],
+    ['substation', (r) => (r.Substation.id = '4-20')],
+    ['substation', (r) => (r.gridAttributes.connectionCapacity = Number.MAX_SAFE_INTEGER + 1)],
+    [
+      'substation',
+      () => {
+        throw Error('interrupted')
+      },
+    ],
+  ]) {
+    state.public = (kind, i, data) => {
+      if (i && kind === type) change(data)
+    }
+    const a = await probe()
+    assert.equal(a.signs, '+?.', String(change))
+    assert.equal(model.compare({ first: a, second: a, mine: 0 }).resolved, false)
+  }
+  state.public = undefined
+  const last = await probe()
+  for (const clock of [
+    { chain_id: 'elsewhere' },
+    { height: '0' },
+    { height: '3.5' },
+    { time: 'unreadable' },
+    { time: new Date(start + 5001).toISOString() },
+    { time: new Date(start - 20001).toISOString() },
+  ]) {
+    state.clock = clock
+    const before = traffic.length
+    await assert.rejects(probe)
+    assert.equal(traffic.length, before + 1, 'no player lookups on a stale clock')
+  }
+  state.clock = { height: String(last.height), time: new Date(start + 500).toISOString() }
+  await assert.rejects(sensor.observeDuty(plan, ctl.signal, () => {}, last))
+  state.clock = undefined
+  state.public = () => {
+    state.time = start + model.sampleLimit
+  }
+  await assert.rejects(probe)
+  assert.equal(sensor.publicName('1-123'), '')
+  assert.equal(sensor.publicName('  \u202eVela\u200c\n'), 'Vela')
+})
+
+test('a home reading requires the exact hand, guild, world and fleet. A confirmed absence differs from lost evidence', async () => {
+  const { state, sensor, plan, ctl } = await common('home')
+  for (const [type, change, expected] of [
+    ['player', (r) => (r.Player.planetId = '2-0'), '?'],
+    ['planet', (r) => (r.Planet.owner = ids[0]), '?'],
+    ['fleet', (r) => (r.Fleet.id = '9-444'), '?'],
+    ['fleet', (r) => (r.Fleet.owner = ids[0]), '?'],
+    ['fleet', (r) => (r.Fleet.status = 'away'), '?'],
+    ['fleet', (r) => (r.Fleet.locationId = '2-33'), '?'],
+    ['fleet', (r) => Object.assign(r.Fleet, { locationId: '2-33', status: 'away' }), '-'],
+  ]) {
+    state.public = (kind, i, data) => {
+      if (i && kind === type) change(data)
+    }
+    const sample = await sensor.observeDuty(plan, ctl.signal, () => {})
+    assert.equal(sample.signs, '+' + expected + '.', String(change))
+  }
+})
+
+test('silencing, hiding, a withdrawal, a release, identity loss, scope changes or a late timer cancel the second look', async () => {
+  for (const change of [
+    ({ ctl }) => ctl.abort(),
+    ({ state }) => (state.hidden = true),
+    ({ state }) => (state.monotonic = 2),
+    ({ state }) => (state.time += 4100),
+    ({ h }) => (h.identity.address = 'no longer me'),
+    ({ h }) => (h.mind.preview = true),
+    ({ h }) => (h.access.current = () => undefined),
+    ({ h, b }) => h.storage.setItem('echo.bodyBearings', JSON.stringify([h.mine, b.mine])),
+    ({ h, b }) =>
+      h.storage.setItem('echo.voices.' + h.mine + '.' + h.identity.guildId + '.muted', JSON.stringify([b.mine])),
+    async ({ b, h }) => {
+      await b.answer('withdraw')
+      await h.receive(b.vote())
+    },
+    async ({ b, h }) => {
+      await b.actions.release(b.access, b.duties.readPledges()[0].id)
+      await b.answer('release')
+      await h.receive(b.report())
+    },
+    ({ h, local }) => h.actions.release(h.access, local.id),
+    ({ h }) => h.storage.removeItem(h.book.bookKey(h.mine)),
+    ({ h }) => h.storage.setItem('echo.collective.pledges', '[]'),
+  ]) {
+    const t = await common('home')
+    const { done } = await t.wait()
+    const reject = assert.rejects(done)
+    const reads = t.traffic.length
+    await change(t)
+    t.move()
+    await reject
+    assert.equal(t.traffic.length, reads, String(change))
+    assert.equal(t.h.intervals.size, 0)
+  }
+})
+
+test('a late response and an altered overlap cannot start a duty or keep the reading alive', async () => {
+  const t = await common()
+  const { plan, model, h, b, local, state, ctl, offer } = t
+  const real = h.duties.readPledges(),
+    voice = h.get()
+  const current = (list) => model.invite(voice, h.mine, list, state.time)
+  for (const props of [
+    { watts: 99 },
+    { guildId: '0-7' },
+    { role: 'Watch the flank' },
+    { expiresAt: local.expiresAt - 1 },
+    { rehearsal: true },
+  ]) {
+    assert.equal(current([{ ...local, ...props }]).ready, false)
+  }
+  assert.equal(current([]).ready, false)
+  assert.equal(model.invite(voice, h.mine, real, local.expiresAt - model.totalLimit).ready, false)
+  assert.equal(model.invite(voice, h.mine, real, voice.proposal.created - 1000).ready, false)
+  const altered = structuredClone(voice)
+  altered.voices[1].report.address = 'different'
+  assert.equal(model.invite(altered, h.mine, real, state.time).ready, false)
+  const started = Promise.withResolvers(),
+    pending = Promise.withResolvers()
+  state.public = async (kind, i, entry, signal) => {
+    if (kind === 'address' && i === 0) {
+      started.resolve()
+      await pending.promise
+      assert.equal(signal.aborted, true)
+    }
+  }
+  const work = t.begin(() => assert.fail('no late observation'))
+  await started.promise
+  ctl.abort()
+  pending.resolve()
+  await assert.rejects(work)
+  assert.deepEqual(h.duties.readPledges(), real)
+  assert.equal(h.intervals.size, 0)
+  await b.answer('withdraw')
+  await h.receive(b.vote())
+  assert.equal(offer().ready, false)
+  assert.match(model.since(h.get(), plan, ['Vela', 'Iris'], real, state.time), /Iris withdrew/)
+  assert.equal(h.duties.active(local, state.time), true)
+})
+
+test('only one dated, anonymous and erasable impression can outlast the occasion', async () => {
+  const { h, b, state, archive, model, move, wait } = await common()
+  const { done } = await wait()
+  move()
+  const { echo } = await done
+  const key = archive.echoKey(h.mine)
+  assert.equal(archive.recall(h.mine), undefined)
+  assert.equal(
+    archive.keepEcho(h.mine, {
+      ...echo,
+      invitation: h.vote().raw,
+      names: ['Vela', 'Iris'],
+      first: { ...echo.first, secret: 'ignore' },
+    }),
+    true,
+  )
+  const raw = h.storage.getItem(key)
+  assert.equal(raw, JSON.stringify(echo))
+  assert.doesNotMatch(raw, /Iris|Vela|synthetic|MANIFOLD|secret|1-124|1-243/)
+  assert.equal(archive.recall(b.mine), undefined)
+  move(h.mark.sessionLength)
+  assert.equal(h.get(), undefined)
+  assert.deepEqual(archive.recall(h.mine), echo)
+  assert.equal(archive.recall(h.mine, echo.second.at - 1), undefined)
+  assert.equal(archive.recall(h.mine, echo.second.at + archive.week), undefined)
+  for (const bad of [
+    { ...echo, mine: 2 },
+    { ...echo, mine: -1 },
+    { ...echo, first: { ...echo.first, signs: '?+.' }, second: { ...echo.second, signs: '+?.?' } },
+    { ...echo, first: { ...echo.first, signs: '!!.' } },
+    { ...echo, first: { ...echo.first, signs: '?.+' } },
+    { ...echo, second: { ...echo.second, at: echo.first.at + model.pause - 1 } },
+    { ...echo, second: { ...echo.second, at: echo.first.at + model.totalLimit + 1 } },
+    { ...echo, cause: 'other' },
+    { ...echo, extra: 'untrusted' },
+  ]) {
+    h.storage.setItem(key, JSON.stringify(bad))
+    assert.equal(archive.recall(h.mine), undefined, JSON.stringify(bad))
+  }
+  h.storage.setItem(key, raw)
+  assert.equal(archive.erase(h.mine, echo.made - 1), false)
+  assert.equal(archive.erase(h.mine), true)
+  assert.equal(h.storage.getItem(key), null)
+  assert.equal(archive.keepEcho(h.mine, echo), true)
+  move(archive.week)
+  assert.equal(archive.recall(h.mine, state.time), undefined)
+})
+
+test('the shared stereo answer is reserved for the same majority twice. Mono and the end of a hold remain distinct', () => {
+  const { h } = council()
+  h.model('accord-council-breath')
+  const { sampleRate } = h.model('sonify')
+  const { answerPCM } = h.model('accord-council-sound')
+  const { parts, chorus } = h.model('accord-council-chorus')
+  const echo = { mine: 0, cause: 'home', first: { signs: '++.' }, second: { signs: '++.' } }
+  const open = chorus(parts(echo), 1)
+  const broken = chorus(parts({ ...echo, second: { signs: '+-.' } }), 1)
+  assert.equal(open.left.length > broken.left.length, true)
+  assert.deepEqual(open.clicks.at(-1).seats, [0, 1])
+  assert.deepEqual(broken.clicks.at(-1).seats, [])
+  const mono = chorus(parts(echo), 0)
+  assert.deepEqual(mono.left, mono.right)
+  assert.ok(open.left.some((v, i) => v !== open.right[i]))
+  const energy = (a) => a.reduce((total, x) => total + x * x, 0)
+  assert.ok(energy(open.left.subarray(0, sampleRate / 2)) > energy(open.right.subarray(0, sampleRate / 2)) * 5)
+  const power = chorus(parts({ ...echo, cause: 'spare' }), 1)
+  assert.ok(power.left.some((v, i) => v !== open.left[i]))
+  const others = chorus(parts({ ...echo, first: { signs: '?++' }, second: { signs: '?++' } }), 1)
+  assert.deepEqual(others.clicks.at(-1).seats, [])
+  for (const cause of ['home', 'spare']) {
+    const loud = chorus(parts({ ...echo, cause, first: { signs: '++++++' }, second: { signs: '++++++' } }), 1)
+    for (const channel of [loud.left, loud.right])
+      assert.ok(channel.every((v) => Number.isFinite(v) && Math.abs(v) < 0.48))
+  }
+  const vote = { n: 6, stance: 'support', holding: false }
+  const heard = [
+    vote,
+    { ...vote, holding: true },
+    { ...vote, ended: 'released' },
+    { ...vote, ended: 'elapsed' },
+    { ...vote, stance: 'withdraw' },
+  ].map((v) => answerPCM(v))
+  for (let i = 0; i < heard.length; i++)
+    for (const other of heard.slice(i + 1)) assert.ok(other.some((v, k) => v !== heard[i][k]))
+})
+
+test('no public requests for an invalid group, a relayed outsider, changed authorization or an already ended term', async () => {
+  const { h, plan, sensor, model, traffic, state, ctl, begin } = await common()
+  const [me, other] = plan.places
+  for (const edit of [
+    { seats: 7 },
+    { seats: 2 },
+    { seats: 3.5 },
+    { places: [me] },
+    { places: [me, me] },
+    { places: [me, { ...other, index: me.index }] },
+    { places: [me, { ...other, index: 3 }] },
+    { places: [me, { ...other, since: state.time + 1000 }] },
+    { places: [me, { ...other, until: state.time }] },
+    { mine: 2 },
+  ])
+    await assert.rejects(sensor.observeDuty({ ...plan, ...edit }, ctl.signal, () => {}))
+  const outside = { ...other, id: ids[2], index: 2 }
+  await assert.rejects(
+    h
+      .model('accord-council-watch')
+      .meet(h.access, h.get(), { ...plan, places: [me, outside] }, ctl.signal, () => {}),
+  )
+  const key = h.identity.address
+  h.identity.address = 'someone else'
+  await assert.rejects(begin())
+  h.identity.address = key
+  state.time = plan.until - model.totalLimit
+  await assert.rejects(begin())
+  assert.deepEqual(traffic, [])
+})
+
+test('a term ending, a received release and withdrawal each leave a different explanation for an earlier reading', async () => {
+  const { h, b, plan, model, move, wait, state } = await common()
+  const { first, done } = await wait()
+  move()
+  const { echo } = await done
+  const status = (at = state.time) => model.since(h.get(), plan, first.names, h.duties.readPledges(), at)
+  assert.ok(model.compare(echo).resolved)
+  assert.match(status(plan.until), /ended/)
+  await b.actions.release(b.access, b.duties.readPledges()[0].id)
+  assert.equal(status(), '', 'a release on another device is still unknown here')
+  await b.answer('release')
+  await h.receive(b.report())
+  assert.match(status(), /release report from Iris/)
+  await b.answer('withdraw')
+  await h.receive(b.vote())
+  assert.match(status(), /Iris withdrew/)
+  assert.ok(model.compare(echo).resolved, 'later reports cannot change earlier observations')
 })

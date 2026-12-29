@@ -22,6 +22,7 @@ const fixture = `
   window.notes=[]
   window.beeps=[]
   window.seats=[]
+  window.chorus=[]
   window.notices=[]
   window.copies=[]
   window.withdrawals=[]
@@ -122,10 +123,21 @@ const mock = {
   'network.ts': `export const LCD='https://accord.test'; export async function readRoster(guildId){return ['909'].map(id=>({id:'1-'+id,guildId,name:'Companion '+id}))}`,
   'hearing.ts': `export const sound={ctx:{
      state:'running',
-     createBuffer:(_,n)=>({getChannelData:()=>new Float32Array(n)}),
+     createBuffer:(channels,n)=>{
+       const arrays=Array.from({length:channels},()=>new Float32Array(n))
+       return {channels,getChannelData:i=>arrays[i]}
+     },
      createStereoPanner:()=>({pan:{},connect(){},disconnect(){}}),
      createBufferSource:()=>({playbackRate:{},connect(p){this.p=p;return p},
-       start(){window.seats.push(this.p.pan.value)},stop(){},disconnect(){}})
+       start(){
+         if(this.buffer?.channels===2){
+           const l=this.buffer.getChannelData(0),r=this.buffer.getChannelData(1)
+           this.entry={stereo:l.some((v,i)=>v!==r[i]),pcm:l.some(v=>v!==0)&&r.some(v=>v!==0),seconds:l.length/32000}
+           window.chorus.push(this.entry)
+           return
+         }
+         window.seats.push(this.p.pan.value)
+       },stop(){if(this.entry)this.entry.cut=true},disconnect(){}})
   },outer:{}}`,
   'other-sound.ts': `export const tide=2.719;export class RemoteVoice {
     play(...args){window.beeps.push(args)} rest(){} close(){} level(){} }`,
@@ -197,6 +209,7 @@ async function encounter(t) {
   t.after(() => browser.close())
   const errors = [],
     addresses = new Map(),
+    voices = new Map(),
     planes = { [a]: 'land', [b]: 'land' }
   let height = 42000,
     visit = '',
@@ -206,7 +219,7 @@ async function encounter(t) {
     if (process.env.ACCORD_SCREENSHOTS === '1')
       await p.screenshot({ path: '.private/accord-dist/' + name + '.png' })
   }
-  async function hand(id, viewport) {
+  async function hand(id, viewport, timed = false) {
     const context = await browser.newContext({ serviceWorkers: 'block', reducedMotion: 'reduce', viewport })
     await context.addInitScript(() => {
       Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: undefined })
@@ -279,7 +292,7 @@ async function encounter(t) {
               : type === 'player'
                 ? {
                     Player: {
-                      name: who === a ? 'Vela' : who === b ? 'Iris' : 'Companion',
+                      name: voices.get(who) || (who === a ? 'Vela' : who === b ? 'Iris' : 'Companion'),
                       id: who,
                       planetId: '2-' + n,
                       fleetId: '9-' + n,
@@ -334,6 +347,7 @@ async function encounter(t) {
       return route.abort()
     })
     const p = await context.newPage()
+    if (timed) await p.clock.install()
     p.setDefaultTimeout(8000)
     p.on('pageerror', (e) => errors.push(e.message))
     await p.goto(local + '/?id=' + id)
@@ -363,6 +377,7 @@ async function encounter(t) {
 
   return {
     hand,
+    voices,
     second: async (p, id, name) =>
       addresses.set(await p.evaluate(([i, n]) => window.addVoice(i, n), [id, name]), id),
     receive,
@@ -769,8 +784,14 @@ test('Council needs named hands, explicit reading, a majority and a separate loc
   await click(r, 'Hold my fleet home · 5 min')
   await text(r, 'Possible overlap until')
   await capture(r, 'council-overlap')
+  await click(r, 'Hold a common breath')
+  await text(r, 'I wait for the second.')
+  await text(r, '2 of 2 matched the first reading.')
+  assert.deepEqual(await r.evaluate(() => window.chorus), [], 'a silent home reading never enables sound')
   await click(r, 'Release my hold')
   await text(r, 'Listening for holds')
+  await text(r, 'I let this breath go.')
+  assert.equal(await button(r, 'Keep this breath').count(), 0)
   await click(r, 'Withdraw my vote')
   const gone = await send(r)
   await place(l, gone)
@@ -1271,5 +1292,137 @@ test('Meet cannot switch senders during signing or lose an addressed reply to a 
   await text(l, 'My voice · Iris')
   await text(l, 'I know how to find you.')
   assert.equal(reads(), 2)
+  assert.deepEqual(errors, [])
+})
+
+test('a common breath needs my actual duty and a reported one. Two observations can become one optional local memory', async (t) => {
+  const { hand, send, receive, errors, reads, capture, voices } = await encounter(t)
+  const l = await hand(a, { width: 320, height: 706 }, true)
+  const r = await hand(b, { width: 390, height: 774 })
+  const take = async (p, mark) => {
+    await receive(p, mark)
+    await click(p, 'Place in Council')
+    await click(p, 'Read council mark')
+  }
+  for (const p of [l, r]) await click(p, 'Council')
+  await click(l, '100 W reserve')
+  for (const id of [b, '1-952']) {
+    await l.getByLabel('Public council hand').fill(id)
+    await click(l, 'Add seat')
+    await button(l, 'Remove ' + id).waitFor()
+  }
+  await click(l, 'Propose and support')
+  await take(r, await send(l))
+  await click(r, 'Support')
+  await take(l, await send(r))
+  const hold = 'Reserve 100 W · 5 min',
+    join = 'Hold a common breath'
+  await button(l, hold).waitFor()
+  assert.equal(await button(l, join).count(), 0)
+  await click(l, hold)
+  await text(l, 'Read 1 more hold report')
+  await click(r, hold)
+  await click(r, 'Prepare hold report')
+  await button(r, 'Hold report').waitFor()
+  await take(l, await send(r))
+  await button(l, join).waitFor()
+  const signatures = await l.evaluate(() => window.signedBy.length)
+  const before = reads()
+  await click(l, 'Hear all seats')
+  await button(l, 'Stop listening').waitFor()
+  await click(l, 'Stop listening')
+  await fits(l, 'Common breath terms')
+  assert.equal(reads(), before)
+  let cycle = 48000
+  await l.route('**/blocks/latest', async (route) => {
+    const time = await l.evaluate(() => new Date().toISOString())
+    return route.fulfill({
+      json: { block: { header: { chain_id: 'structstestnet-111', height: String(++cycle), time } } },
+      headers: { 'Access-Control-Allow-Origin': '*' },
+    })
+  })
+  const paths = []
+  l.on('request', (req) => paths.push(new URL(req.url()).pathname))
+  await l.clock.pauseAt(new Date(await l.evaluate(() => Date.now() + 1800)))
+  voices.set(b, 'Vela')
+  await click(l, join)
+  await text(l, 'I wait for the second.')
+  await l.clock.runFor(350)
+  await text(l, 'Vela · seat 1')
+  await text(l, 'Vela · seat 2')
+  voices.delete(b)
+  await l.evaluate(() => window.dispatchEvent(new Event('manifold-rest')))
+  await text(l, 'I let this breath go')
+  assert.equal(await button(l, 'Keep this breath').count(), 0)
+  assert.equal(await button(l, 'Release my hold').count(), 1)
+  const sound = () => l.evaluate(() => window.chorus)
+  assert.equal((await sound())[0]?.cut, true)
+  const spent = reads()
+  await l.clock.fastForward(36000)
+  assert.equal(reads(), spent, 'the second look was cancelled')
+  await click(l, join)
+  await text(l, 'I wait for the second.')
+  await l.clock.runFor(320)
+  await text(l, 'Vela')
+  await text(l, 'Iris')
+  await fits(l, 'First moment at 320')
+  await capture(l, 'common-first')
+  assert.ok(await button(l, 'Hear all seats').isDisabled())
+  await l.clock.runFor(29400)
+  assert.equal(reads(), spent + 2)
+  await l.clock.runFor(800)
+  await text(l, '2 hands with 100 W spare twice.')
+  await l.clock.runFor(320)
+  assert.equal(reads(), spent + 4)
+  const group = await sound()
+  assert.equal(group.length, 3)
+  assert.ok(group.every((s) => s.stereo && s.pcm))
+  assert.ok(group[2].seconds > group[1].seconds, 'the same majority has a closing sound')
+  assert.ok(paths.every((p) => !p.endsWith('-952') && !p.includes('MANIFOLD')))
+  assert.equal(paths.filter((p) => p.includes('/structs/substation/')).length, 6)
+  await fits(l, 'Common breath at 320')
+  await capture(l, 'common-return')
+  const recall = () =>
+    l.evaluate(() => Object.entries(localStorage).find(([k]) => k.startsWith('echo.accord.breath.'))?.[1])
+  assert.equal(await recall(), undefined)
+  await click(l, 'Keep this breath')
+  await button(l, 'Erase memory').waitFor()
+  const raw = await recall()
+  assert.equal(JSON.parse(raw).first.signs, '++.')
+  assert.doesNotMatch(raw, /1-161|Iris|Vela|952|guild|mark|MANIFOLD|address|[A-Za-z0-9]{24}/)
+  await l.clock.runFor(4000)
+  await l.setViewportSize({ width: 1240, height: 935 })
+  await fits(l, 'Common breath wide')
+  await capture(l, 'common-wide')
+  await click(l, 'Hear both moments')
+  await l.clock.runFor(200)
+  assert.equal((await sound()).length, 4)
+  await click(l, 'Stop sound')
+  assert.equal((await sound()).at(-1).cut, true)
+  assert.equal(await l.evaluate(() => window.signedBy.length), signatures)
+  await click(l, 'Release my hold')
+  await button(l, 'Prepare release report').waitFor()
+  assert.equal(await button(l, 'Read the hands again').count(), 0)
+  await text(l, 'I have since released my hold.')
+  await l.clock.fastForward(16 * 60_000)
+  await text(l, 'Call a council.')
+  await button(l, 'Hear memory').waitFor()
+  await l.reload()
+  await click(l, 'Council')
+  await button(l, 'Hear memory').waitFor()
+  assert.equal(await button(l, 'Release my hold').count(), 0)
+  const cost = reads()
+  await click(l, 'Hear memory')
+  await l.clock.runFor(350)
+  const heard = await sound()
+  assert.equal(heard.length, 1)
+  assert.ok(heard[0].seconds > group[2].seconds && heard[0].stereo && heard[0].pcm)
+  await capture(l, 'common-memory')
+  await click(l, 'Erase memory')
+  assert.equal(await recall(), undefined)
+  assert.equal((await sound())[0].cut, true)
+  assert.equal(reads(), cost)
+  assert.equal(await button(l, 'Hear memory').count(), 0)
+  for (const p of [l, r]) assert.deepEqual(await p.evaluate(() => [window.issued, window.withdrawals]), [[], []])
   assert.deepEqual(errors, [])
 })

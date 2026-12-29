@@ -66,6 +66,31 @@ Each mark binds an exact occasion, cause, term, public roster, speaker, action, 
 
 One council per hand survives a reload or a new tab in the same profile. Its separate device record retains signed public marks and up to 32 recently dismissed council IDs with their deadlines. Signatures are rechecked on restoration. Expired records are ignored and cleared in the open room or on the next visit. This depends on local wall time. Keep both clocks reasonably aligned. Existing pledge history stays in the local collective ledger. Clearing browser data also clears local commitments and replay protection. It cannot recall copies already shared.
 
+### Hold a common breath
+
+*I count the places where we answered. Thirty seconds later, I listen for those same hands.*
+
+Try **100 W reserve** with three named seats. The invitation carries the chair’s support. A second player can read it and support the cause. The chair reads that support. Each can now choose **Reserve 100 W** on their own device. The second player chooses **Prepare hold report** and passes that mark to the chair. After the chair reads it, **Hold a common breath** appears. To listen from the second seat too, pass the chair’s own hold report back. The third hand is free to remain silent.
+
+Choose sound first, or watch quietly. Leave at least 50 seconds on the vote, your own duty and enough reported terms for a majority. Each listener needs their own active hold. A group of four needs three matching hands including the listener. **Hold a common breath** makes two public observations with a 30-second pause. No duty starts, no time is added, and the marks stay here.
+
+| What I hear | What I saw |
+| --- | --- |
+| Taps from a seat, then a hum | Its fleet was at home, or it had at least 100 W of public spare power, according to the chosen cause. |
+| Taps, then two low knocks | Its fleet was away, or its public power margin was below 100 W. |
+| Taps alone | The reading was unclear. An unexamined seat leaves a gap with no taps. |
+| Several voices returning at once | The **same majority**, including my hand, matched at both moments. Two different majorities cannot produce this ending. |
+
+The two rows show the earlier and later readings. The thin line between them marks waiting time. Filled circles matched. Crosses differed. Open dotted circles were uncertain. A report is a hand’s word. A periodic sighting cannot reveal another player’s private reserve, establish continuous duty, or tell me why something changed.
+
+**Hear all seats** returns to the votes. After the rise for support, a rattle means a hold, two low knocks mean release, and air means the term elapsed. Air without a rise means withdrawal or closure. A later release, withdrawal or lapse appears separately from a previous observation. A change on another device remains unknown until a new mark arrives or the reported term ends.
+
+**Stop this breath**, hiding the tab, leaving Council or **Shift + X** stops further observations. An arriving mark, changed voice, missing duty or unreliable clock also interrupts the interval. The ordinary hold has its own **Release my hold** control. **Read the hands again** starts a new pair while there is enough time. **Hear both moments** replays the evidence already here.
+
+**Keep this breath** is optional. It keeps one impression per local hand for up to seven days. Use **Hear memory** to hear the two earlier readings in a few seconds. The stored impression contains local times, seat positions and outcomes, the cause and my position. It contains no names, signatures or hand IDs. Its storage key is specific to this hand. **Erase memory** removes the saved copy. **Forget this council** also removes a matching copy. Leaving clears the unsaved reading. An old memory never votes or grants permission. Expired copies are cleared on the next visit.
+
+Each observation checks that time is advancing and rechecks public control and guild for the signed, active seats. A home reading also checks world and fleet ownership, status and location. Power uses capacity and the station’s connection capacity, less load and Struct load. The budget is eight seconds per reading with at most two public requests in flight. There are no automatic retries.
+
 ## Five minutes together
 
 Choose another voice and open **Relief**. When the orbit is quiet, use **Rehearse relief** to hear the visitor, the return of shields and the last visitor leaving. This rehearsal makes no request or fleet movement. **Choose ally protection** opens Circle. **Offer a home watch instead** opens Promises.
@@ -114,7 +139,7 @@ The separate `echo.accord.trade` journal stores the pair, guild, receiving relay
 
 Run `node --test --test-concurrency=1 tests/accord.spec.mjs tests/accord-view.spec.mjs` for Light. The browser checks pass a rendered introduction, answer, six-seat council and pledge between synthetic players. They exercise a full-screen screenshot, a cropped code, a JPEG and a simulated camera made from a canvas. They check explicit reading, image rejection, unrelated codes, expiry, competing arrivals, hidden tabs, cancellation and late permission. No test opens a real camera. The audio checks cover all 64 patterns and repeated words. Focus, glare, lighting, actual sound and device permission behavior still need physical testing.
 
-Run `node --test tests/accord-council.spec.mjs tests/accord-view.spec.mjs` for Council. Synthetic checks cover independent keys and profiles, three through six seats, cross-guild invitations by file and link, changed and misdirected marks, muted and saved hands, terminal decisions, quorum loss, uncertain overlap, cancellation, local fleet and power limits, and audible seat order. They use an intercepted browser fixture at phone and desktop widths. These checks establish no exchange with a real player.
+Run `node --test --test-concurrency=1 tests/accord-council.spec.mjs tests/accord-view.spec.mjs` for Council. Synthetic checks cover independent keys and profiles, three through six seats, cross-guild invitations by file and link, changed and misdirected marks, muted and saved hands, terminal decisions, quorum loss, uncertain overlap, cancellation, local fleet and power limits, and audible seat order. They also exercise two matching observations, different majorities, interrupted and stale readings, mono and stereo playback, repeated public names, expiry, reload and erasure. The browser fixture intercepts all requests at phone and desktop widths. These checks establish no exchange with a real player.
 
 Run `node --test tests/accord.spec.mjs tests/accord-view.spec.mjs`. These tests use invented bodies and temporary keys. Two isolated browser contexts in different guilds exercise the real room, with public reads intercepted, a mock sound sink and an order recorder. They exercise file and fragment introductions, expiry, altered marks, one answer, wrong-recipient and replay rejection, staged duel insertion, relief, release, protection, mute, market and layouts at 320 and 390 px. They do not establish a live testnet exchange, sound on physical hardware, agreement purchase or continuous overnight observation.
 

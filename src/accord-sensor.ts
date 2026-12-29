@@ -36,7 +36,7 @@ export async function publicGet<T>(path: string, signal: AbortSignal): Promise<T
   if (!res.ok) throw Error('No reading')
   return res.json()
 }
-function spare(grid: Grid, share: unknown) {
+export function spare(grid: Grid, share: unknown) {
   const capacity = units(grid?.capacity),
     load = units(grid?.load),
     structs = units(grid?.structsLoad),

@@ -3,6 +3,8 @@ import { Ear, Square } from 'lucide-react'
 import { useMind } from './model'
 import { position, posture, useCouncilSound, type Answer } from './accord-council-sound'
 import { enough, type Seat } from './accord-council-mark'
+import type { Face } from './accord-council-common'
+import { publicName } from './accord-council-observe'
 
 export type Desk = Seat & Answer & { at?: number; note?: string }
 export const localTime = (at: number) => new Date(at).toLocaleTimeString()
@@ -26,25 +28,39 @@ type Props = {
   closed: boolean
   time?: number
   shared?: ReactNode
+  face?: Face
 }
-export default function Chamber({ desks, mine, active, quiet, draft, closed, time, shared }: Props) {
-  const { hearing } = useMind()
+export default function Chamber({ desks, mine, active, quiet, draft, closed, time, shared, face }: Props) {
+  const { hearing, state } = useMind()
   const id = useId().replaceAll(':', '')
   const count = desks.length,
     quorum = enough(count),
     support = desks.filter((d) => d.stance === 'support').length
   const { now, play, stop, tip } = useCouncilSound(
     hearing,
-    active && !draft,
-    desks.map(({ n, stance, holding }) => ({ n, stance, holding })),
+    active && !draft && !face?.occupied,
+    desks.map(({ n, stance, holding, ended }) => ({ n, stance, holding, ended })),
   )
-  const mute = draft || hearing.mix.still || !active
+  const mute = draft || hearing.mix.still || !active || !!face?.occupied
+  const name = (v: Desk) =>
+    face?.names?.[v.n - 1] || (v.id === mine && publicName(state.bodies[mine]?.name)) || v.id
+  const known = (v: Desk) => face?.names?.[v.n - 1] || publicName(name(v)) || 'Seat ' + v.n
+  const duty = (v: Desk) =>
+    v.holding
+      ? v.id === mine
+        ? ' · I hold'
+        : ' · Reports hold'
+      : v.ended === 'released'
+        ? ' · Released'
+        : v.ended === 'elapsed'
+          ? ' · Term ended'
+          : ''
   const focus = now ? desks[now - 1] : undefined
   const majority = support >= quorum && !closed && !draft
-  const lit = (v: Answer) => 'cc-' + v.stance + (now === v.n ? ' cc-lit' : '')
+  const lit = (v: Answer) => 'cc-' + v.stance + (now === v.n || face?.lit?.includes(v.n - 1) ? ' cc-lit' : '')
   return (
     <div className={'cc-chamber' + (quiet ? ' cc-quiet' : '')}>
-      <div className="cc-arch">
+      <div className={'cc-arch' + ((face?.lit?.length || 0) >= quorum ? ' cb-together' : '')}>
         <svg viewBox="0 0 680 392" aria-hidden="true" fill="none">
           <defs>
             <radialGradient id={id + '-sky'}>
@@ -144,7 +160,7 @@ export default function Chamber({ desks, mine, active, quiet, draft, closed, tim
               className={'cc-seat ' + lit(v)}
               disabled={mute}
               onClick={() => play(v.n)}
-              aria-label={'Hear seat ' + v.n + ' · ' + (v.id || 'Open') + ' · ' + posture[v.stance]}
+              aria-label={'Hear ' + known(v) + ' · ' + posture[v.stance] + duty(v)}
               style={{ left: (100 * p.x) / 680 + '%', top: (100 * p.y) / 392 + '%' }}
             >
               {v.n}
@@ -164,22 +180,27 @@ export default function Chamber({ desks, mine, active, quiet, draft, closed, tim
           </button>
           <small aria-live="polite">
             {focus
-              ? 'Seat ' + focus.n + ' · ' + posture[focus.stance] + (focus.holding ? ' · Hold' : '')
-              : tip ||
-                (!active
-                  ? 'Council paused.'
-                  : mute
-                    ? 'Stillness is on.'
-                    : 'Count seat taps. A rise supports, a fall dissents. Air marks withdrawal or close. A rattle follows a hold. Silence means no answer.')}
+              ? known(focus) + ' · ' + posture[focus.stance] + duty(focus)
+              : face?.occupied
+                ? 'I leave room for the common breath.'
+                : tip ||
+                  (!active
+                    ? 'Council paused.'
+                    : mute
+                      ? 'Stillness is on.'
+                      : desks.some((d) => d.ended)
+                        ? 'After support, a rattle means a hold, a double knock release, air an elapsed term. Air alone means withdrawal or closure.'
+                        : 'Count seat taps. A rise supports, a fall dissents. Air marks withdrawal or close. A rattle follows a hold. Silence means no answer.')}
           </small>
         </div>
       )}
+      {shared}
       <ol className="cc-list" aria-label="Council seats">
         {desks.map((v) => (
           <li key={v.n} className={lit(v)}>
             <span className="cc-number">{v.n}</span>
             <div>
-              <b>{v.id || 'Open seat'}</b>
+              <b title={v.id}>{name(v) || 'Open seat'}</b>
               {v.id === mine && ' · Me'}
               {v.n === 1 && ' · Chair'}
               {v.guild && <small>Guild {v.guild}</small>}
@@ -192,7 +213,6 @@ export default function Chamber({ desks, mine, active, quiet, draft, closed, tim
           </li>
         ))}
       </ol>
-      {shared}
     </div>
   )
 }
