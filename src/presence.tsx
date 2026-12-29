@@ -24,9 +24,13 @@ import chorusIds from './chorus.json'
 
 export type Request = { panel: Overlay; source?: string }
 const observingChorus = () =>
-  isInnerRoom(location.hash.slice(1)) || location.hash === '#live' || location.hash === '#reach'
+  isInnerRoom(location.hash.slice(1)) ||
+  location.hash === '#live' ||
+  location.hash === '#reach' ||
+  location.hash === '#dream'
 const portals = [
   ...innerRooms,
+  'dream',
   'reach',
   'continuum',
   'energy',
@@ -70,7 +74,7 @@ export function usePresence(notify: Mind['notify'], selectPage: (page: Page) => 
         return enterLife()
       }
       if (panel === 'replicate' && identities.length === 32) panel = 'birth'
-      if (isInnerRoom(panel)) {
+      if (isInnerRoom(panel) || panel === 'dream') {
         if (!read('active', '')) {
           changeConcert(true)
           previewMode(true)
@@ -101,7 +105,7 @@ export function usePresence(notify: Mind['notify'], selectPage: (page: Page) => 
           previewMode(true)
         }
         present({ panel: entry() })
-      }
+      } else present((r) => (r.panel === 'dream' ? { panel: null } : r))
     }
     window.addEventListener('hashchange', enter)
     return () => window.removeEventListener('hashchange', enter)
@@ -117,6 +121,7 @@ export function usePresence(notify: Mind['notify'], selectPage: (page: Page) => 
   const net = useRef<Network | null>(null)
   const relay = useRef(0)
   const [returning, returningNow] = useState(() => !!read('active', ''))
+  const watchUntil = useCallback((until: number) => net.current?.watchUntil(until), [])
   const refresh = useCallback((id?: string) => net.current?.refresh(id), [])
   useEffect(() => {
     const saved = read('active', '')
@@ -234,6 +239,7 @@ export function usePresence(notify: Mind['notify'], selectPage: (page: Page) => 
       direct,
       engage,
       watch,
+      watchUntil,
       refresh,
       own: !!identity,
     },

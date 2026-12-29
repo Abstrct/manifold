@@ -21,6 +21,7 @@ function load(file, deps = {}, globals = {}) {
 }
 const sonify = load('sonify')
 const reach = load('reach-sound', { './sonify': sonify })
+const dreaming = load('dream-sound', { './sonify': sonify })
 const { reachPCM } = reach
 const { sampleRate, bearing } = sonify
 const states = ['working', 'waiting', 'ready', 'credited', 'blocked', 'charge', 'power', 'visitor', 'lost']
@@ -72,8 +73,10 @@ test('all contacts, transitions and predictions are repeatable, audible and boun
 function param(value = 1) {
   return {
     value,
+    ramps: 0,
     cancelScheduledValues() {},
     setTargetAtTime(x) {
+      this.ramps++
       this.value = x
     },
     setValueAtTime(x) {
@@ -99,6 +102,7 @@ class Context {
   state = 'running'
   currentTime = 1
   sources = []
+  oscillators = []
   destination = node()
   createDynamicsCompressor() {
     return node({ threshold: param(), knee: param(), ratio: param(), release: param() })
@@ -127,6 +131,17 @@ class Context {
     this.sources.push(s)
     return s
   }
+  createOscillator() {
+    const s = node({
+      frequency: param(),
+      start() {},
+      stop(t) {
+        this.end = t
+      },
+    })
+    this.oscillators.push(s)
+    return s
+  }
 }
 
 async function fixture() {
@@ -139,7 +154,11 @@ async function fixture() {
   }
   const { sound, defaults } = load(
     'hearing',
-    { './sonify': sonify, './reach-sound': load('reach-sound', { './sonify': sonify }, { navigator }) },
+    {
+      './sonify': sonify,
+      './dream-sound': dreaming,
+      './reach-sound': load('reach-sound', { './sonify': sonify }, { navigator }),
+    },
     {
       AudioContext: Context,
       window: { clearTimeout() {}, setTimeout() {} },
@@ -153,6 +172,154 @@ async function fixture() {
   const loops = () => sources.filter((s) => s.loop && !s.end)
   return { sound, mix, vibrations, sources, loops }
 }
+
+const sleeping = Array.from({ length: 33 }, (_, slot) => ({ slot, state: 'mine', load: 300, capacity: 1000 }))
+const dreamStates = ['mine', 'refine', 'build', 'rest', 'ready', 'blocked', 'lost', 'visitor', 'credit']
+
+test('Dreaming textures have smooth seams, distinct levels and softened marks in mono', () => {
+  const levels = new Set()
+  for (const state of dreamStates) {
+    const pcm = dreaming.dreamPCM(state)
+    assert.deepEqual(pcm, dreaming.dreamPCM(state))
+    assert.ok(
+      pcm.every((x) => Math.abs(x) < 0.34),
+      state,
+    )
+    assert.ok(Math.abs(pcm[0] - pcm.at(-1)) < 0.01, state)
+    const level = rms(pcm, 0, pcm.length / sampleRate)
+    assert.ok(level > 0.008 && level < 0.12, state)
+    levels.add(level)
+    for (const count of [1, 2, 3]) {
+      const recall = dreaming.dreamPCM(state, count)
+      assert.equal(Math.abs(recall[0]), 0)
+      assert.ok(Math.abs(recall.at(-1)) < 0.0001)
+      assert.ok(recall.every((x) => Math.abs(x) < 0.34))
+      for (let i = 0; i < count; i++) {
+        assert.ok(rms(recall, i * 0.17 + 0.05, i * 0.17 + 0.12) > 0.025)
+        assert.ok(rms(recall, i * 0.17 + 0.165, i * 0.17 + 0.17) < 0.002)
+      }
+      if (state === 'lost') assert.equal(rms(recall, 1, 1.6), 0)
+    }
+  }
+  assert.equal(levels.size, dreamStates.length)
+})
+
+test('Dreaming holds 33 separate bearings, fades lost and changed hands and tracks measured load', async () => {
+  const { sound, mix, sources, loops } = await fixture()
+  sound.dream(sleeping)
+  const original = loops()
+  assert.equal(original.length, 33)
+  assert.equal(new Set(original.map((s) => s.offset)).size, 33)
+  assert.equal(new Set(original.map((s) => s.buffer)).size, 1)
+  assert.equal(sound.ctx.oscillators.length, 1)
+  for (const [slot, s] of original.entries()) {
+    assert.equal(s.target.target.pan.value, bearing(slot))
+    assert.ok(s.target.gain.value > 0)
+  }
+  const rate = original[32].playbackRate.value
+  const level = original[32].target.gain.value
+  for (let i = 0; i < 300; i++) sound.dream(sleeping.toReversed())
+  assert.equal(sources.length, 33)
+  for (const s of original) {
+    assert.equal(s.playbackRate.ramps, 0)
+    assert.equal(s.target.gain.ramps, 1)
+    assert.equal(s.target.target.pan.ramps, 0)
+  }
+  const next = sleeping
+    .with(3, { ...sleeping[3], state: 'lost' })
+    .with(5, { ...sleeping[5], state: 'refine' })
+    .with(32, { ...sleeping[32], load: 920 })
+  sound.dream(next)
+  assert.equal(sources.length, 34)
+  assert.equal(loops().length, 32)
+  assert.equal(original[3].target.gain.value, 0)
+  assert.equal(original[5].target.gain.value, 0)
+  assert.ok(original[3].end > sound.ctx.currentTime + 2)
+  assert.notEqual(sources.at(-1).buffer, original[5].buffer)
+  assert.ok(original[32].playbackRate.value > rate)
+  assert.ok(original[32].target.gain.value > level)
+  assert.equal(original[0].target.gain.value, level)
+  await sound.mix({ ...mix, mono: true, width: 0.75, level: 0.2, ambience: 0 })
+  assert.equal(sources.length, 34)
+  const master = original[0].target.target.target.target
+  assert.equal(master.channelCount, 1)
+  assert.equal(master.gain.value, 0.2)
+  for (const s of loops()) assert.equal(s.target.gain.value, 0)
+  assert.equal(original[32].target.target.pan.value, bearing(32) * 0.75)
+  await sound.mix({ ...mix, active: false })
+  assert.equal(master.gain.value, 0)
+  assert.equal(loops().length, 0)
+  assert.ok(sound.ctx.oscillators.every((s) => s.end))
+  await sound.mix(mix)
+  assert.equal(loops().length, 32)
+  sound.dream(null)
+  assert.equal(loops().length, 0)
+  assert.ok(sound.ctx.oscillators.every((s) => s.end))
+})
+
+test('Dreaming suppresses alerts, outer rooms, vibration and speech until morning replay is dismissed', async () => {
+  const { sound, mix, sources, vibrations, loops } = await fixture()
+  const room = sound.outer
+  sound.reach(hands, 'Extract', false, 'body')
+  sound.play('visitor', 1)
+  const alert = sources.at(-1)
+  sound.dream(sleeping)
+  assert.equal(room.gain.value, 0)
+  assert.equal(sound.outer, undefined)
+  assert.equal(sound.isolated, true)
+  assert.ok(alert.end)
+  assert.equal(loops().length, 33)
+  const count = sources.length
+  const buzzes = vibrations.length
+  sound.reachEvent('power', 32)
+  sound.play('ready', 8, true)
+  sound.hunger(hands)
+  assert.equal(sound.say('unwelcome speech'), false)
+  assert.equal(sources.length, count)
+  assert.equal(vibrations.length, buzzes)
+  sound.dream([])
+  assert.equal(loops().length, 0)
+  sound.dreamRecall(32, 'credit')
+  const memory = sources.at(-1)
+  assert.equal(memory.loop, false)
+  assert.equal(memory.target.target.pan.value, bearing(32))
+  assert.deepEqual(memory.buffer.getChannelData(0), dreaming.dreamPCM('credit', 3))
+  sound.dreamRecall(3, 'lost')
+  assert.ok(memory.end)
+  const mostRecent = sources.at(-1)
+  assert.equal(vibrations.length, buzzes)
+  await sound.mix({ ...mix, active: false })
+  assert.ok(mostRecent.end)
+  sound.dreamRecall(1, 'build')
+  assert.equal(sources.at(-1), mostRecent)
+  await sound.mix(mix)
+  sound.dream(null)
+  assert.equal(room.gain.value, 1)
+  assert.equal(sound.isolated, false)
+  sound.play('power', 0)
+  assert.notEqual(sources.at(-1), mostRecent)
+  assert.ok(Array.isArray(vibrations.at(-1)))
+})
+
+test('a suspended morning gesture only plays the latest memory and cannot outlive dismissal', async () => {
+  const { sound, sources } = await fixture()
+  sound.dream([])
+  const ctx = sound.ctx
+  ctx.state = 'suspended'
+  ctx.resume = async () => {
+    await Promise.resolve()
+    ctx.state = 'running'
+  }
+  await Promise.all([sound.dreamRecall(0, 'mine'), sound.dreamRecall(32, 'refine')])
+  assert.equal(sources.length, 1)
+  assert.equal(sources[0].target.target.pan.value, bearing(32))
+  ctx.state = 'suspended'
+  const interrupted = sound.dreamRecall(1, 'ready')
+  sound.dream(null)
+  await interrupted
+  assert.equal(sources.length, 1)
+  assert.ok(sources[0].end)
+})
 
 test('all 32 bearings begin together, survive repeated updates and release independently of alerts', async () => {
   const { sound, mix, sources, vibrations, loops } = await fixture()

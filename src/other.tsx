@@ -9,7 +9,7 @@ import './other.css'
 import { RemoteVoice, tide } from './other-sound'
 import { together } from './present'
 import { project } from './reach-model'
-import { Fingerprint, Sparkles, AudioLines, Square, Orbit, Repeat2, Scan, Radio, Ear } from 'lucide-react'
+import { Moon, Fingerprint, Sparkles, AudioLines, Square, Orbit, Repeat2, Scan, Radio, Ear } from 'lucide-react'
 import imprint from './contact-record.json'
 import type { Hand } from './reach-types'
 
@@ -387,7 +387,10 @@ function Encounter({ quiet, muted, train, waking }: Input & { train: () => void 
             </button>
             <button className="ot-cross" onClick={() => m.open('drift')}>
               <Sparkles />
-              Dream the Crossing<kbd>D</kbd>
+              The Crossing<kbd>D</kbd>
+            </button>
+            <button onClick={() => m.open('dream')}>
+              <Moon /> Dreaming<kbd>Z</kbd>
             </button>
           </div>
         )}

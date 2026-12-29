@@ -1,5 +1,15 @@
 # Live testnet playthrough
 
+## Dreaming · 29 December 2026 UTC
+
+[Listen to the watch](dreaming.mp3) · [Working in the dark](dreaming.jpg) · [First light](dream-morning.jpg)
+
+The original 33 answered in their linked Chrome profile. On the first run the window closed during extraction. Reopening revealed 46 seconds of readings, two starts and an interruption. No duty resumed.
+
+A new one-minute watch began with two hands extracting, 21 ready and ten resting. Caelum and Sable began work. All 33 held their positions in stereo while the canvas was off. The timed watch ended with the field still black. The last reading came at 59.4 seconds. No order was sent and neither rig earned a step in that minute. First light offered both starts and 33 final readings. The excerpt is 18 seconds of that live mix with fades and a 15 dB playback lift.
+
+A separate fresh browser heard the public 33 and could only listen. Simulated checks cover two production windows across twelve hours, lost readings, page exit, concurrent views, timestamp gaps, muted playback and bounded local history. A full night on an awake Mac and a real overnight yield remain unverified.
+
 ## First life · 29 December 2026 UTC
 
 [Hear the first answer](first-answer.mp3) · [Two hands](first-pair.jpg) · [Clockwise Reach](reach-clockwise.jpg)

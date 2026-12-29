@@ -46,6 +46,7 @@ export function isInnerRoom(room: unknown): room is InnerRoom {
 }
 export type Overlay =
   | InnerRoom
+  | 'dream'
   | 'reach'
   | 'continuum'
   | 'chorus'
@@ -101,6 +102,7 @@ export interface Mind {
   issue: (order: Order, description: string, playerId?: string) => void
   watch: (id: string) => void
   notify: (message: string) => void
+  watchUntil: (until: number) => void
   refresh: (id?: string) => void
   save: (event: NetworkEvent) => void
   memories: NetworkEvent[]

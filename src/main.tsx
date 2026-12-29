@@ -1,6 +1,7 @@
 import { lazy, Suspense, useState, useEffect, useRef, useCallback, type PropsWithChildren } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
+  Moon,
   Fingerprint,
   Hand,
   Headphones,
@@ -41,6 +42,7 @@ import { usePledges } from './collective'
 import { useContinuity } from './continuity'
 import { useConductor } from './conductor'
 import { useSortie } from './sortie-view'
+const Dream = lazy(() => import('./dream'))
 const Reach = lazy(() => import('./reach'))
 const Continuum = lazy(() => import('./continuum'))
 const Listening = lazy(() => import('./listening').then((v) => ({ default: v.Listening })))
@@ -103,7 +105,7 @@ function App({ replay, listen }: { replay: () => void; listen: boolean }) {
       if (
         (e.target as Element).closest('button') &&
         !(e.target as Element).closest(
-          '.brand,.second-dialog,.reach-dialog,.listening-dialog,.continuum-dialog, .audio-button, .listen-link',
+          '.dream,.brand,.second-dialog,.reach-dialog,.listening-dialog,.continuum-dialog, .audio-button, .listen-link',
         )
       )
         sound.play('touch', 0)
@@ -116,7 +118,7 @@ function App({ replay, listen }: { replay: () => void; listen: boolean }) {
     }
   }, [])
   useEffect(() => {
-    if (panel === 'hunger' || panel === 'other' || panel === 'drift') return
+    if (panel === 'dream' || panel === 'hunger' || panel === 'other' || panel === 'drift') return
     if (state.status === 'live' || (panel === 'reach' && Object.values(state.bodyStatus).includes('live')))
       sound.play('beat', 0)
   }, [state.height, state.status])
@@ -176,7 +178,12 @@ function App({ replay, listen }: { replay: () => void; listen: boolean }) {
     mix,
     patchMix,
     panel === 'reach' ? watch : undefined,
-    conductor.shift.active || panel === 'birth' || panel === 'hunger' || panel === 'other' || panel === 'drift',
+    panel === 'dream' ||
+      conductor.shift.active ||
+      panel === 'birth' ||
+      panel === 'hunger' ||
+      panel === 'other' ||
+      panel === 'drift',
     conductor.shift.wake,
   )
   useEffect(() => {
@@ -199,6 +206,7 @@ function App({ replay, listen }: { replay: () => void; listen: boolean }) {
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if (e.repeat || e.defaultPrevented || e.altKey || e.metaKey || e.ctrlKey) return
+      if (panel === 'dream') return
       if (e.key === 'Escape') {
         if (panel) open(null)
         else if (focused) setFocus(false)
@@ -219,6 +227,7 @@ function App({ replay, listen }: { replay: () => void; listen: boolean }) {
       )
         return
       const key = e.key.toLowerCase()
+      if (key === 'z' && (!panel || extended || panel === 'reach' || inner)) return open('dream')
       if (key === 'd' && (!panel || extended || panel === 'reach' || inner))
         return open(panel === 'drift' ? 'other' : 'drift')
       if (key === 'o' && (!panel || extended || panel === 'reach' || inner))
@@ -284,6 +293,19 @@ function App({ replay, listen }: { replay: () => void; listen: boolean }) {
   useOreMemory(ctx)
   useEclipseCapture(ctx)
   const observed = useStudy(ctx)
+  if (panel === 'dream')
+    return (
+      <MindContext.Provider value={observed}>
+        <Suspense fallback={<div className="space" />}>
+          <Dream
+            key={ctx.identities.map((i) => i.playerId).join('/') || (ctx.preview ? 'public' : 'waiting')}
+            muted={silenced}
+            quiet={quiet}
+            message={message}
+          />
+        </Suspense>
+      </MindContext.Provider>
+    )
   const otherJobs = Object.keys(tasks).length + assembly.frames.length
   function fullscreen() {
     const action = document.fullscreenElement
@@ -532,6 +554,9 @@ function App({ replay, listen }: { replay: () => void; listen: boolean }) {
                       onChange={(e) => patchMix({ active: true, balance: +e.target.value })}
                     />
                   </label>
+                  <button className="text-link" onClick={() => open('dream')}>
+                    <Moon size={16} /> Dreaming · Z
+                  </button>
                   <button className="text-link" onClick={() => open('listen')}>
                     <Headphones size={16} /> Listening room
                   </button>

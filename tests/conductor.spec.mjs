@@ -52,7 +52,7 @@ for (const name of [
   )
   modules['./' + name] = out
 }
-const { ConductorController } = modules['./conductor']
+const { ConductorController, canDream } = modules['./conductor']
 function body(n) {
   return {
     id: '1-' + n,
@@ -591,4 +591,245 @@ test('the watch leaves a vowed world alone at one ore and can still send its ref
       ['1-3', 'mine'],
     ],
   )
+})
+
+test('a twelve-hour dream carries 33 hands across a new window without patrols or a restart', async () => {
+  const h = harness(34)
+  const { c, bodies, jobLog, fleetLog, advance, credit } = h
+  const begin = Clock.now
+  for (const p of bodies) p.ore = 2
+  environment.navigator.hardwareConcurrency = 20
+  try {
+    c.view().configure({ reserve: 22, workers: 4, patrols: 2, minutes: 30 })
+    const before = c.view().options
+    assert.equal(await c.view().startDream(720), true)
+    assert.equal(c.view().dreaming, true)
+    assert.equal(c.view().until, begin + 720 * 60000)
+    assert.deepEqual(c.view().options, { reserve: 22, minutes: 720, workers: 2, patrols: 0 })
+    c.view().configure({ workers: 4 })
+    assert.equal(await c.view().startDream(720), false)
+    for (let minute = 1; minute <= 720; minute++) {
+      credit()
+      if (minute === 60) {
+        assert.equal(jobLog.length, 66)
+        for (const p of bodies) {
+          p.mine.solvedToday = p.refine.solvedToday = false
+          p.deadline += 86400
+        }
+      }
+      advance(60000)
+      assert.equal(c.view().dreaming, minute < 720)
+    }
+    for (const day of [jobLog.slice(0, 66), jobLog.slice(66)]) {
+      assert.equal(day.length, 66)
+      assert.equal(new Set(day.map((j) => j.id + '/' + j.mode)).size, 66)
+      assert.ok(day.some((j) => j.id === '1-33'))
+      assert.ok(day.every((j) => j.id !== '1-34' && j.windows === 1 && j.reserve === 22 && j.workers === 2))
+    }
+    assert.equal(c.view().shift.records[0].kind, 'closed')
+    assert.deepEqual(fleetLog, [])
+    assert.deepEqual(c.view().options, before)
+    advance()
+    assert.equal(c.view().active, false)
+  } finally {
+    c.view().stop()
+    delete environment.navigator.hardwareConcurrency
+  }
+})
+
+test('a dream requires a live home, an empty work queue and its own bounded request', async () => {
+  const { c, m, bodies, jobLog } = harness(1)
+  c.view().start({ minutes: 91 })
+  c.view().configure({ minutes: 720 })
+  assert.equal(c.view().options.minutes, 90)
+  for (const invalid of [undefined, 0, -1, 721, 1.5, '480', NaN]) {
+    assert.equal(await c.view().startDream(invalid), false)
+    assert.equal(c.view().active, false)
+  }
+  for (const [object, key, value] of [
+    [m, 'preview', true],
+    [m, 'identities', []],
+    [m, 'tasks', { '1-1': { name: 'Raiding' } }],
+    [m.assembly, 'frames', [{ owner: { id: '1-1' } }]],
+    [m.duties, 'plans', { '1-1': { enabled: true } }],
+    [m.campaign, 'fleets', { '1-1': { enabled: true } }],
+    [m.campaign, 'fleets', { '1-1': { phase: 'scouting' } }],
+    [bodies[0], 'observedAt', Clock.now - 120000],
+    [environment.navigator, 'locks', undefined],
+  ]) {
+    const previous = object[key]
+    object[key] = value
+    try {
+      assert.equal(canDream(m), false)
+      assert.equal(await c.view().startDream(480), false)
+      assert.equal(c.view().active, false)
+    } finally {
+      object[key] = previous
+    }
+  }
+  assert.deepEqual(jobLog, [])
+  assert.equal(canDream(m), true)
+  assert.equal(await c.view().startDream(1), true)
+  assert.equal(jobLog.length, 1)
+  c.view().stop()
+})
+
+test('a pending lock may be withdrawn, and a refused or late grant offers no work', async () => {
+  const { c, m, jobLog } = harness(1)
+  const original = environment.navigator.locks.request
+  try {
+    let grant
+    environment.navigator.locks.request = async (name, options, fn) => {
+      assert.equal(name, 'echo.chorus')
+      assert.equal(options.ifAvailable, true)
+      const gate = Promise.withResolvers()
+      grant = gate.resolve
+      return fn(await gate.promise)
+    }
+    const waiting = c.view().startDream(60)
+    assert.equal(c.view().active, true)
+    assert.equal(c.view().dreaming, false)
+    c.view().stopDream()
+    assert.equal(await waiting, false)
+    grant({})
+    await flush()
+    const refused = c.view().startDream(60)
+    grant(null)
+    assert.equal(await refused, false)
+    const changed = c.view().startDream(60)
+    m.tasks['1-1'] = { name: 'Manual order' }
+    grant({})
+    assert.equal(await changed, false)
+    assert.equal(c.view().active, false)
+    assert.deepEqual(jobLog, [])
+  } finally {
+    environment.navigator.locks.request = original
+  }
+})
+
+test('waking releases a dream without revoking a separately started Chorus', async () => {
+  const { c, jobLog, stops } = harness(2)
+  c.view().configure({ workers: 1, patrols: 0 })
+  assert.equal(await c.view().startDream(480), true)
+  assert.equal(jobLog.length, 1)
+  c.view().stopDream()
+  assert.equal(stops.length, 1)
+  c.view().start()
+  assert.equal(jobLog.length, 2)
+  assert.equal(await c.view().startDream(120), false)
+  c.view().stopDream()
+  assert.equal(c.view().active, true)
+  assert.equal(c.view().dreaming, false)
+  assert.equal(stops.length, 1)
+  c.view().stop()
+})
+
+test('danger or withdrawn control cuts only that hand and cannot authorize a delayed result', async () => {
+  const { c, m, bodies, jobLog, stops, advance } = harness(4)
+  assert.equal(await c.view().startDream(480), true)
+  const [first, second] = jobLog
+  const [p, q] = bodies
+  assert.equal(first.permits(m, p), true)
+  assert.equal(first.permits(m, { ...p, visitor: '9-7' }), false)
+  assert.equal(first.permits(m, { ...p, fleetStatus: 'away' }), false)
+  assert.equal(first.permits(m, { ...p, deadline: p.deadline + 86400 }), false)
+  assert.equal(first.permits(m, { ...p, powerVerified: false }), false)
+  p.capacity = p.load + 24
+  m.identities[1].permissions = '0'
+  c.sync(m)
+  assert.deepEqual(
+    stops.map((s) => s.id),
+    [p.id, q.id],
+  )
+  p.capacity = 600
+  m.identities[1].permissions = '16777215'
+  assert.equal(first.permits(m, p), false)
+  assert.equal(second.permits(m, q), false)
+  advance()
+  assert.deepEqual(
+    jobLog.slice(2).map((j) => j.id),
+    ['1-3', '1-4'],
+  )
+  Clock.now += 90001
+  assert.equal(jobLog[2].permits(m, bodies[2]), false)
+  c.tick()
+  assert.equal(c.view().active, false)
+})
+
+test('idle dreams refresh all 33 hands fairly and publish fewer clock updates', async () => {
+  const { m, bodies, refreshes } = harness(33)
+  let updates = 0
+  const c = new ConductorController(m, () => updates++)
+  for (const p of bodies) {
+    p.mine.solvedToday = true
+    p.observedAt = Clock.now - 90001
+  }
+  assert.equal(await c.view().startDream(480), true)
+  for (let n = 0; n < 16; n++) {
+    Clock.now += 2500
+    m.state.time = new Date(Clock.now).toISOString()
+    c.tick()
+  }
+  assert.equal(new Set(refreshes).size, 33)
+  assert.ok(updates <= 5)
+  c.view().stopDream()
+})
+
+test('a missed pulse or a page departure withdraws only the dream’s own turns and records a gap', async () => {
+  for (const stop of [(h) => h.c.pageHidden(), (h) => h.advance(90001), (h) => h.advance(-1)]) {
+    const h = harness(3)
+    assert.equal(await h.c.view().startDream(480), true)
+    h.advance(90000)
+    assert.equal(h.c.view().dreaming, true)
+    h.plans['1-1'].tag = 'independent'
+    stop(h)
+    assert.equal(h.c.view().active, false)
+    assert.deepEqual(
+      h.stops.map((s) => s.id),
+      ['1-2'],
+    )
+    assert.equal(h.c.view().shift.records[0].kind, 'gap')
+    h.advance()
+    assert.equal(h.jobLog.length, 2)
+  }
+})
+
+test('the next day’s solved slot cannot supply a missing credit from the previous day', async () => {
+  const { c, plans, bodies, advance, jobLog } = harness(1)
+  bodies[0].deadline = Clock.now / 1000 + 60
+  assert.equal(await c.view().startDream(480), true)
+  Object.assign(plans['1-1'], { enabled: false, phase: 'complete', reason: 'Duty expired.' })
+  bodies[0].deadline += 86400
+  bodies[0].ore = 1
+  bodies[0].mine.solvedToday = true
+  advance(60000)
+  assert.equal(
+    c.view().shift.records.some((e) => e.kind === 'credit'),
+    false,
+  )
+  assert.equal(c.view().rows[0].phase, 'held')
+  assert.equal(jobLog.length, 1)
+  c.view().stop()
+})
+
+test('existing frames and rigs share two sleeping workers under the same quiet restrictions', async () => {
+  const gate = Promise.withResolvers()
+  const h = buildHarness(4, { gate: gate.promise })
+  const { rhythm, atClock } = modules['./shifts']
+  const from = atClock(Clock.now)
+  h.c.view().shift.setPlan({ ...rhythm, from, to: (from + 1) % 1440, production: false, patrol: true })
+  assert.equal(await h.c.view().startDream(480), true)
+  await flush()
+  await h.pace(550)
+  assert.equal(h.orders.length, 2)
+  h.advance(60000)
+  assert.deepEqual(h.jobLog, [])
+  assert.deepEqual(h.fleetLog, [])
+  gate.resolve()
+  await flush()
+  await h.pace(551)
+  assert.equal(h.jobLog.length, 2)
+  assert.equal(h.orders.length, 2)
+  h.c.view().stop()
+  assert.ok(h.c.view().shift.plan)
 })

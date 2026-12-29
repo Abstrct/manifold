@@ -14,6 +14,7 @@ import {
   type Texture,
 } from './sonify'
 import { ReachSound } from './reach-sound'
+import { NightField, type DreamVoice } from './dream-sound'
 import type { Hand, Outcome, ReachEvent, Verb } from './reach-types'
 export { point, marker } from './sonify'
 export interface Mix {
@@ -59,8 +60,12 @@ class SoundField {
   ctx?: AudioContext
   private master?: GainNode
   private interior?: GainNode
+  private outside?: GainNode
+  private night?: NightField
+  private recallRequest = 0
+  private sleeping: readonly DreamVoice[] | null = null
   get outer() {
-    return this.settings.active && !this.test ? this.master : undefined
+    return this.settings.active && !this.isolated ? this.outside : undefined
   }
   holdBreath(hold: boolean) {
     if (this.ctx && this.interior) this.interior.gain.setTargetAtTime(hold ? 0 : 1, this.ctx.currentTime, 0.045)
@@ -102,6 +107,8 @@ class SoundField {
     limit.ratio.value = 6
     limit.release.value = 0.16
     this.master.connect(limit).connect(ctx.destination)
+    this.outside = ctx.createGain()
+    this.outside.connect(this.master)
     this.bed = ctx.createGain()
     this.bed.gain.value = 0
     this.interior = ctx.createGain()
@@ -198,7 +205,10 @@ class SoundField {
     this.motors = motors
     const ctx = this.ctx
     if (!ctx) return
-    const actors = this.settings.active && (!this.test || this.test === 'scene') ? (this.stage ?? motors) : []
+    const actors =
+      this.settings.active && !this.sleeping && (!this.test || this.test === 'scene')
+        ? (this.stage ?? motors)
+        : []
     this.work(ctx, actors)
     if (!this.shaft) return
     const groups = motorField(actors)
@@ -278,6 +288,8 @@ class SoundField {
     const now = ctx.currentTime
     this.master!.channelCount = mono ? 1 : 2
     this.master!.gain.setTargetAtTime(active && this.test !== 'silent' ? level : 0, now, 0.009)
+    this.outside!.gain.setTargetAtTime(this.sleeping ? 0 : 1, now, 0.26)
+    this.updateDream()
     this.music!.gain.setTargetAtTime(Math.cos((balance * Math.PI) / 2), now, 0.22)
     this.machine!.gain.setTargetAtTime(1.6 * Math.sin((balance * Math.PI) / 2), now, 0.22)
     const isolate = this.test && this.test !== 'scene'
@@ -285,11 +297,50 @@ class SoundField {
     this.contact?.update(this.settings, duck)
     const held = this.contact?.holding
     this.bed!.gain.setTargetAtTime(
-      isolate ? 0 : ambience * (duck ? 0.24 : held ? 0.44 : 1),
+      this.sleeping || isolate ? 0 : ambience * (duck ? 0.24 : held ? 0.44 : 1),
       now,
       duck || isolate ? 0.021 : held ? 0.095 : 0.38,
     )
-    if (!this.settings.voice && this.speech) this.hush()
+    if (!this.settings.voice && !this.sleeping && this.speech) this.hush()
+  }
+  // [] keeps the waking report quiet between memories. null restores the
+  // ordinary field. Store the snapshot even before a gesture unlocks audio.
+  dream(hands: readonly DreamVoice[] | null) {
+    if (this.sleeping && !this.sleeping.length && (!hands || hands.length)) this.hush()
+    const transition = !!this.sleeping !== !!hands
+    this.sleeping = hands
+    if (!transition) return this.updateDream()
+    this.recallRequest++
+    if (hands) {
+      this.contact?.release(true)
+      this.holdBreath(false)
+      this.stop()
+    }
+    this.drive(this.motors)
+    this.update()
+  }
+  private updateDream() {
+    if (!this.ctx) return
+    const hands = this.settings.active && !this.test ? this.sleeping : null
+    if (hands) this.night ??= new NightField(this.ctx, this.master!)
+    this.night?.update(hands, this.settings)
+  }
+  async dreamRecall(slot: number, state: DreamVoice['state']) {
+    if (!this.settings.active || this.test || !this.ctx) return
+    const request = ++this.recallRequest
+    if (this.ctx.state !== 'running') {
+      // The first morning gesture may also be the one that unlocks sound.
+      // A later gesture, dismissal, or mute cancels the pending memory.
+      const deadline = performance.now() + 1500
+      try {
+        await this.ctx.resume()
+      } catch {
+        return
+      }
+      if (request !== this.recallRequest || performance.now() > deadline) return
+    }
+    this.night ??= new NightField(this.ctx, this.master!)
+    this.night.recall(slot, state, this.settings)
   }
   private duck(sec: number) {
     const ctx = this.ctx!
@@ -313,12 +364,12 @@ class SoundField {
     this.update()
   }
   get isolated() {
-    return !!this.test
+    return !!this.test || !!this.sleeping
   }
   // Keep hold gestures on their own bus. The listener may interrupt a scan
   // for a live alert without tearing down any of the player's contacts.
   private feedback() {
-    if (!this.ctx || !this.settings.active || this.test) return
+    if (!this.ctx || !this.settings.active || this.isolated) return
     if (!this.contact) {
       this.contact = new ReachSound(this.ctx, this.interior!, this.settings)
       this.contact.update(this.settings, this.duckUntil > this.ctx.currentTime || !!this.speech)
@@ -364,6 +415,7 @@ class SoundField {
     else this.feedback()?.event(event, slot)
   }
   play(kind: Effect, slot: number, example = false, volume = 1) {
+    if (this.sleeping) return
     if (!this.ctx || !this.settings.active || this.test === 'silent' || (!example && this.test)) return
     const ctx = this.ctx
     const ui = kind === 'touch' || kind === 'beat'
@@ -440,6 +492,10 @@ class SoundField {
     source.start(t)
   }
   stop(examplesOnly = false) {
+    if (!examplesOnly) {
+      this.recallRequest++
+      this.night?.stopRecall()
+    }
     if (!examplesOnly || this.exampleSpeech) this.hush()
     if (this.settings.haptics) navigator.vibrate?.(0)
     if (!this.ctx) return
@@ -451,8 +507,18 @@ class SoundField {
       }
   }
   say(text: string, done?: () => void) {
+    if (this.sleeping || !this.settings.voice) return false
+    return this.speak(text, done)
+  }
+  // A morning reading is opt-in on each replay. No ordinary speech or
+  // overnight alert can use this path while the hands are sounding.
+  nameMemory(text: string, done: () => void) {
+    if (!this.sleeping || this.sleeping.length) return false
+    return this.speak(text, done)
+  }
+  private speak(text: string, done?: () => void) {
     const voice = localVoice()
-    if (!voice || !this.settings.active || !this.settings.voice || this.test === 'silent') {
+    if (!voice || !this.settings.active || this.test === 'silent') {
       return false
     }
     this.hush()

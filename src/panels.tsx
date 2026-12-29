@@ -115,6 +115,7 @@ function Commands() {
   const items: Item[] = [
     ...primary,
     ['Continuum', Orbit, () => open('continuum'), 'Sense branches, worlds and machines'],
+    ['Dreaming', WavesIcon, () => open('dream'), 'Rest with my hands and remember the night'],
     ['Chorus', WavesIcon, () => open('chorus'), 'Coordinate production, power and patrols'],
     ['Power and production', Zap, () => open('energy'), 'Forecast replication and schedule work'],
     ['Guild commitments', Radio, () => open('collective'), 'Reserve power or volunteer a fleet'],
@@ -640,6 +641,7 @@ export function Panel({ panel }: { panel: NonNullable<Overlay> }) {
           <Readout name="Issue a command" value="/" />
           <Readout name="Focus on the core" value="F" />
           <Readout name="Continuum" value="C" />
+          <Readout name="Dreaming" value="Z" />
           <Readout name="Chorus" value="J" />
           <Readout name="Reach with every hand" value="G" />
           <Readout name="First light and instincts" value="B" />

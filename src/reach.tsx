@@ -1052,6 +1052,9 @@ export default function Reach({ muted, quiet, setQuiet, message, rememberHand }:
                   <button className="rch-option" aria-pressed={quiet} onClick={() => setQuiet(!quiet)}>
                     Stillness <small>{quiet ? 'On' : 'Off'}</small>
                   </button>
+                  <button className="rch-option" onClick={() => m.open('dream')}>
+                    Dreaming <kbd>Z</kbd>
+                  </button>
                   <button className="rch-option" onClick={() => m.open('listen')}>
                     Listening room <MoveUpRight size={15} />
                   </button>

@@ -117,6 +117,7 @@ export interface NetworkState {
 
 export interface Network {
   focus: (playerId: string) => Promise<void>
+  watchUntil: (until: number) => void
   watchBodies: (ids: string[]) => void
   refresh: (id?: string) => void
   stop: () => void
@@ -637,6 +638,7 @@ function touches(sensor: Sensor, event: NetworkEvent) {
 export function startNetwork(listener: (state: NetworkState) => void, playerId = DEFAULT_PLAYER): Network {
   let state = initialState
   let stopped = false
+  let watchingUntil = 0
   let offline = false
   let epoch = 0
   let polling = false
@@ -908,7 +910,7 @@ export function startNetwork(listener: (state: NetworkState) => void, playerId =
   function tick(force = false) {
     if (stopped || offline) return
     const now = Date.now()
-    const hidden = !force && globalThis.document?.hidden
+    const hidden = !force && globalThis.document?.hidden && now >= watchingUntil
     if (!hidden && now >= streamDue) void listen()
     if (!hidden && now - lastStream > 8000) void poll()
     const lostStream = state.stream && now - lastStream > 8000
@@ -964,6 +966,9 @@ export function startNetwork(listener: (state: NetworkState) => void, playerId =
   listener(state)
   queueMicrotask(() => tick())
   return {
+    watchUntil(until) {
+      watchingUntil = until
+    },
     watchBodies(ids) {
       if (stopped) return
       const next = new Set(ids)

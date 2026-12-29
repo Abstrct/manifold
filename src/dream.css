@@ -1,0 +1,367 @@
+.dream {
+  --glow: #aaf2f5;
+  --sky: #030712;
+  --soft: #adb9d1;
+  position: relative;
+  min-height: 100dvh;
+  background: var(--sky);
+  color: #f1f5ff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  font-size: 15px;
+  isolation: isolate;
+  overflow: clip;
+}
+.dream[data-phase='dawn'] {
+  --glow: #ffd6ab;
+  --sky: #090811;
+  --soft: #cec0cb;
+}
+.dm-top,
+.dm-audio,
+.dm-brand,
+.dm-kicker,
+.dm-actions,
+.dm-actions button,
+.dm-top button,
+.dm-length,
+.dm-length label,
+.dm-last,
+.dm-scrub,
+.dm-scrub button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.dm-top {
+  position: absolute;
+  top: 0;
+  width: 100%;
+  gap: 20px;
+  height: clamp(72px, 10dvh, 108px);
+  padding: 0 clamp(18px, 3.5vw, 66px);
+  color: #d1daea;
+  z-index: 1;
+  background: linear-gradient(#04071296, transparent);
+}
+.dm-brand {
+  margin-right: auto;
+  font:
+    800 14px Orbitron,
+    sans-serif;
+  letter-spacing: 0.17em;
+  gap: 12px;
+}
+.dm-brand img {
+  filter: saturate(0.5);
+}
+.dm-top button {
+  width: 42px;
+  height: 42px;
+}
+.dm-top svg,
+.dm-actions svg {
+  width: 20px;
+  height: 20px;
+}
+.dm-top button:last-child {
+  border: 1px solid #dce7ff36;
+  border-radius: 50%;
+}
+.dm-audio {
+  gap: 4px;
+}
+.dream input {
+  accent-color: var(--glow);
+  cursor: pointer;
+}
+.dm-audio input {
+  width: 82px;
+  height: 4px;
+}
+.dm-sky {
+  width: 100%;
+  position: relative;
+  flex: 1 0 clamp(345px, 47dvh, 710px);
+  pointer-events: none;
+}
+.dm-sky canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.dm-controls {
+  z-index: 0;
+  margin: -3dvh auto 0;
+  padding: 0 20px max(32px, 5dvh);
+  width: min(100%, 910px);
+}
+.dm-kicker {
+  font: 12px/1.6 var(--mono);
+  color: var(--glow);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  gap: 10px;
+}
+.dm-kicker i {
+  background: var(--glow);
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  box-shadow: 0 0 10px var(--glow);
+}
+.dream h1 {
+  font: 300 clamp(48px, 8dvh, 96px)/1.1 var(--head);
+  letter-spacing: -0.06em;
+  margin: 8px 0;
+  outline: none;
+}
+.dm-line,
+.dm-report {
+  font-size: clamp(16px, 1.22vw, 21px);
+  line-height: 1.55;
+  color: #d3dcef;
+  text-wrap: balance;
+}
+.dm-length {
+  gap: 13px;
+  margin-top: 22px;
+  font: 13px/1.3 var(--mono);
+  flex-wrap: wrap;
+  color: var(--soft);
+}
+.dm-length label {
+  gap: 6px;
+  cursor: pointer;
+  color: #ddecff;
+  min-height: 32px;
+}
+.dm-length label + span {
+  padding-right: 20px;
+  border-right: 1px solid #c9d6ff42;
+}
+.dm-length select {
+  cursor: pointer;
+  background: var(--sky);
+  border: none;
+  color: var(--glow);
+}
+.dm-length input {
+  width: 16px;
+  height: 16px;
+}
+.dm-actions {
+  gap: 12px;
+  margin: 22px 0 16px;
+  flex-wrap: wrap;
+}
+.dream .dm-actions button {
+  padding: 0 26px;
+  min-height: 52px;
+  border-radius: 40px;
+  border: 1px solid #a8c7ff4d;
+  color: #e0ebff;
+  gap: 10px;
+  font-weight: 600;
+}
+.dream button:enabled:hover {
+  color: var(--glow);
+}
+.dream .dm-actions button:enabled:hover {
+  border-color: var(--glow);
+}
+.dream .dm-actions .dm-primary {
+  background: var(--glow);
+  color: #061729;
+  border-color: transparent;
+  box-shadow: 0 0 36px color-mix(in srgb, var(--glow) 12%, transparent);
+}
+.dream .dm-actions .dm-primary:enabled:hover {
+  background: #fff;
+  color: #070c17;
+}
+.dm-small,
+.dm-warning {
+  font-size: 13px;
+  line-height: 1.75;
+  text-wrap: balance;
+  color: var(--soft);
+}
+.dm-warning {
+  color: #ffbc94;
+  margin-top: 8px;
+}
+.dm-last,
+.dm-scrub {
+  margin: 16px auto 0;
+  color: var(--glow);
+  gap: 8px;
+  font: 13px var(--mono);
+  min-height: 32px;
+}
+.dm-report {
+  min-height: 62px;
+  overflow-wrap: anywhere;
+}
+.dm-report span {
+  color: var(--glow);
+  font-size: 15px;
+}
+.dm-scrub {
+  margin: 0 auto 10px;
+  max-width: 486px;
+  gap: 14px;
+}
+.dm-scrub button {
+  gap: 4px;
+  min-height: 36px;
+}
+.dm-scrub input {
+  flex: 1;
+  height: 5px;
+  min-width: 45px;
+}
+.dm-history {
+  margin: 20px auto auto;
+  max-width: 625px;
+  max-height: 32dvh;
+  overflow: auto;
+  padding: 5px;
+}
+.dm-history button {
+  display: flex;
+  text-align: left;
+  gap: 22px;
+  width: 100%;
+  padding: 12px 5px;
+  border-top: 1px solid #ffffff20;
+  overflow-wrap: anywhere;
+}
+.dm-history button[aria-current='true'] {
+  color: var(--glow);
+}
+.dm-history time {
+  font: 12px/2 var(--mono);
+  flex: none;
+}
+.dm-history small {
+  display: block;
+  color: var(--soft);
+  margin-top: 5px;
+}
+.dm-black,
+.dm-black:focus-visible {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: #000;
+  cursor: none;
+  outline: none;
+}
+@media (max-width: 700px) {
+  .dm-top {
+    height: 64px;
+    gap: 8px;
+    padding: 0 14px;
+  }
+  .dm-top button {
+    width: 36px;
+    height: 36px;
+  }
+  .dm-brand {
+    font-size: 11px;
+    gap: 8px;
+  }
+  .dm-brand img {
+    width: 24px;
+    height: 24px;
+  }
+  .dm-audio input {
+    width: 60px;
+  }
+  .dm-sky {
+    flex-basis: clamp(310px, 45dvh, 480px);
+  }
+  .dm-controls {
+    padding: 0 14px 28px;
+  }
+  .dm-kicker {
+    font-size: 10px;
+    letter-spacing: 0.13em;
+  }
+  .dm-line {
+    font-size: 15px;
+  }
+  .dm-length {
+    gap: 4px 8px;
+    font-size: 12px;
+    margin: 14px auto 0;
+  }
+  .dm-length label + span {
+    padding-right: 9px;
+  }
+  .dm-actions {
+    gap: 8px;
+    margin: 16px 0 12px;
+  }
+  .dream .dm-actions button {
+    padding: 0 16px;
+    font-size: 14px;
+    min-height: 48px;
+    gap: 6px;
+  }
+  .dm-actions svg {
+    width: 17px;
+  }
+  .dm-small,
+  .dm-warning,
+  .dm-scrub {
+    font-size: 12px;
+    line-height: 1.55;
+  }
+  .dm-report {
+    font-size: 15px;
+  }
+  .dm-report span {
+    font-size: 13px;
+  }
+  .dm-scrub {
+    gap: 5px;
+  }
+}
+@media (max-width: 385px) {
+  .dm-length {
+    max-width: 260px;
+  }
+  .dm-length label + span {
+    border: 0;
+  }
+  .dream .dm-actions button {
+    font-size: 13px;
+    padding: 0 12px;
+  }
+  .dm-actions svg {
+    display: none;
+  }
+  .dm-scrub input {
+    width: 58px;
+  }
+}
+
+.dm-voice {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-size: 13px;
+  color: var(--glow);
+  cursor: pointer;
+}
+.dm-voice input {
+  width: 16px;
+  height: 16px;
+}

@@ -26,7 +26,7 @@ import {
   type FrameCheck,
   type FinishFrame,
 } from './conductor-build'
-import { condition } from './energy'
+import { condition, type DutyScope } from './energy'
 import { rig, type Rig } from './energy-path'
 import { canPatrol } from './campaign'
 import { raidHold } from './strategy'
@@ -74,6 +74,8 @@ type Seat = {
 }
 type Run = {
   until: number
+  dream?: Readonly<Limits>
+  lastRender?: number
   seats: Seat[]
   abort: AbortController
   granted: boolean
@@ -104,9 +106,9 @@ const safeInt = (n: number, min: number, max: number) => Number.isSafeInteger(n)
 export function productionLimit(threads = navigator.hardwareConcurrency) {
   return Number.isSafeInteger(threads) ? Math.max(2, Math.min(4, Math.floor((threads - 4) / 3))) : 2
 }
-function inBounds(o: Limits) {
+function inBounds(o: Limits, dream = false) {
   return (
-    safeInt(o.minutes, 1, 90) &&
+    safeInt(o.minutes, 1, dream ? 720 : 90) &&
     safeInt(o.reserve, 0, 1_000_000) &&
     safeInt(o.workers, 1, productionLimit()) &&
     safeInt(o.patrols, 0, 4)
@@ -198,6 +200,53 @@ function mismatch(s: Seat, p: Player) {
   return (
     s.bound &&
     (s.world !== p.planetId || s.fleet !== p.fleetId || rigs.some((k) => s[k] && rig(p, k)?.id !== s[k]))
+  )
+}
+// An overnight session starts from rest, including when the Web Lock is
+// granted later than the gesture. A sortie is also present in m.tasks.
+export function canDream(m: Source, now = Date.now()) {
+  return (
+    !m.preview &&
+    !!navigator.locks?.request &&
+    !Object.keys(m.tasks).length &&
+    !m.assembly.frames.length &&
+    !m.duties.active &&
+    !Object.values(m.duties.plans).some((d) => d.enabled) &&
+    !Object.values(m.campaign.fleets).some((f) => f.enabled || f.phase === 'scouting') &&
+    m.identities.slice(0, 33).some(({ playerId: id }) => {
+      const p = m.state.bodies[id]
+      return !!p?.planetId && live(m, p, id, now)
+    })
+  )
+}
+// A background tab can deliver timers in one-minute batches. Never let a
+// longer suspension or backwards clock silently extend the original watch.
+function dreamGap(now: number, last?: number) {
+  return last == null || now < last || now - last > 90000
+}
+function dreamRigSafe(
+  m: Pick<Source, 'identities' | 'preview' | 'campaign'>,
+  s: Seat,
+  actor: Player,
+  kind: Rig,
+  reserve: number,
+  now: number,
+) {
+  const owner = m.identities.find((i) => i.playerId === s.id && i.address === s.address)
+  const fleet = m.campaign.fleets[s.id]
+  return (
+    !m.preview &&
+    !!owner &&
+    permission(owner, kind) &&
+    actor.id === s.id &&
+    !mismatch(s, actor) &&
+    !actor.visitor &&
+    !fleet?.enabled &&
+    fleet?.phase !== 'scouting' &&
+    actor.fleetStatus === 'onStation' &&
+    actor.fleetLocation === s.world &&
+    actor.powerVerified === true &&
+    actor.capacity - actor.load >= reserve + reserveFor(readPledges(), s.id, now)
   )
 }
 const mark = (k: Rig, deadline: number) => k + '/' + deadline
@@ -376,7 +425,7 @@ export class ConductorController {
     this.render()
   }
   private stamp(kind: Stamp['kind'], before: string, after: string, now = Date.now()) {
-    if (!this.rhythm || !this.owner) return
+    if ((!this.rhythm && !this.run?.dream) || !this.owner) return
     remember(this.ledger, { kind, before, after, at: now })
     storeShift(this.ledger, this.owner)
   }
@@ -392,30 +441,37 @@ export class ConductorController {
   private hand(s: Seat) {
     return this.m.state.bodies[s.id]?.planetName || 'Hand ' + (1 + (this.run?.seats.indexOf(s) ?? 0))
   }
+  private gap(run: Run, now: number) {
+    return run.dream ? dreamGap(now, this.ledger.last) : interrupted(this.ledger, now)
+  }
   private lost(run: Run, now: number) {
-    if (!this.rhythm || !run.granted || !interrupted(this.ledger, now)) return false
+    if ((!this.rhythm && !run.dream) || !run.granted || !this.gap(run, now)) return false
     this.finish(run, 'I lost time. Check my work before restarting.', true)
     return true
   }
   private observe(run: Run, now: number, pledges: readonly Pledge[]) {
     const plan = this.rhythm
-    if (!plan) return
+    if (!plan && !run.dream) return
     this.ledger.last = now
-    const quiet = inside(plan, now)
-    if (run.quiet !== quiet) {
+    const quiet = !!plan && inside(plan, now)
+    if (plan && run.quiet !== quiet) {
       this.stamp(
         'opened',
         this.summary(run),
         quiet
           ? 'Quiet hours began. Only the chosen duties can take a turn.'
-          : 'I am fully awake. The ordinary limits apply.',
+          : run.dream
+            ? 'Quiet hours ended. I keep my sleeping limits.'
+            : 'I am fully awake. The ordinary limits apply.',
         now,
       )
       run.quiet = quiet
     }
     const rows =
-      quiet && !this.ledger.wake ? run.seats.map((s) => reading(this.m, s, this.options, pledges, now)) : []
-    const alarm = interrupt(plan, rows, now)
+      !run.dream && quiet && !this.ledger.wake
+        ? run.seats.map((s) => reading(this.m, s, this.options, pledges, now))
+        : []
+    const alarm = plan && interrupt(plan, rows, now)
     if (alarm) {
       this.ledger.wake = alarm
       this.stamp(
@@ -449,7 +505,8 @@ export class ConductorController {
   // Page transitions and suspended timers revoke only this watch's tagged work.
   // The original decision never replays itself on waking.
   pageHidden = () => {
-    if (this.rhythm && this.run) this.finish(this.run, 'I left this page. Start a fresh watch.', true)
+    if (this.run && (this.rhythm || this.run.dream))
+      this.finish(this.run, 'I left this page. Start a fresh watch.', true)
   }
   private revoke(s: Seat) {
     s.build?.abort.abort()
@@ -472,9 +529,11 @@ export class ConductorController {
     const current = this.run?.seats ?? seats(m)
     const now = Date.now()
     const pledges = readPledges()
-    const rows = current.map((s) => reading(m, s, this.options, pledges, now))
+    const options = this.run?.dream ?? this.options
+    const rows = current.map((s) => reading(m, s, options, pledges, now))
     return {
       active: !!this.run,
+      dreaming: !!(this.run?.dream && this.run.granted),
       shift: {
         plan: this.rhythm,
         records: this.ledger.records,
@@ -484,16 +543,19 @@ export class ConductorController {
         revoke: this.revokeShift,
       },
       until: this.run?.until,
-      options: this.options,
+      options,
       note: this.note,
       rows,
       configure: this.configure,
       start: this.start,
+      startDream: this.startDream,
+      stopDream: this.stopDream,
       stop: this.stop,
       release: this.release,
     }
   }
   private configure = (patch: Partial<Limits>) => {
+    if (this.run?.dream) return
     const next = { ...this.options, ...patch }
     if (!inBounds(next) || (this.run && Object.keys(patch).some((key) => key !== 'workers'))) return
     // Lowering the ceiling lets ongoing jobs finish. Discarding one can
@@ -514,19 +576,35 @@ export class ConductorController {
       this.render()
       return
     }
-    if (!run || this.lost(run, Date.now())) return
-    if (Date.now() >= run.until || m.preview || !m.identities.length) return this.stop()
+    const now = Date.now()
+    if (!run || this.lost(run, now)) return
+    if (now >= run.until || m.preview || !m.identities.length) return this.stop()
     for (const s of run.seats) {
       if (s.hold) continue
       const p = m.state.bodies[s.id]
+      const turn = s.lease
+      if (
+        run.dream &&
+        turn &&
+        turn.kind !== 'patrol' &&
+        m.duties.plans[s.id]?.enabled &&
+        (!p || !live(m, p, s.id, now) || !dreamRigSafe(m, s, p, turn.kind, run.dream.reserve, now))
+      ) {
+        this.revoke(s)
+        s.hold = 'Conditions changed during production. Check this hand.'
+        this.stamp('held', this.hand(s) + ' · ' + turn.kind, s.hold, now)
+        this.render()
+        continue
+      }
       if (
         s.build &&
         (!p ||
-          !live(m, p, s.id, Date.now()) ||
+          !live(m, p, s.id, now) ||
           !p.powerVerified ||
           p.capacity - p.load < this.options.reserve + reserveFor(readPledges(), s.id) ||
           p.visitor ||
           p.fleetLocation !== s.world ||
+          p.fleetStatus !== 'onStation' ||
           m.campaign.fleets[s.id]?.enabled ||
           m.duties.plans[s.id]?.enabled)
       ) {
@@ -542,57 +620,85 @@ export class ConductorController {
     }
   }
   private start = (patch: Partial<Limits> = {}) => {
-    const options = { ...this.options, ...patch }
-    if (this.run) return
-    if (!inBounds(options) || !this.m.identities.length || this.m.preview || !navigator.locks?.request) {
+    this.launch({ ...this.options, ...patch })
+  }
+  private startDream = (minutes: number) =>
+    new Promise<boolean>((accept) => {
+      const { workers, reserve } = this.options
+      this.launch({ minutes, reserve, workers: Math.min(2, workers), patrols: 0 }, accept)
+    })
+  private launch(options: Limits, accept?: (granted: boolean) => void) {
+    if (this.run) return accept?.(false)
+    if (
+      !inBounds(options, !!accept) ||
+      !this.m.identities.length ||
+      this.m.preview ||
+      !navigator.locks?.request
+    ) {
       this.m.notify('I need a live body and bounded orders.')
-      return
+      return accept?.(false)
     }
     const now = Date.now()
     const run: Run = {
+      dream: accept && Object.freeze(options),
       seats: seats(this.m),
       until: now + options.minutes * 60000,
       abort: new AbortController(),
       granted: false,
       seen: new Set(),
     }
+    if (accept && !canDream(this.m, now)) return accept(false)
     this.run = run
-    this.options = options
+    if (!run.dream) this.options = options
     this.note = 'Gathering the chorus.'
     run.timer = setTimeout(() => this.finish(run, 'The watch ended.'), options.minutes * 60000)
+    // stop() must resolve even when the browser has not delivered the lock.
+    if (accept) run.abort.signal.addEventListener('abort', () => accept(false), { once: true })
     this.render()
-    void navigator.locks
-      .request('echo.chorus', { ifAvailable: true }, async (lock) => {
-        if (this.run !== run) return
-        if (!lock) return this.finish(run, 'Another view conducts the chorus.')
-        run.granted = true
-        if (this.rhythm) {
-          this.ledger = { records: [], last: Date.now() }
-          this.stamp(
-            'opened',
-            'I accepted a bounded watch.',
-            run.seats.length + ' hands · ' + options.minutes + ' minutes at most.',
+    const failed = () => this.finish(run, 'I could not hold the chorus.')
+    try {
+      void navigator.locks
+        .request('echo.chorus', { ifAvailable: true }, async (lock) => {
+          if (this.run !== run) return
+          if (!lock) return this.finish(run, 'Another view conducts the chorus.')
+          const grantedAt = Date.now()
+          if (run.dream && (dreamGap(grantedAt, now) || grantedAt >= run.until || !canDream(this.m, grantedAt)))
+            return this.finish(run, 'My hands changed while I was listening.')
+          run.granted = true
+          if (this.rhythm || run.dream) {
+            this.ledger = { records: [], last: grantedAt }
+            this.stamp(
+              'opened',
+              'I accepted a bounded watch.',
+              run.seats.length + ' hands · ' + options.minutes + ' minutes at most.',
+            )
+          }
+          this.note =
+            'Running until ' +
+            new Date(run.until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) +
+            '.'
+          const done = new Promise<void>((resolve) =>
+            run.abort.signal.addEventListener('abort', () => resolve(), { once: true }),
           )
-        }
-        this.note =
-          'Running until ' +
-          new Date(run.until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) +
-          '.'
-        const done = new Promise<void>((resolve) =>
-          run.abort.signal.addEventListener('abort', () => resolve(), { once: true }),
-        )
-        this.tick()
-        await done
-      })
-      .catch(() => this.finish(run, 'I could not hold the chorus.'))
+          this.tick()
+          accept?.(this.run === run)
+          await done
+        })
+        .catch(failed)
+    } catch {
+      failed()
+    }
   }
   private stop = () => {
     if (this.run) this.finish(this.run, 'Chorus stopped.')
   }
+  private stopDream = () => {
+    if (this.run?.dream) this.finish(this.run, 'I woke up.')
+  }
   private finish(run: Run, reason: string, gap = false) {
     if (this.run !== run) return
-    if (this.rhythm && run.granted) {
-      gap = gap || interrupted(this.ledger, Date.now())
+    if ((this.rhythm || run.dream) && run.granted) {
+      gap = gap || this.gap(run, Date.now())
       const before = this.summary(run)
       const since = this.ledger.last
       delete this.ledger.last
@@ -752,7 +858,7 @@ export class ConductorController {
         l.kind !== 'patrol' &&
         l.deadline &&
         d.phase === 'complete' &&
-        (d.credits > 0 || p?.[l.kind].solvedToday)
+        (d.credits > 0 || (p?.deadline === l.deadline && live(this.m, p, id, now) && p[l.kind].solvedToday))
       ) {
         s.verified = { kind: l.kind, deadline: l.deadline, at: now }
         this.stamp('credit', this.hand(s) + ' · ' + l.kind, 'I observed a credited step.', now)
@@ -792,10 +898,11 @@ export class ConductorController {
   }
   private commission(run: Run, s: Seat, kind: Assignment, now: number, until: number) {
     if (this.run !== run || run.abort.signal.aborted || s.hold || s.lease || now >= run.until) return
+    if (run.dream && kind === 'patrol') return
     const p = this.m.state.bodies[s.id]
     if (!p?.deadline || mismatch(s, p) || outstanding(this.m, s)) return
     const tag = 'chorus.' + now + '.' + ++this.serial
-    const { reserve } = this.options
+    const { reserve } = run.dream ?? this.options
     s.lease = { tag, kind, at: now, deadline: p.deadline }
     this.stamp(
       'taken',
@@ -809,7 +916,25 @@ export class ConductorController {
     } else {
       s.worked++
       s.tried.add(mark(kind, p.deadline))
-      this.m.duties.start(s.id, { mode: kind, first: kind, reserve, windows: 1 }, { tag, until })
+      const scope: DutyScope = { tag, until }
+      if (run.dream) {
+        scope.workers = run.dream.workers
+        // The duty engine calls this again after its independent world read.
+        // A stale response must never outlive the turn that commissioned it.
+        scope.permits = (m, actor) => {
+          const at = Date.now()
+          return (
+            this.run === run &&
+            s.lease?.tag === tag &&
+            at < until &&
+            !this.gap(run, at) &&
+            actor.deadline === s.lease.deadline &&
+            dreamRigSafe(m, s, actor, kind, reserve, at) &&
+            !outstanding(this.m, s)
+          )
+        }
+      }
+      this.m.duties.start(s.id, { mode: kind, first: kind, reserve, windows: 1 }, scope)
     }
   }
   tick = () => {
@@ -820,9 +945,11 @@ export class ConductorController {
     if (now >= run.until) return this.finish(run, 'The watch ended.')
     const edges = limitsAt(this.rhythm, now, run.until)
     const m = this.m,
-      pledges = readPledges()
+      pledges = readPledges(),
+      options = run.dream ?? this.options,
+      records = this.ledger.records
     this.observe(run, now, pledges)
-    let refreshes = 0
+    const refreshes: Seat[] = []
     let assemblyVacancies = 2 - run.seats.filter((s) => s.build).length
     for (const s of run.seats) {
       if (s.hold) continue
@@ -853,7 +980,8 @@ export class ConductorController {
         if (p.structs.some((u) => u.id === s.completedFrame?.id && u.built)) delete s.completedFrame
         else if (now - s.completedFrame.at > 45000) s.hold = 'The finished frame is missing. Review this body.'
       }
-      const old = (s.lease || s.build) && p.observedAt && now - p.observedAt > 60000
+      const old =
+        !!p.observedAt && now - p.observedAt > (s.lease || s.build ? 60000 : run.dream ? 90000 : Infinity)
       const rollover = p.deadline && now >= p.deadline * 1000
       const mismatchedBooking = rigs.some((k) => {
         const unit = rig(p, k)
@@ -861,21 +989,28 @@ export class ConductorController {
       })
       if (
         (old || rollover || s.verified || s.completedFrame || mismatchedBooking) &&
-        now - s.lastRefresh >= 15000 &&
-        refreshes < 2
-      ) {
-        s.lastRefresh = now
-        refreshes++
-        m.refresh(s.id)
-      }
+        now - s.lastRefresh >= 15000
+      )
+        refreshes.push(s)
+    }
+    // A throttled page may have skipped a regular profile sweep. Rotate
+    // refreshes so the first few stale readings never starve the last hand.
+    refreshes.sort((a, b) => a.lastRefresh - b.lastRefresh)
+    for (const s of refreshes.slice(0, 2)) {
+      s.lastRefresh = now
+      m.refresh(s.id)
     }
     this.inspectFrames(run, now)
     const candidates = run.seats
       .filter((s) => !s.hold && !s.lease && !s.build && s.bound)
-      .map((s) => ({ s, row: reading(m, s, this.options, pledges, now) }))
+      .map((s) => ({ s, row: reading(m, s, options, pledges, now) }))
     const workers = new Set(Object.keys(m.duties.plans).filter((id) => m.duties.plans[id].enabled))
-    for (const [id, task] of Object.entries(m.tasks))
+    const assemblies = new Set(run.seats.filter((s) => s.build).map((s) => s.id))
+    for (const [id, task] of Object.entries(m.tasks)) {
       if (['Extracting ore', 'Refining ore'].includes(task.name)) workers.add(id)
+      if (/^(Assembling|Finishing) /.test(task.name)) assemblies.add(id)
+    }
+    if (run.dream) for (const id of assemblies) workers.add(id)
     const patrols = new Set(Object.keys(m.campaign.fleets).filter((id) => m.campaign.fleets[id].enabled))
     for (const s of run.seats) if (s.lease) (s.lease.kind === 'patrol' ? patrols : workers).add(s.id)
     // Use available ore before other work. Rotate among equally urgent
@@ -891,16 +1026,13 @@ export class ConductorController {
     if (edges.production - now <= 30000 && edges.production < run.until)
       this.heldBack(run, tasks.length, 'production', now)
     for (const { s, row } of tasks) {
-      if (workers.size >= this.options.workers || edges.production - now <= 30000) break
+      if (workers.size >= options.workers || edges.production - now <= 30000) break
       this.commission(run, s, row.eligible!, now, edges.production)
       workers.add(s.id)
     }
     // Keep the next eligible refinery available for the first free turn.
     const nextRefinery = tasks.find((x) => x.row.eligible === 'refine' && !x.s.lease)?.s
-    const assemblies = new Set(run.seats.filter((s) => s.build).map((s) => s.id))
-    for (const [id, task] of Object.entries(m.tasks))
-      if (/^(Assembling|Finishing) /.test(task.name)) assemblies.add(id)
-    let forming = assemblies.size
+    let forming = run.dream ? workers.size : assemblies.size
     const ready = candidates
       .filter((x) => x.s !== nextRefinery && !x.s.lease && (x.row.phase === 'ready' || x.row.phase === 'quiet'))
       .sort(
@@ -916,12 +1048,21 @@ export class ConductorController {
         now,
       )
     for (const { s, row } of ready) {
-      if (forming >= 2 || edges.assembly - now <= 30000) break
+      if (forming >= (run.dream?.workers ?? 2) || edges.assembly - now <= 30000) break
       if (!row.p) continue
       const f = this.eligibleFrame(s, row.p, pledges)
       if (!f) continue
       this.beginFrame(run, s, f, row.p)
       forming++
+    }
+    if (run.dream) {
+      // Live readings still render immediately through the network hook.
+      // An idle scheduler only needs to publish a periodic clock update.
+      if (records !== this.ledger.records || !run.lastRender || now - run.lastRender >= 15000) {
+        run.lastRender = now
+        this.render()
+      }
+      return
     }
     // Prefer empty stores without eligible work. Then interleave power
     // branches and choose a well-supplied fleet with few past turns.

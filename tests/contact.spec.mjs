@@ -357,7 +357,11 @@ function audio() {
     AudioContext: Graph,
   }
   const { RemoteVoice } = load('other-sound', {}, mocks)
-  const { sound, defaults } = load('hearing', { './sonify': tones, './reach-sound': local }, mocks)
+  const { sound, defaults } = load(
+    'hearing',
+    { './sonify': tones, './reach-sound': local, './dream-sound': load('dream-sound', { './sonify': tones }) },
+    mocks,
+  )
   sound.load = async () => {}
   return { RemoteVoice, sound, vibration, settings: { ...defaults, active: true, haptics: false } }
 }
