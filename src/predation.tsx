@@ -26,6 +26,7 @@ import Challenge from './challenge-view'
 import { DuelView } from './duel-view'
 import { Study } from './predation-study'
 import { PackRoom } from './predation-pack-view'
+import { crossing, memoryLine } from './predation-timing'
 import './predation.css'
 
 type Props = { being: Being; quiet: boolean }
@@ -254,6 +255,8 @@ export default function Predation({ being: b, quiet }: Props) {
     [world, select] = useState(''),
     [mode, tab] = useState<Mode>('Openings')
   const [small, prefer] = useState(false)
+  const [timing, startTiming] = useState(false)
+  const lastPair = crossing(b)
   const now = Date.now()
   const inventory = read<unknown>('bodyBearings', [])
   const rows = field(b, now, Array.isArray(inventory) ? inventory.filter(player) : [])
@@ -301,7 +304,8 @@ export default function Predation({ being: b, quiet }: Props) {
     if (run && !run.seats.some((s) => s.id === id)) stop()
     if (panel === 'Replies' && !planet) tab('Openings')
   }
-  function turn(p: Mode) {
+  function turn(p: Mode, timed = false) {
+    startTiming(timed)
     if (p !== 'Openings') ambush.stop()
     tab(p)
     top()
@@ -348,6 +352,7 @@ export default function Predation({ being: b, quiet }: Props) {
         {heading}
         <PackRoom
           b={b}
+          startTiming={timing}
           quiet={quiet}
           rows={rows}
           watch={run}
@@ -373,6 +378,14 @@ export default function Predation({ being: b, quiet }: Props) {
                 ? 'I rehearse their answer.'
                 : headline}
           </h2>
+          {panel === 'Openings' && lastPair && (
+            <div>
+              <small>{memoryLine(lastPair)}</small>
+              <button className="be-link" onClick={() => turn('Pack', true)}>
+                Test my timing <ArrowRight size={15} />
+              </button>
+            </div>
+          )}
           {panel === 'Replies' && row && target ? (
             <label>
               World seen by {row.name}

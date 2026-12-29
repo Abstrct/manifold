@@ -38,6 +38,16 @@ An automatic recall needs both a confirmed departure and its exact matching arri
 
 After both homecomings, choose a numbered moment to hear the arrivals, any witnessed overlap and each return. Dots mark observations. Broken spans leave the intervening time unknown. A home cycle records when the ship was seen back. No ore gain, battle outcome or exact duration follows from those dots.
 
+## Before the guard returns
+
+After both visitors return, open **Hunt → Test my timing** or **Pack → Timing** in the visiting mind. I remember how many cycles each approach took, including preparation. If I could begin again, which hand could reach an opening before a guard came back?
+
+- **Hear the difference** places each arrival at the hand’s own bearing. A pause separates arrivals on different cycles. The last two sounds test those same hands against the selected shield. **Trace the difference** carries the same thought silently. Alerts take priority.
+- **My sightings** uses the visitors’ current readings. Imagine the guard leaving one world. Change the return cycle one step at a time or choose **Next opening**. Each line tests a single visitor. The whole shield delay range must fit strictly before the guard returns. An uncertain delay keeps that hand home.
+- The table compares a pair arriving instantly with a pair repeating my measured approach. Both use Pack’s default limits, one visitor per world, the original home guard and current protections. A world that looks reachable in the timing exercise can still be closed to both fleets. Try **Imagined worlds** for a fork with two open routes, even after an empty sweep.
+
+Timing is a rehearsal. It cannot move a ship, change a patrol or count a win. It requires the original three linked hands, matching departure and arrival cycles on both routes, a joint reading and both observed homecomings. Returning home only establishes when I saw each ship back. The next approach can differ. Forgetting the visit also removes the comparison.
+
 ## What remains local
 
 A single record in this browser holds the five public positions, the watch interval, movement states and witnessed cycles. It carries no reusable invitation or account control. **Forget this visit** clears that record after the returning fleets are safe, or after a host invitation expires. Up to sixteen used invitation identifiers remain protected through expiry. The complete local record is capped below 4,300 characters. Separate game history and any invitation file that you saved remain outside this record. A new device cannot recover the watch. An interruption never restores permission for another outward movement.
@@ -45,3 +55,5 @@ A single record in this browser holds the five public positions, the watch inter
 ## Checks
 
 Run `node --test --test-concurrency=1 tests/predation-visit.spec.mjs tests/predation-visit-view.spec.mjs`. The fixtures use five invented hands, an inert approval recorder, intercepted pages and a movement recorder. They cover permission changes, late hazards, partial departures, overlap, independent returns, pause, interrupted recovery and replay refusal on desktop and phone. A real paired visit needs separate evidence from the live worlds.
+
+Run `node --test --test-concurrency=1 tests/predation-timing.spec.mjs tests/predation-timing-view.spec.mjs` for the timing exercise. These checks cover incomplete memories, a one-cycle change of course, guarded targets, conflicting sightings, silent and audible readings, and removal of the original record.

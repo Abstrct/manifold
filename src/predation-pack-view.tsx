@@ -19,6 +19,7 @@ import type { Watch } from './predation-watch'
 import { history } from './predation-history'
 import { Net, Matrix } from './predation-net'
 import { linkedBoard, launchPack, signature } from './predation-flight'
+import { crossing } from './predation-timing'
 import { tell, ensemble, hearable, type Breath, type Pulse } from './predation-echo'
 import {
   defaults,
@@ -36,11 +37,13 @@ import {
 } from './predation-pack'
 import './predation-pack.css'
 const PairedVisit = lazy(() => import('./predation-visit'))
+const Timing = lazy(() => import('./predation-timing-view'))
 
 type Arm = (orders: Orders, shown: string) => boolean
 type Launched = { board: Board; orders: Orders; pack: Pack }
 type Props = {
   b: Being
+  startTiming?: boolean
   quiet: boolean
   rows: Row[]
   watch?: Watch
@@ -970,7 +973,11 @@ function Practice({ m, quiet }: { m: Mind; quiet: boolean }) {
 export function PackRoom(props: Props) {
   const { b, quiet } = props,
     { m } = b
-  const [chosen, set] = useState<'practice' | 'linked' | 'visit'>('practice')
+  const [chosen, set] = useState<'practice' | 'linked' | 'visit' | 'timing'>(
+    props.startTiming ? 'timing' : 'practice',
+  )
+  const memory = crossing(b)
+  const timed = chosen === 'timing' && memory
   const mine = b.linked && m.own && !m.preview
   const live = mine && chosen === 'linked'
   const visit = mine && chosen === 'visit'
@@ -978,19 +985,23 @@ export function PackRoom(props: Props) {
     <div className="pn-room">
       <div className="pn-head">
         <div>
-          <h2 className="be-heading">{visit ? 'Two places at once.' : 'I hunt in parallel.'}</h2>
+          <h2 className="be-heading">
+            {timed ? 'Before the guard returns.' : visit ? 'Two places at once.' : 'I hunt in parallel.'}
+          </h2>
           <p className="be-small">
-            {visit
-              ? 'Live visit · two guarded worlds, two visitors, one hand at home.'
-              : live
-                ? 'My readings · up to two undefended worlds and one hand on guard.'
-                : 'Rehearsal · imagined worlds. I can move every line here without risking a ship.'}
+            {timed
+              ? 'Timing rehearsal · no fleet can move here.'
+              : visit
+                ? 'Live visit · two guarded worlds, two visitors, one hand at home.'
+                : live
+                  ? 'My readings · up to two undefended worlds and one hand on guard.'
+                  : 'Rehearsal · imagined worlds. I can move every line here without risking a ship.'}
           </p>
         </div>
         {mine && (
           <div className="pn-switch">
             <button
-              aria-pressed={!live && !visit}
+              aria-pressed={!live && !visit && !timed}
               onClick={() => {
                 props.stop()
                 set('practice')
@@ -1010,10 +1021,25 @@ export function PackRoom(props: Props) {
             >
               Paired visit
             </button>
+            {memory && (
+              <button
+                aria-pressed={!!timed}
+                onClick={() => {
+                  props.stop()
+                  set('timing')
+                }}
+              >
+                Timing
+              </button>
+            )}
           </div>
         )}
       </div>
-      {visit ? (
+      {timed ? (
+        <Suspense fallback={<p role="status">Remembering the two arrivals…</p>}>
+          <Timing key={timed.together} b={b} c={timed} rows={props.rows} />
+        </Suspense>
+      ) : visit ? (
         <Suspense fallback={<p role="status">Listening for the second shore…</p>}>
           <PairedVisit b={b} quiet={quiet} />
         </Suspense>
