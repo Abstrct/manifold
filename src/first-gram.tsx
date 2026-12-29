@@ -4,8 +4,17 @@ import type { Being } from './being'
 import type { Rig } from './energy-path'
 import type { World } from './metabolism-model'
 import { sound } from './hearing'
-import { expected, listen, review, type Beat, type Reading, type Review, type Window } from './first-gram-model'
-import { observeGoal, releaseGram, sense, startGram, type GramMemory } from './first-gram-track'
+import {
+  expected,
+  listen,
+  review,
+  towardAlpha,
+  type Beat,
+  type Reading,
+  type Review,
+  type Window,
+} from './first-gram-model'
+import { followAlpha, observeGoal, releaseGram, sense, startGram, type GramMemory } from './first-gram-track'
 import './first-gram.css'
 
 const plural = (n: number, word: string) => n + ' ' + word + (n === 1 ? '' : 's')
@@ -49,7 +58,7 @@ function headline(view: Review, k: Rig, pause: string) {
     current.earliest === undefined
       ? ' ' + current.need
       : ' Earliest ' + (k === 'mine' ? 'ore' : 'gram') + ' · ' + when(last, current.earliest) + ' UTC.'
-  return { title, body: (mine ? 'I need to draw ore into storage.' : 'My refinery has ore.') + then + end }
+  return { title, body: (mine ? 'The next ore is still buried.' : 'My refinery has ore.') + then + end }
 }
 export function focus(memory: GramMemory, world: World) {
   const { goal, pause } = memory
@@ -71,7 +80,7 @@ export function oneStep(being: Being, memory: GramMemory, aim?: Focus): NextCut 
   return {
     key,
     hold: aim.view.gained
-      ? 'I reached this goal. Forget this path to begin another.'
+      ? 'I reached this goal. No further step is due.'
       : aim.pause || (!current.path.length ? current.need : next),
     check: () => {
       const latest = observeGoal(being.m)
@@ -97,7 +106,7 @@ export function oneStep(being: Being, memory: GramMemory, aim?: Focus): NextCut 
 }
 
 function compare(view: Review, kind: Rig, pause: string) {
-  const { initial, current, first, last, gained } = view
+  const { initial, current, origin: first, last, gained } = view
   const then = initial.earliest
   const prefix = then === undefined ? 'I had no date at the start.' : 'I hoped for ' + when(first, then) + ' UTC.'
   const net = kind === 'mine' ? last.ore - first.ore : last.micro - first.micro
@@ -167,6 +176,12 @@ function Diary({ aim, forget }: { aim: Focus; forget: () => void }) {
             Saved {when(first, first.day, true)} at {time(first.at)} UTC · {first.buried} buried · {first.ore}{' '}
             stored · {amount(first.micro)} g Alpha. {first.mine.step}/3 mined · {first.refine.step}/6 refined.
           </p>
+          {view.carried && (
+            <p>
+              I chose Alpha on {when(view.origin, view.origin.day, true)} at {time(view.origin.at)} UTC. I kept
+              the earlier readings and measured my first hope for a gram from that turn.
+            </p>
+          )}
           <p>
             Last heard {when(last, last.day, true)} at {time(last.at)} UTC · {last.buried} buried · {last.ore}{' '}
             stored · {amount(last.micro)} g Alpha.
@@ -227,7 +242,7 @@ function Replay({ being, w, aim }: { being: Being; w: World; aim: Focus }) {
   const [player, play] = useState<Player>()
   const beats = player?.beats || listen(aim.view, aim.kind, !aim.pause)
   const beat = player?.beats[player.index]
-  const { last, first } = aim.view
+  const { last, origin: first } = aim.view
   const changed =
     first.day !== last.day ||
     !!aim.view.mine ||
@@ -370,6 +385,7 @@ export function FirstGram({
   const { session, problem } = memory
   if (!being.linked || !session.owner || (memory.goal && !aim)) return null
   const reading = !aim && sense(m, w.id)
+  const carry = aim?.kind === 'mine' && !aim.pause && sense(m, w.id)
   const remember = async (kind: Rig) => {
     pin()
     if (reading) report(await startGram(m, session, reading, kind))
@@ -418,8 +434,16 @@ export function FirstGram({
               <p>{compare(aim.view, aim.kind, aim.pause)}</p>
               <p>{evidence(aim.view, aim.kind)}</p>
             </div>
-            <Replay being={being} w={w} aim={aim} />
+            <Replay key={aim.kind} being={being} w={w} aim={aim} />
           </div>
+          {carry && session.goal && towardAlpha(session.goal, carry) && (
+            <div className="fg-pick">
+              <button className="be-link" onClick={async () => report(await followAlpha(m, session, carry))}>
+                Keep going to Alpha
+              </button>
+              <span>Keep my readings and follow the next gram. No work starts.</span>
+            </div>
+          )}
           <Diary aim={aim} forget={forget} />
           {note && <p role="status">{note}</p>}
         </>

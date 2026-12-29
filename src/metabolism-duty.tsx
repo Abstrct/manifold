@@ -1,12 +1,11 @@
 import { useState } from 'react'
 import { ArrowUpRight, ChevronDown, Orbit, Square, WandSparkles } from 'lucide-react'
 import type { Being } from './being'
-import { canInstinct, canOperateRig } from './conductor'
-import { condition, slotsFor, type Rule } from './energy'
-import { currentHome } from './last-ore'
+import { canInstinct } from './conductor'
+import { slotsFor, type Rule } from './energy'
 import { instinctLimit } from './instinct-watch'
 import { gentleWatch, tendRule, type World } from './metabolism-model'
-import { atHome, dutyPrefix, singleScope } from './metabolism-scope'
+import { blocked, dutyPrefix, singleScope } from './metabolism-scope'
 import { sound } from './hearing'
 import { AfterTurnOffer } from './after-turn-offer'
 import type { NextCut } from './first-gram'
@@ -20,53 +19,19 @@ const expiry = (ms: number) =>
     timeZone: 'UTC',
   }) + ' UTC'
 const span = (windows: number) => windows + (windows === 1 ? ' window' : ' windows')
-function blocked(being: Being, w: World, rule: Rule | undefined) {
-  const { m, choice } = being
-  const p = w.player
-  if (!p || !currentHome(m, p)) return 'I need a fresh reading of this world.'
-  if (!rule)
-    return !w.path?.refinery && p.ore
-      ? 'I need a refinery for the ore here.'
-      : 'I need usable ore and a finished rig.'
-  if (choice.observeOnly) return 'I’m keeping still. Change my desire to resume work.'
-  if (m.conductor.active) return 'The whole field is already on watch.'
-  if (!atHome(p)) return p.visitor ? 'A visitor blocks production.' : 'I need my fleet at home.'
-  if (m.duties.active >= Math.min(2, choice.plan.workers)) return 'My workers are occupied.'
-  if (
-    m.tasks[p.id] ||
-    m.campaign.fleets[p.id]?.enabled ||
-    m.campaign.fleets[p.id]?.phase === 'scouting' ||
-    m.assembly.frames.some((f) => f.owner.id === p.id)
-  )
-    return 'This hand is already committed.'
-  const owner = m.identities.find((i) => i.playerId === p.id)
-  const slots = slotsFor(p, rule)
-  if (
-    !owner?.address ||
-    slots.length !== (rule.mode === 'both' ? 2 : 1) ||
-    slots.some((s) => !canOperateRig(owner, s.key))
-  )
-    return 'I can’t direct those rigs.'
-  if (m.conductor.outstanding({ id: p.id, address: owner.address })) return 'An earlier order needs review.'
-  if (!p.powerVerified) return 'I need a verified power reading.'
-  if (!navigator.locks?.request) return 'I can’t hold a watch in this window.'
-  const buffer = rule.reserve + (being.hands.find((hand) => hand.id === p.id)?.reserved ?? 0)
-  if (rule.windows === 1 && slots.every((s) => condition(p, s.key, buffer)))
-    return condition(p, slots[0].key, buffer)
-  if (!p.deadline || p.deadline * 1000 <= Date.now()) return 'I’m waiting for the next window.'
-  return ''
-}
 
 export function Duty({
   being,
   world: w,
   pin,
   step,
+  prepared,
 }: {
   being: Being
   world: World
   pin: () => void
   step?: NextCut
+  prepared?: () => void
 }) {
   const { m, choice, linked } = being
   const { conductor: c, duties: d } = m
@@ -77,7 +42,7 @@ export function Duty({
   const plan = gentleWatch(choice.plan, c.options.reserve)
   // A remembered path initially offers one explicit step on one rig. Choosing
   // a longer ordinary duty is separate from saving or hearing a goal.
-  const duration = windows ?? (step ? -1 : 0)
+  const duration = prepared ? -1 : (windows ?? (step ? -1 : 0))
   const cut = duration === -1 ? step : undefined
   const rule: Rule | undefined = cut
     ? { mode: cut.key, first: cut.key, windows: 1, reserve: plan.reserve }
@@ -104,7 +69,7 @@ export function Duty({
         : 'Refine ore'
   function start() {
     if (!p || !rule || !linked || pending || tending || after || cut?.hold || blocked(being, w, rule)) return
-    if (cut && !cut.check()) return report('The saved path changed. Read this hand again.')
+    if (cut && !cut.check()) return report('This path changed. Read this hand again.')
     const owner = m.identities.find((who) => who.playerId === p.id)
     if (!owner) return
     const began = d.start(p.id, rule, singleScope(p, owner.address, rule, plan.workers, until, c.outstanding))
@@ -152,31 +117,39 @@ export function Duty({
                 <button className="be-button mt-go" onClick={start} disabled={pending || !!reason || !!after}>
                   {verb}
                 </button>
-                <label className="mt-choice">
-                  <select aria-label="Duty length" value={duration} onChange={(e) => choose(+e.target.value)}>
-                    {step && <option value={-1}>Goal · 1 step</option>}
-                    <option value={0}>
-                      {w.path && w.path.first >= 0 ? 'Through ' + span(w.path.first + 1) : 'This window'}
-                    </option>
-                    {[1, 3, 7, 14].map((n) => (
-                      <option key={n} value={n}>
-                        {span(n)}
+                {!prepared && (
+                  <label className="mt-choice">
+                    <select aria-label="Duty length" value={duration} onChange={(e) => choose(+e.target.value)}>
+                      {step && <option value={-1}>Goal · 1 step</option>}
+                      <option value={0}>
+                        {w.path && w.path.first >= 0 ? 'Through ' + span(w.path.first + 1) : 'This window'}
                       </option>
-                    ))}
-                  </select>
-                  <ChevronDown size={15} />
-                </label>
+                      {[1, 3, 7, 14].map((n) => (
+                        <option key={n} value={n}>
+                          {span(n)}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown size={15} />
+                  </label>
+                )}
               </>
             )
           )}
         </div>
         <div className="mt-one">
+          {prepared && (
+            <button className="be-link" onClick={prepared}>
+              All duties
+            </button>
+          )}
           {c.instinct ? (
             <button className="be-button" onClick={after ? m.afterTurn.stop : c.stop}>
               <Square size={15} />
               {after ? 'End gentle watch' : 'End group watch'}
             </button>
           ) : (
+            !prepared &&
             !c.active &&
             !after &&
             d.active !== 1 && (
@@ -218,7 +191,7 @@ export function Duty({
         </p>
       )}
       <AfterTurnOffer being={being} expiry={expiry} />
-      {!c.active && !tending && !after && !d.active && (
+      {!prepared && !c.active && !tending && !after && !d.active && (
         <p>
           Keep this tab awake. Together, up to {plan.workers} {plan.workers === 1 ? 'worker can' : 'workers can'}{' '}
           tend rigs and finish existing frames across{' '}

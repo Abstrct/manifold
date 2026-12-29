@@ -16,6 +16,8 @@ import './style.css'
 import './becoming.css'
 window.heard=[]
 window.issued=[]
+window.focused=[]
+localStorage.setItem('echo.active',JSON.stringify('linked'))
 const started=Date.UTC(2026,11,29,12)
 const day=86400000
 let clock=started
@@ -25,6 +27,7 @@ const root=createRoot(document.getElementById('app'))
 let active=false, options={offset:Number(sessionStorage.clock || 0)}, running
 function render(patch={}) {
   options={...options,...patch}
+  if('sound' in patch) active=!!patch.sound
   const {offset=0,credit=false,gone=false,missing=false,visitor=false,show=true,privateMode=true,ready=true}=options
   clock=started+offset
   sessionStorage.clock=String(offset)
@@ -33,18 +36,25 @@ function render(patch={}) {
   const bodies=[1,2].map(i=>{
     const planetId='2-'+i
     const unit=type=>'5-'+(100*i+type)
+    const needsFrame=i===1&&options.needsFrame
     const one=(type)=>{
+      if(needsFrame&&type===15)return {online:false,required:6,progress:0,structId:'',solvedToday:false,
+        hasSolved:false,solvedDay:'0',attempt:'0',activationBlocker:'unbound'}
+      if(needsFrame&&type===14)return {online:false,required:3,progress:1,structId:unit(14),
+        solvedToday:!options.next,hasSolved:true,solvedDay:String(turn-Number(!!options.next)),attempt:'1'}
       const refining=type===15 && i===2
       const step=refining?credit||options.lapse?0:5:0
       return {online:false,required:type===14?3:6,progress:step,structId:unit(type),solvedToday:refining&&credit,
         solvedDay:refining?String(options.lapse?Math.floor(started/day)-1:turn-(credit?0:1)):'0',hasSolved:refining}
     }
     return {id:'1-'+i,planetId,name:['Ash','Violet'][i-1],guildId:'0-1',fleetId:'9-'+i,
-      fleetStatus:'onStation',fleetLocation:planetId,powerVerified:true,capacity:1700,load:100,charge:40,
+      fleetStatus:'onStation',fleetLocation:planetId,powerVerified:true,capacity:1700,load:100,charge:options.charge??40,
       ore:i===2&&!credit?1:0,planetOre:4,alpha:credit&&i===2?1:0,visitor:visitor?'9-1337':'',
       observedAt:clock,height,inventoryVerified:ready,productionHeight:height,deadline:(turn+1)*86400,
       windowSeconds:86400,mine:one(14),refine:one(15),
-      structs:[14,15].map(type=>({id:unit(type),type,built:true,hp:4,maxHp:4,online:false,name:'Rig',locationId:planetId}))}
+      structs:[{id:unit(1),type:1,built:true,hp:5,maxHp:5,online:true,name:'Command',locationId:'9-'+i,
+        slot:0,ambit:'space',draw:50},...[14,15].filter(type=>type!==15||!needsFrame).map(type=>({id:unit(type),type,built:true,
+          hp:4,maxHp:4,online:false,name:'Rig',locationId:planetId,slot:type-14,ambit:'land',draw:0}))]}
   }).filter(p=>!gone || p.id!=='1-2')
   const m={
     bodies,own:privateMode,preview:!privateMode,identities:bodies.map(p=>({playerId:p.id,address:'A'+p.id,guildId:p.guildId,permissions:'16777215'})),
@@ -66,9 +76,9 @@ function render(patch={}) {
       }
     },
     afterTurn:{arm(){throw Error('Unexpected watch')}},conductor:{
-      options:{reserve:85,workers:2},current:()=>({active:false,generation:0}),outstanding:()=>false
+      rows:[],active:!!options.watch,options:{reserve:85,workers:2},current:()=>({active:!!options.watch,generation:0}),outstanding:()=>false
     },
-    open(){},direct(){throw Error('Unexpected build')}
+    open(){},direct(id,panel){window.focused.push({id,panel})}
   }
   const b={m,linked:privateMode,choice:{plan,observeOnly:false},hands:bodies.map((p,i)=>feel(p.id,i,missing?undefined:p,'',0,false)),now:clock}
   root.render(<Scene b={b} show={show}/>)
@@ -111,8 +121,9 @@ async function site() {
   return [result].flat().flatMap((r) => r.output)
 }
 
-test('First gram follows a chosen hand across rooms and returns without starting a duty', async (t) => {
-  const files = await site()
+let buildOnce
+async function roomFor(t) {
+  const files = await (buildOnce ??= site())
   const executablePath = process.env.CHROMIUM_PATH
   const browser = await chromium.launch({
     executablePath,
@@ -133,6 +144,22 @@ test('First gram follows a chosen hand across rooms and returns without starting
   await ctx.route('**/*', (r) => {
     const req = r.request(),
       u = new URL(req.url())
+    if (
+      req.method() === 'GET' &&
+      u.hostname === 'public.testnet.structs.network' &&
+      u.pathname === '/structs/struct_type'
+    )
+      return r.fulfill({
+        json: {
+          StructType: [1, 14, 15].map((n) => ({
+            id: String(n),
+            buildDraw: '260000',
+            passiveDraw: n === 1 ? '50000' : '500000',
+            buildCharge: '4',
+            activateCharge: '2',
+          })),
+        },
+      })
     if (u.origin === origin && req.method() === 'GET') {
       if (u.pathname === '/')
         return r.fulfill({
@@ -170,6 +197,10 @@ test('First gram follows a chosen hand across rooms and returns without starting
         .map((k) => JSON.parse(localStorage.getItem(k))),
     )
   await p.goto(origin)
+  return { ctx, p, button, pick, change, heading, fits, orders, path, memory, errors }
+}
+test('First gram follows a chosen hand across rooms and returns without starting a duty', async (t) => {
+  const { ctx, p, button, pick, change, heading, fits, orders, path, memory, errors } = await roomFor(t)
   await button('Remember ore').waitFor()
   await pick('1-1')
   await fits()
@@ -196,7 +227,7 @@ test('First gram follows a chosen hand across rooms and returns without starting
   const other = await ctx.newPage()
   other.setDefaultTimeout(8500)
   other.on('pageerror', (e) => errors.push(e.message))
-  await other.goto(origin)
+  await other.goto(p.url())
   await other.getByRole('heading', { name: '3 cuts left.' }).waitFor()
   await other.getByRole('region', { name: 'First gram' }).locator('summary').click()
   await other.getByRole('button', { name: 'Forget this path' }).click()
@@ -295,6 +326,120 @@ test('First gram follows a chosen hand across rooms and returns without starting
   await change({ privateMode: false })
   await button('Awaken').waitFor()
   assert.equal(await path.count(), 0)
+  assert.deepEqual(await orders(), [])
+  assert.deepEqual(await p.evaluate(() => window.focused), [])
+  assert.deepEqual(errors, [])
+})
+
+test('Find a gram hears a missed turn, inspects the missing refinery and stages only the chosen step', async (t) => {
+  const { p, button, change, heading, fits, orders, memory, errors } = await roomFor(t)
+  const options = p.getByLabel('Compare hands')
+  const guide = p.getByRole('region', { name: 'Find a gram' })
+  await change({ needsFrame: true })
+  await button('Find a gram').click()
+  await heading('One step left.')
+  await fits()
+  assert.equal(await options.inputValue(), '1-2')
+  await guide.getByText(/Missing this turn could cost 6 days/).waitFor()
+  assert.equal(await button('Refine one step').count(), 0)
+  assert.deepEqual(await p.evaluate(() => window.heard), [])
+  await button('Enable sound & hear both').click()
+  await p.waitForFunction(() => window.heard.length === 2)
+  const sounds = await p.evaluate(() => window.heard)
+  assert.deepEqual(
+    sounds.map((s) => s.kind),
+    ['refine', 'stalled'],
+  )
+  assert.ok(sounds.every((s) => s.example && s.slot === 1))
+  await change({ sound: false })
+  await button('Enable sound & hear both').waitFor()
+  await button('Needs a refinery').click()
+  await heading('2 cuts left.')
+  await guide.getByText(/My next cut opens/).waitFor()
+  await guide.getByText(/Rehearsal/).waitFor()
+  await guide.getByText(/Refinery frame · 4 charge · 260 W/).waitFor()
+  await button('What if my refinery is late?').click()
+  await guide.getByText(/third cut gets no answer/).waitFor()
+  assert.equal(await guide.locator('[data-lane="now"] [data-note="paired"]').count(), 1)
+  assert.equal(await guide.locator('[data-lane="later"] [data-note="paired"]').count(), 0)
+  await button('Miss a cut instead').click()
+  assert.equal(await button('Prepare one step').count(), 0)
+  await button('Plan refinery').click()
+  assert.deepEqual(await p.evaluate(() => window.focused), [{ id: '1-1', panel: { build: 15 } }])
+  assert.deepEqual(await orders(), [])
+  await p.setViewportSize({ width: 320, height: 710 })
+  await fits()
+  await change({ watch: true })
+  await guide.getByText(/watch already has my attention/).waitFor()
+  assert.equal(await button('Plan refinery').count(), 0)
+  await options.selectOption('1-2')
+  assert.equal(await button('Prepare one step').count(), 0)
+  await change({ watch: false, charge: 1 })
+  await guide.getByText(/two cycles/).waitFor()
+  await change({ charge: 2 })
+  await button('Prepare one step').click()
+  await button('Refine one step').waitFor()
+  await fits()
+  assert.equal(await p.getByLabel('Duty length').count(), 0)
+  assert.deepEqual(await memory(), [])
+  assert.deepEqual(await orders(), [])
+  await change({ visitor: true })
+  await p
+    .locator('.mt-tell')
+    .filter({ hasText: /visitor blocks production/ })
+    .waitFor()
+  assert.equal(await button('Refine one step').isDisabled(), true)
+  await change({ visitor: false, credit: true, offset: 5000 })
+  await p.locator('.mt-rig').getByText('Credited').waitFor()
+  assert.equal(await button('Refine one step').isDisabled(), true)
+  await button('All duties').click()
+  await change({ offset: 86400000, credit: false, next: true, charge: 20 })
+  await button('Find a gram').click()
+  await button('Needs a refinery').click()
+  await heading('2 cuts left.')
+  await button('Prepare one step').click()
+  await button('Mine one step').waitFor()
+  assert.deepEqual(await orders(), [])
+  await button('Mine one step').click()
+  await button('Stop this duty').waitFor()
+  assert.deepEqual(await orders(), [
+    { id: '1-1', rule: { mode: 'mine', first: 'mine', windows: 1, reserve: 120 }, until: Date.UTC(2026, 11, 31) },
+  ])
+  assert.deepEqual(await memory(), [])
+  await p.reload()
+  await button('Find a gram').waitFor()
+  assert.equal(await button('Mine one step').count(), 0)
+  await change({ privateMode: false })
+  await button('Awaken').waitFor()
+  assert.equal(await button('Find a gram').count(), 0)
+  assert.deepEqual(errors, [])
+})
+
+test('an ore path can carry the first cut into Alpha without hiding it or starting a duty', async (t) => {
+  const { p, button, pick, heading, change, path, memory, orders, errors } = await roomFor(t)
+  await pick('1-1')
+  await button('Remember ore').click()
+  await heading('3 cuts left.')
+  assert.equal(await button('Keep going to Alpha').count(), 0)
+  await change({ needsFrame: true, offset: 5000 })
+  await heading('2 cuts left.')
+  await button('Keep going to Alpha').click()
+  await path.getByText('One gram of Alpha').waitFor()
+  const [goal] = await memory()
+  assert.equal(goal.kind, 'refine')
+  assert.equal(goal.alphaAt, goal.notes[1].at)
+  assert.equal(goal.notes[0].mine.step, 0)
+  assert.equal(goal.notes[1].mine.step, 1)
+  await path.locator('summary').click()
+  await path.getByText(/I chose Alpha/).waitFor()
+  await button('Find a gram').click()
+  await button('Prepare one step').click()
+  await button('Refine one step').waitFor()
+  assert.deepEqual(await memory(), [goal])
+  assert.deepEqual(await orders(), [])
+  await button('Return to Ash').click()
+  await path.getByText('One gram of Alpha').waitFor()
+  assert.equal(await button('Refine one step').count(), 0)
   assert.deepEqual(await orders(), [])
   assert.deepEqual(errors, [])
 })

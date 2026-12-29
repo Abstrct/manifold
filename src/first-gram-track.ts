@@ -11,6 +11,7 @@ import {
   remember,
   restore,
   sameReading,
+  towardAlpha,
   type Goal,
   type Reading,
 } from './first-gram-model'
@@ -92,6 +93,14 @@ export async function startGram(m: Source, s: Session, opening: Reading, kind: R
 export async function releaseGram(m: Source, s: Session) {
   if (!s.owner || s.owner !== root(m) || s.raw === null) return stale
   return save(s)
+}
+
+export async function followAlpha(m: Source, s: Session, reading: Reading) {
+  if (!s.owner || s.owner !== root(m) || !s.goal) return stale
+  const fresh = sense(m, reading.id)
+  if (!fresh || !sameReading(reading, fresh)) return stale
+  const next = towardAlpha(s.goal, fresh)
+  return next ? save(s, next) : stale
 }
 
 // Passive across rooms, including overnight. No polling, extra profile reads,

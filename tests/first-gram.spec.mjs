@@ -157,6 +157,67 @@ test('an empty store can pass its third cut to the refinery in the same turn', (
   assert.equal(road(take(broken), 'refine').path.length, 3)
   assert.deepEqual(moments(goal('refine', take(broken))), ['steady', 'ready', 'mine', 'mine', 'mine', 'stalled'])
 })
+
+test('widening a goal keeps the cut and measures the first Alpha forecast from the actual choice', () => {
+  const { towardAlpha, expected } = library()
+  const opening = read({ ore: 0 })
+  const credited = read({ ore: 0, offset: daily, mine: 1, mined: true, height: 102 })
+  const g = goal('mine', opening, credited)
+  assert.equal(towardAlpha(goal('mine', opening), opening), undefined)
+  let wider = towardAlpha(g, credited)
+  assert.equal(g.kind, 'mine')
+  assert.equal(wider.kind, 'refine')
+  assert.equal(wider.alphaAt, credited.at)
+  assert.deepEqual(wider.notes, g.notes)
+  for (let i = 1; i < 30; i++)
+    wider = remember(wider, read({ ore: 0, offset: daily + i * 1000, mine: 1, mined: true, height: 102 + i }))
+  const view = review(wider)
+  assert.equal(view.first.at, opening.at)
+  assert.equal(view.origin.at, credited.at)
+  assert.equal(view.initial.earliest, day + 8)
+  assert.equal(view.mine, 1)
+  assert.equal(view.misses, 0)
+  assert.equal(expected(view, true)[0].day, day + 1)
+  assert.equal(expected(view, true)[1].day, day + 2)
+  assert.deepEqual(restore(structuredClone(wider), owner), wider)
+  assert.equal(restore({ ...wider, alphaAt: credited.at + 31 }, owner), undefined)
+  assert.equal(restore({ ...g, alphaAt: credited.at }, owner), undefined)
+})
+
+test('only a matching live reading can carry a closed ore path to the next gram', async () => {
+  const api = library()
+  const a = p({ ore: 0, mine: 2, buried: 3 })
+  const b = p({ ore: 1, mined: true, buried: 2, offset: 10000, height: 102 })
+  const c = p({ ore: 1, mined: true, buried: 2, offset: 40000, height: 103 })
+  const initial = api.observeGoal(mind(a)).session
+  assert.equal(await api.startGram(mind(a), initial, take(a), 'mine'), '')
+  api.at(b.observedAt)
+  await api.recordGram(mind(b))
+  const { session, goal } = api.observeGoal(mind(b))
+  assert.ok(review(goal).gained)
+  api.at(c.observedAt)
+  for (const edit of [
+    { ore: 0 },
+    { planetId: '2-999' },
+    { inventoryVerified: false },
+    { alpha: 2 },
+    { height: 101, productionHeight: 101 },
+  ]) {
+    const elsewhere = { ...c, ...edit }
+    assert.ok(await api.followAlpha(mind(elsewhere), session, take(c)))
+    if (edit.inventoryVerified !== false) assert.equal(api.towardAlpha(goal, take(elsewhere)), undefined)
+  }
+  assert.ok(await api.followAlpha(mind(c), initial, take(c)))
+  assert.ok(await api.followAlpha(mind(c), session, take(b)))
+  assert.equal(await api.followAlpha(mind(c), session, take(c)), '')
+  assert.ok(await api.followAlpha(mind(c), session, take(c)))
+  const continued = api.observeGoal(mind(c)).goal
+  assert.equal(continued.kind, 'refine')
+  assert.equal(continued.notes.length, 3)
+  assert.equal(review(continued).rows[0].pair, 'mine')
+  assert.equal(review(continued).gained, undefined)
+  assert.equal(api.db.size, 1)
+})
 test('a built unbound rig can work. A different bound rig cannot be assumed ready', () => {
   const body = p()
   body.mine.structId = ''

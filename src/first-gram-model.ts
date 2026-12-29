@@ -24,7 +24,7 @@ export type Reading = {
   mine: Slot
   refine: Slot
 }
-export type Goal = { v: 1; owner: string; kind: Rig; notes: Reading[] }
+export type Goal = { v: 1; owner: string; kind: Rig; notes: Reading[]; alphaAt?: number }
 const integer = (v: number) => Number.isSafeInteger(v) && v >= 0
 const player = (v: string) => typeof v === 'string' && /^1-[1-9]\d{0,19}$/.test(v)
 const unit = (v: string) => typeof v === 'string' && (!v || /^5-[1-9]\d{0,19}$/.test(v))
@@ -158,6 +158,16 @@ export function restore(data: unknown, owner: string): Goal | undefined {
     )
   )
     return
+  if (g.alphaAt !== undefined) {
+    const at = g.notes.findIndex((r) => r.at === g.alphaAt)
+    if (
+      g.kind !== 'refine' ||
+      at < 0 ||
+      (!g.notes[at].mine.step && !g.notes[at].ore) ||
+      (at > 0 && matched(g.notes[at - 1], g.notes[at], 'refine'))
+    )
+      return
+  }
   return g
 }
 function identical(a: Reading, b: Reading) {
@@ -209,13 +219,41 @@ export const sameReading = (a: Reading, b: Reading) =>
   a.height === b.height &&
   a.at === b.at &&
   identical(a, b)
+
+// Keep the observed cut, even after the original ore goal has closed.
+// A later reading may reopen that history only if the home, extractor,
+// credits and balances still agree. A gram from before the choice cannot
+// become the receipt for this new aim.
+export function towardAlpha(g: Goal, live: Reading): Goal | undefined {
+  const end = g.notes.at(-1)!
+  if (g.kind !== 'mine' || g.notes.length >= maxReadings || (!end.mine.step && !closed(g))) return
+  if (!end.mine.ready || !live.mine.ready || !sameRig(end.mine, live.mine)) return
+  const notes = sameReading(end, live) ? g.notes : [...g.notes, live]
+  if (
+    notes !== g.notes &&
+    (!closed(g) ||
+      notes.length >= maxReadings ||
+      live.mine.unit !== end.mine.unit ||
+      live.mine.last !== end.mine.last ||
+      live.refine.last !== end.refine.last ||
+      live.ore !== end.ore ||
+      live.micro !== end.micro ||
+      live.buried !== end.buried)
+  )
+    return
+  const next = restore({ ...g, kind: 'refine', notes, alphaAt: live.at }, g.owner)
+  if (next && !closed(next)) return next
+}
 export function remember(g: Goal, r: Reading): Goal {
   const end = g.notes.at(-1)!
   if (!valid(r) || !follows(end, r) || g.notes.length >= maxReadings || closed(g)) return g
   // Do not lose the first read of a credit as time advances. Only replace
   // redundant samples *between* changes, never a before/after pair.
   const previous = g.notes.at(-2)
-  const notes = previous && identical(previous, end) && identical(end, r) ? g.notes.slice(0, -1) : g.notes
+  const notes =
+    previous && end.at !== g.alphaAt && identical(previous, end) && identical(end, r)
+      ? g.notes.slice(0, -1)
+      : g.notes
   return { ...g, notes: [...notes, r] }
 }
 
@@ -260,6 +298,7 @@ export type Window = {
 export function review(g: Goal) {
   const first = g.notes[0],
     last = g.notes.at(-1)!
+  const origin = g.notes.find((r) => r.at === g.alphaAt) ?? first
   const rows: Window[] = []
   let previous: Reading | undefined
   const make = (day: number, span = 1): Window => ({
@@ -324,14 +363,16 @@ export function review(g: Goal) {
   for (const k of rigs) if (recent[k] === 'unknown') recent[k] = 'open'
   const tally = (k: Rig) => rows.filter((row) => row[k] === 'credit' || row[k] === 'dated').length
   const gap = rows.reduce((n, row) => n + (row.read ? 0 : row.span), 0)
-  const misses = rows.filter((row) => row[g.kind] === 'miss').length
+  const misses = rows.filter((row) => row.day >= origin.day && row[g.kind] === 'miss').length
   const lost = rows.reduce((n, row) => n + row.broken.mine + (g.kind === 'refine' ? row.broken.refine : 0), 0)
   const gained = rows.find((row) => row.pair === g.kind)
   const before = gained ? g.notes.at(-2) : undefined
-  const initial = road(first, g.kind)
+  const initial = road(origin, g.kind)
   const current = road(last, g.kind)
   return {
     first,
+    origin,
+    carried: g.alphaAt !== undefined,
     last,
     rows,
     initial,
@@ -349,7 +390,7 @@ export function review(g: Goal) {
 export type Review = ReturnType<typeof review>
 export type Beat = { tone: Effect; caption: string; day: number; future: boolean }
 export function expected(view: Review, opening: boolean) {
-  const r = opening ? view.first : view.last
+  const r = opening ? view.origin : view.last
   const { need, path } = opening ? view.initial : view.current
   const beats: Beat[] = []
   if (path.length) {
@@ -388,7 +429,7 @@ export function listen(view: Review, kind: Rig, fresh: boolean) {
             (row[k] === 'held' ? ' already credited' : row[k] === 'dated' ? ' credit dated later' : ' credited'),
         )
       if (row.broken[k]) add('stalled', label + ' streak broken · ' + row.broken[k] + ' lost')
-      else if (row[k] === 'miss' && k === kind && (row.read || kind === 'mine'))
+      else if (row[k] === 'miss' && k === kind && row.day >= view.origin.day && (row.read || kind === 'mine'))
         add('stalled', label + ' · no credit')
     }
     if (row.pair === kind) add('done', kind === 'mine' ? 'One more ore in store' : 'One more gram in the vault')

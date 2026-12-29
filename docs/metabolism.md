@@ -4,9 +4,29 @@ Open [Metabolism](https://manifold.you/#metabolism) from Desire or Instinct. Ore
 
 The totals above the furnace follow all hands. The first number tells you how many supplied a current reading. Choose **Feel a world** to hold one hand in attention. The other hands keep sensing and working. An old reading can remind you what you last saw, but a forecast requires a fresh one.
 
+## Find a gram
+
+[Listen to the two possible paths for Kite](two-paths.mp3) · [See the comparison](kite-gram.jpg)
+
+This example uses a live reading of Kite with one extraction step, no stored ore and no refinery. The two paths are rehearsals. Listen for the first hiss of heat just after the last cut. On the second pass the cut goes unanswered for a turn.
+
+Choose **Find a gram** at the top of the furnace. The first hand has the earliest potential gram among the hands that can take a step now with their existing rigs. A cut toward a future refinery comes next, then a frame I could prepare and finally hands still waiting. If two dates agree, the larger cost of missing a turn takes priority, followed by spare power. The guide holds the hand you’re feeling even if another path opens.
+
+With multiple hands, **Nearest** returns to the first path. **Most to lose** appears when a different open hand with a working refinery would suffer a longer delay. **Needs a refinery** points to a missing rig, giving priority to frames I can plan and hands that could supply ore soonest. Use the arrows or **Compare hands** to reach the others. The number of open steps counts candidates. Starting a duty can occupy the last worker.
+
+The upper line imagines timely work. The lower one misses the next **unearned** turn. If today’s first cut already landed, tomorrow is the turn in question. One missed day can cost two days because the streak must begin again. Missing the sixth refining stroke could cost six days. **Hear both paths** plays them in sequence at the hand’s bearing. The second path is softer. A stall marks a missed turn.
+
+Where a new refinery is needed, hollow strokes show a rehearsal. The dates assume the rig is ready when the ore reaches storage. Choose **What if my refinery is late?** to hear the difference. On time, the third cut gets a hiss in reply. In the second path the cut lands alone. The refinery starts one window later. Building time, charge recovery, the success of future work and the safety of the store remain uncertain.
+
+**Plan refinery** opens the existing design controls. **Inspect frame** opens a frame already in place. The guide checks the actual design, charge, home, position, draw, reserve, pledges and other work. It leaves room for the next cut. A frame still needs its own opening to finish. No build begins in the guide.
+
+**Prepare one step** selects a single duty for this hand in the furnace. This keeps any saved path intact. Only **Mine one step** or **Refine one step** starts that duty. The opening is checked again, including the booking, world, window, ownership, reserve and competing work. The worker still needs a separate production reading. **All duties** leaves the prepared step for the ordinary controls. Reloading discards the selection.
+
 ## First gram
 
 Choose a hand of your own. **Remember ore** follows its next extraction into storage. **Remember a gram** follows its next gram of Alpha, from the ground if necessary. Both save an opening reading and the earliest possible date in this browser. Neither starts work. One hand and its home hold the path until you release it.
+
+Once a cut is held, **Keep going to Alpha** can extend a remembered ore path through refining. It keeps the earlier readings and marks when you chose Alpha. The opening hope for a gram comes from that turn. Even a completed ore path can continue if the home, extractor, balances and last credits still agree. A conflicting yield, unavailable reading or changed world can prevent this handoff. The choice starts no duty.
 
 An extractor takes three consecutive credits to draw one ore into storage. A refinery takes six to turn it into a gram of Alpha. The first refining step can follow the third cut in the same window. With an empty store and both machines ready from zero, the earliest gram is in the eighth window, seven days from today on a daily clock. A missing rig, an empty deposit or a promise to preserve the final ore can leave the goal without a date.
 
@@ -66,4 +86,4 @@ Each hand contributes at most one credit of each kind per production window even
 
 ## Verification
 
-Run `node --test tests/metabolism-model.spec.mjs tests/first-gram.spec.mjs tests/after-turn.spec.mjs` for controlled production paths and release checks. The watch tests use the real duty and watch controllers with a simulated clock, local readings and recorded commands. `node --test tests/first-gram-view.spec.mjs` builds an isolated room in memory and exercises two invented hands, missed days, replay, departure and reload. After a static build, `node --test tests/metabolism.spec.mjs` exercises the read-only room in isolated Chromium with intercepted service responses. These fixtures cannot establish live payouts or the reliability of a multi-day duty.
+Run `node --test tests/metabolism-model.spec.mjs tests/first-gram.spec.mjs tests/first-gram-route.spec.mjs tests/after-turn.spec.mjs` for controlled production paths and release checks. The guide tests compare 144 combinations of stock, progress and credit against the fourteen-turn projection, then rank 33 invented hands. The watch tests use the real duty and watch controllers with a simulated clock, local readings and recorded commands. `node --test tests/first-gram-view.spec.mjs` builds an isolated room in memory and exercises two invented hands, missed days, late assembly, replay, stage changes, departure and reload. After a static build, `node --test tests/metabolism.spec.mjs` exercises the read-only room in isolated Chromium with intercepted service responses. These fixtures cannot establish live payouts or the reliability of a multi-day duty.

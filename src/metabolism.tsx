@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, AudioLines, ChevronDown, Pause, RotateCcw } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowLeft, AudioLines, ChevronDown, Pause, RotateCcw, Waypoints } from 'lucide-react'
 import type { Being } from './being'
 import { sound } from './hearing'
 import { readVow } from './last-ore'
@@ -11,6 +11,8 @@ import { Crucible } from './metabolism-core'
 import { Duty } from './metabolism-duty'
 import { FirstGram, focus, GramElsewhere, oneStep } from './first-gram'
 import { useGramMemory, type GramMemory } from './first-gram-track'
+import { GramGuide } from './first-gram-guide'
+import { guidedStep, type Proposal } from './first-gram-route'
 import './metabolism.css'
 
 const number = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 6 })
@@ -95,12 +97,16 @@ function WorldView({
   quiet,
   pin,
   memory,
+  proposal,
+  release,
 }: {
   being: Being
   world: World
   quiet: boolean
   pin: () => void
   memory: GramMemory
+  proposal?: Proposal
+  release: () => void
 }) {
   const { m } = being
   const h = m.hearing
@@ -120,7 +126,14 @@ function WorldView({
     () => (view ? undefined : focus(memory, world)),
     [memory.goal, memory.id, memory.pause, view, world.id],
   )
-  const step = oneStep(being, memory, aim)
+  const prepared = proposal && !view && being.linked ? guidedStep(being, world, memory, proposal) : undefined
+  const step = prepared ?? oneStep(being, memory, aim)
+  const spot = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!proposal) return
+    spot.current?.focus({ preventScroll: true })
+    spot.current?.scrollIntoView({ block: 'center' })
+  }, [proposal])
   const row = path?.turns[index]
   const old = world.cells.at(-1)
   const live = origin.reading
@@ -333,7 +346,21 @@ function WorldView({
         </div>
       </div>
       {!view && <FirstGram memory={memory} aim={aim} w={world} being={being} pin={pin} />}
-      {aim && <Duty being={being} world={world} pin={pin} step={step} />}
+      {prepared && (
+        <div className="mt-prepared" tabIndex={-1} ref={spot}>
+          {world.name} · {prepared.key === 'mine' ? 'Mine' : 'Refine'} · One step this window
+        </div>
+      )}
+      {(prepared || aim) && (
+        <Duty
+          key={prepared ? 'route' : 'goal'}
+          being={being}
+          world={world}
+          pin={pin}
+          step={step}
+          prepared={prepared ? release : undefined}
+        />
+      )}
       {path && (
         <div className="mt-future">
           <div className="mt-line">
@@ -425,7 +452,7 @@ function WorldView({
           </p>
         </div>
       ) : (
-        !aim && <Duty being={being} world={world} pin={pin} />
+        !aim && !prepared && <Duty being={being} world={world} pin={pin} />
       )}
     </div>
   )
@@ -500,6 +527,19 @@ function Recent({ totals, world, being }: { totals: Stats; world?: World; being:
 export default function Metabolism({ being, quiet = false }: { being: Being; quiet?: boolean }) {
   const { m, hands, linked } = being
   const [chosen, choose] = useState('')
+  const [planning, guide] = useState(false)
+  const [proposal, prepare] = useState<Proposal>()
+  function follow(id: string, step?: Proposal) {
+    choose(id)
+    prepare(step)
+    guide(false)
+  }
+  useEffect(() => {
+    if (!linked) {
+      guide(false)
+      prepare(undefined)
+    }
+  }, [linked])
   const memory = useGramMemory(m)
   const { bodies, bodyStatus, chainId, time } = m.state
   const data = useMemo(() => {
@@ -523,7 +563,7 @@ export default function Metabolism({ being, quiet = false }: { being: Being; qui
   const { latest } = totals
   return (
     <section className="mt-room" aria-label="Metabolism">
-      <div className="mt-head">
+      <div className="mt-head" data-route={linked && planning}>
         <div className="mt-head-state">
           <div className="be-brow">
             {linked ? 'My hands' : 'Public chorus'} · {totals.live}/{totals.total} heard
@@ -539,35 +579,62 @@ export default function Metabolism({ being, quiet = false }: { being: Being; qui
             {pieces(latest.paired, 'matching gram')}
           </p>
         </div>
-        <label className="mt-choice">
-          <select aria-label="Feel a world" value={world?.id ?? ''} onChange={(e) => choose(e.target.value)}>
-            {!world && <option value="">Choose a world</option>}
-            {worlds.map((w) => (
-              <option value={w.id} key={w.id}>
-                {w.name} · {w.reading ? w.reading.ore + ' stored · ' + w.reading.step + '/6' : 'out of reach'}
-                {linked && m.duties.plans[w.id]?.enabled ? ' · on duty' : ''}
-              </option>
-            ))}
-          </select>
-          <ChevronDown size={16} />
-        </label>
+        {linked && planning ? (
+          <button className="be-link" onClick={() => guide(false)}>
+            <ArrowLeft size={16} /> Back to furnace
+          </button>
+        ) : (
+          <div className="mt-pick">
+            <label className="mt-choice">
+              <select aria-label="Feel a world" value={world?.id ?? ''} onChange={(e) => follow(e.target.value)}>
+                {!world && <option value="">Choose a world</option>}
+                {worlds.map((w) => (
+                  <option value={w.id} key={w.id}>
+                    {w.name} · {w.reading ? w.reading.ore + ' stored · ' + w.reading.step + '/6' : 'out of reach'}
+                    {linked && m.duties.plans[w.id]?.enabled ? ' · on duty' : ''}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown size={16} />
+            </label>
+            {linked && worlds.length > 0 && (
+              <button
+                className="be-link"
+                onClick={() => {
+                  if (world) choose(world.id)
+                  guide(true)
+                }}
+              >
+                <Waypoints size={17} /> Find a gram
+              </button>
+            )}
+          </div>
+        )}
       </div>
-      {memory.id && world?.id !== memory.id && (
-        <GramElsewhere being={being} memory={memory} other={saved} choose={choose} />
-      )}
-      {world ? (
-        <WorldView
-          key={world.id}
-          world={world}
-          being={being}
-          quiet={quiet}
-          memory={memory}
-          pin={() => choose(world.id)}
-        />
+      {linked && planning ? (
+        <GramGuide being={being} worlds={worlds} quiet={quiet} memory={memory} follow={follow} />
       ) : (
-        <p className="mt-wait">Waiting for a hand to reach me.</p>
+        <>
+          {memory.id && world?.id !== memory.id && (
+            <GramElsewhere being={being} memory={memory} other={saved} choose={follow} />
+          )}
+          {world ? (
+            <WorldView
+              key={world.id}
+              world={world}
+              being={being}
+              quiet={quiet}
+              memory={memory}
+              proposal={proposal}
+              release={() => prepare(undefined)}
+              pin={() => choose(world.id)}
+            />
+          ) : (
+            <p className="mt-wait">Waiting for a hand to reach me.</p>
+          )}
+          <Recent totals={totals} world={world} being={being} />
+        </>
       )}
-      <Recent totals={totals} world={world} being={being} />
     </section>
   )
 }
