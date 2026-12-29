@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { Frame } from './assembly'
 import { dutyFor, readPledges, reserveFor, type Pledge } from './collective'
 import { condition } from './energy'
+import { wakeBlocked } from './energy-path'
 import { extractionHold } from './last-ore'
 import { read, type Mind } from './model'
 import { readTypes, type Player, type Struct, type TypeData } from './network'
@@ -423,7 +424,7 @@ export function formation(
           )
             return stop('The working window changed.')
           if (kind === 'activate') {
-            if (slot.activationBlocker) return stop('This rig cannot wake in this window.')
+            if (wakeBlocked(slot, unit.id)) return stop('This rig cannot wake in this window.')
           } else if (slot.submissionBlocker) return stop('I am waiting for this booking to open.', true)
         }
       }

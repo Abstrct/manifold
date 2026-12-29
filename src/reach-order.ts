@@ -6,7 +6,7 @@ import { readPledges, reserveFor } from './collective'
 import { productionLimit } from './conductor'
 import { jobTone, locations } from './perception'
 import { condition, type DutyScope } from './energy'
-import { rig, type Rig } from './energy-path'
+import { rig, wakeBlocked, type Rig } from './energy-path'
 
 // Perception, including rehearsal and the missing hand, supplies no targets.
 // Only this press can use the captured choices. A copied or released scope is inert.
@@ -158,7 +158,7 @@ function bind(owner: Identity, p: Player, key: Rig, reserve: number): Choice | u
       if (work.online && work.structId !== structId) return false
       // A fresh activation may need another cycle to open. The production
       // controller checks the independent submission blocker on every step.
-      if (!booking && (work.online ? work.submissionBlocker : work.activationBlocker)) return false
+      if (!booking && (work.online ? work.submissionBlocker : wakeBlocked(work, structId))) return false
       // The original snapshot may briefly lag a verified activation. Only
       // the attempt observed immediately after our own booking can replace it.
       const booked = !!booking && work.online && work.attempt === booking

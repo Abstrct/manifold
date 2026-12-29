@@ -202,6 +202,11 @@ test('finishing a rig gives back its frame, waking it needs a booking, and work 
   p.load = 75
   const wake = { ...order, kind: 'activate' }
   assert.equal(shot(m, wake, [pledge]).after, 175)
+  Object.assign(p.mine, { activationBlocker: 'unbound', structId: '', attempt: '0' })
+  assert.ok(shot(m, wake, [pledge]).consent)
+  p.mine.attempt = '1'
+  assert.ok(!shot(m, wake).consent)
+  p.mine.attempt = '0'
   p.mine.activationBlocker = 'locked'
   assert.ok(!shot(m, wake).consent)
   p.mine.activationBlocker = ''

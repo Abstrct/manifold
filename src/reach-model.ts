@@ -1,6 +1,6 @@
 import type { Mind } from './model'
 import type { Player } from './network'
-import { forecast, rig, type Rig } from './energy-path'
+import { forecast, rig, wakeBlocked, type Rig } from './energy-path'
 import { locations, jobTone } from './perception'
 import { names } from './season'
 import { extractionHold } from './last-ore'
@@ -160,7 +160,7 @@ function produce(m: Mind, r: Reading, p: Player, key: Rig, now: number, full: bo
     return answer('power', 'I need ' + watts(500 - r.margin!) + ' more to wake my ' + name + '.')
   if (!slot.online && p.charge < 2)
     return answer('charge', 'I have ' + p.charge + ' of 2 cycles to wake my ' + name + '.')
-  if (slot.online ? slot.submissionBlocker : slot.activationBlocker)
+  if (slot.online ? slot.submissionBlocker : wakeBlocked(slot, unit.id))
     return answer('blocked', 'My ' + name + ' cannot take a step yet.')
   if (!own)
     return slot.online

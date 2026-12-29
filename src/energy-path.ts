@@ -173,6 +173,15 @@ export function forecast(node: Pick<Station, 'capacity' | 'count' | 'cap' | 'loa
 }
 
 export type Rig = 'mine' | 'refine'
+
+// The player reading describes a booking. Until the first booking, the
+// machine can be ready while this slot has no rig to report. Only the
+// exact empty reading transfers the decision to the selected machine.
+export function wakeBlocked(slot: Player[Rig], machine: string) {
+  if (slot.online || (slot.structId && slot.structId !== machine)) return true
+  if (slot.activationBlocker !== 'unbound') return !!slot.activationBlocker
+  return slot.structId !== '' || slot.attempt !== '0' || slot.solvedToday !== false
+}
 export function rig(p: Player, kind: Rig) {
   return p.structs.find((s) => s.type === (kind === 'mine' ? 14 : 15) && s.locationId === p.planetId)
 }

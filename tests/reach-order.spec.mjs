@@ -670,3 +670,35 @@ test('a whole field grip stays within the smaller number of workers', () => {
   assert.equal(commitReach(m, scope, 'mine', true).started.length, 1)
   assert.equal(captureReach(m, 'mine', true, { workers: 1, reserve: 25 }).ids.length, 0)
 })
+
+test('a first booking can start from the empty player slot only after the chosen machine agrees', async () => {
+  const empty = { activationBlocker: 'unbound', structId: '', attempt: '0', submissionBlocker: 'inactive' }
+  for (const changes of [
+    { structId: '5-991' },
+    { structId: '5-1' },
+    { attempt: '1' },
+    { attempt: undefined },
+    { activationBlocker: 'locked' },
+  ]) {
+    const { m, p } = fixture()
+    Object.assign(p.mine, empty, changes)
+    assert.deepEqual(captureReach(m, 'mine', true).ids, [])
+  }
+  for (const blocked of [false, true]) {
+    const { m, p, sent } = fixture()
+    Object.assign(p.mine, empty)
+    const scope = captureReach(m, 'mine', true)
+    assert.deepEqual(scope.ids, [p.id])
+    if (blocked) {
+      const current = modules['./orders/protocol'].lcd
+      modules['./orders/protocol'].lcd = async (path) => {
+        const r = await current(path)
+        r.production.activationBlocker = 'locked'
+        return r
+      }
+    }
+    assert.deepEqual(commitReach(m, scope, 'mine', true).started, [p.id])
+    await flush()
+    assert.deepEqual(sent, blocked ? [] : [[p.id, 'activate', '5-1']])
+  }
+})
