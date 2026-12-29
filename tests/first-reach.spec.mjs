@@ -24,6 +24,8 @@ const deadline = (day+1)*86400
 const attention = {sense:'whole'}
 const gate={speaking:false}
 window.put=(o={})=>{
+  const tasks=o.job?{'1-1':{name:o.job,owner:{id:o.owner||'1-1',planetId:o.world||'2-1'}}}:{}
+  const plans=o.duty?{'1-1':{enabled:true,planetId:'2-1',slots:[{key:'mine',id:o.duty}],until:o.ended?clock:deadline*1000}}:{}
   const hands=['Vale','Ibis'].slice(0,o.child?2:1).map((name,i)=>{
     const index=i+1,id='1-'+index,world='2-'+index,fleet='9-'+index
     const mined=!i&&!o.open
@@ -32,30 +34,30 @@ window.put=(o={})=>{
     const hot=!i&&!!o.heat
     const hull={type:1,id:'5-'+index,built:true,hp:5,online:true,locationId:fleet}
     const structs=[hull]
-    if(!i) structs.push({type:14,id:'5-20',locationId:world,ambit:'land',slot:0,built:true,online:!!o.open,hp:5,draw:500})
+    if(!i) structs.push({type:14,id:'5-20',locationId:world,ambit:'land',slot:0,built:true,online:!!o.open&&!o.shut,hp:5,draw:500})
     if(hot) structs.push({type:15,id:'5-21',locationId:world,ambit:'land',slot:1,built:true,online:false,hp:5,draw:500})
     const p={
       id,name,planetName:world,planetId:world,fleetId:fleet,fleetLocation:world,fleetStatus:'onStation',guildId:'0-5',
       ore:stored,planetOre:i?(o.childHeat?0:5):(o.ground??9),alpha:0,powerVerified:true,inventoryVerified:!o.unverified,
-      capacity:i?(o.capacity??1750):1750,load:75,charge:i?(o.charge??10):20,structs,
-      height:456,productionHeight:456,observedAt:clock-(o.stale?106000:0),deadline,windowSeconds:86400,
+      capacity:i?(o.capacity??1750):1750,load:!i&&o.open?575:75,charge:i?(o.charge??10):20,structs,
+      height:456,productionHeight:456,observedAt:clock-(o.stale?106000:0),deadline:o.expired?Math.floor(clock/1000):deadline,windowSeconds:86400,
       mine:{required:3,progress:cut,solvedToday:mined,hasSolved:!!(cut||mined),solvedDay:i?'0':String(day-(mined?0:1)),
         structId:i?'':'5-20',online:!i&&!!o.open},
       refine:{required:6,progress:hot?o.heat:0,solvedToday:hot,hasSolved:hot,solvedDay:hot?String(day):'0',structId:hot?'5-21':'',online:false}
     }
-    return feel(id,i,p,undefined,0,false)
+    return feel(id,i,p,tasks[id]?.name,0,false)
   })
   const self=restoreWill({purpose:o.garden?'garden':'freedom'})
   const bounds=openingBounds
   const identities=hands.map((h,i)=>({address:'demo-'+i,playerId:h.id,guildId:'0-5',
     permissions:i&&o.lock?'1':'7340033'}))
   const current=()=>({active:false})
-  const conductor={active:false,current,options:bounds,shift:{active:false},rows:[],deferred:[],outstanding:()=>false,
+  const conductor={active:false,current,options:bounds,shift:{active:false},rows:o.step?[{id:'1-1',fresh:true}]:[],deferred:[],outstanding:()=>false,
     startInstinct:async(plan)=>{window.grants.push(plan);return true},stop:deny}
   const hearing={active:true,history:[],scanning:false,relayGate:gate,mix:{level:.4,captions:true,width:1,pitch:1},
     enable:deny,stop:deny,scanAll:deny}
   const m={identities,conductor,hearing,own:true,bodies:hands.map(h=>h.body),preview:false,assembly:{frames:[]},
-    afterTurn:{},sortie:{},tasks:{},duties:{active:0,plans:{},start:deny},campaign:{fleets:{},records:[],policy:()=>({})},
+    afterTurn:{},sortie:{},tasks,duties:{active:o.duty?1:0,plans,start:deny},campaign:{fleets:{},records:[],policy:()=>({})},
     state:{time:new Date(clock).toISOString(),height:456,chainId:'trial',
       bodies:Object.fromEntries(hands.map(h=>[h.id,h.body])),bodyStatus:Object.fromEntries(hands.map(h=>[h.id,'live']))},
     chronicle:{records:[]},memories:[],refresh:id=>window.moves.push('refresh '+id),issue:deny,stopAll:deny,notify:deny,
@@ -73,7 +75,10 @@ const stubs = {
   'model.tsx': "export const num=n=>String(n),read=key=>key==='active'?'linked':undefined",
   'campaign.ts': 'export const canPatrol=()=>false',
   'strategy.ts': 'export const raidHold=()=>true',
-  'formation.ts': "export const useDesigns=()=>({}), directive=()=>{throw Error('directive')}",
+  'formation.ts': `export const useDesigns=()=>({}), directive=(_m,_id,order)=>{
+    if(order.kind!=='mine'||order.structId!=='5-20')throw Error('unexpected directive')
+    return {disabled:false,view:{reserve:0,pending:0}}
+  }`,
   'invitation.ts': 'export const growthReserve=()=>575',
   'foundry.ts': "export const nextStep=()=>{throw Error('nextStep')}",
   'inside-ear.ts': 'export class InsideEar{ stop(){} update(){} feel(){} }',
@@ -180,9 +185,40 @@ test('the second cut, ore and a new landing keep a next choice without automatic
   await p.keyboard.press('v')
   assert.match(await p.evaluate(() => window.readings.at(-1)), /Cut 2 of 3.*Imagine a second hand/)
   await p.keyboard.press('v')
-  await show({ open: true })
+  await show({ open: true, job: 'Extracting ore' })
   await grow.waitFor()
   assert.doesNotMatch(await caption.innerText(), /next opening/)
+  // A watch has ended or the window has turned. The booking still costs
+  // 500 W, but a new invitation could otherwise be waiting on nobody.
+  await show({ open: true })
+  await button('Find a gram').waitFor()
+  assert.equal(await grow.count(), 0)
+  const nextCut = { open: true, cut: 1, step: true }
+  await show(nextCut)
+  await button('Mine one step').waitFor()
+  assert.match(await caption.innerText(), /Cut 2 of 3/)
+  const working = { ...nextCut, job: 'Extracting ore' }
+  await show({ ...working, duty: '5-20' })
+  await grow.waitFor()
+  for (const changed of [
+    { job: 'Refining ore' },
+    { owner: '1-2' },
+    { world: '2-2' },
+    { shut: true },
+    { expired: true },
+    { duty: '5-99' },
+    { duty: '5-20', ended: true },
+    { job: 'Listening for a response' },
+  ]) {
+    await show({ ...working, ...changed })
+    assert.equal(await grow.count(), 0)
+  }
+  await show(working)
+  await grow.waitFor()
+  await show(nextCut)
+  await button('Mine one step').waitFor()
+  assert.deepEqual(await moves(), [])
+  assert.deepEqual(await proposed(), [])
   await show({ waiting: true })
   await button('Find a gram').tap()
   assert.deepEqual(await moves(), ['metabolism'])

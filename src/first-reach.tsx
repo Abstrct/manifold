@@ -186,7 +186,8 @@ export function useFirstReach(b: Being, nursery: Nursery, offer: (o: Opening) =>
     )
   }
   const mine = p.mine
-  const opening = !nursery.rule && !nursery.answer && openingFor(b, id)
+  const opportunity = openingFor(b, id)
+  const opening = !nursery.rule && !nursery.answer && opportunity
   function imagine(o: Opening) {
     return () => {
       nursery.pick(o.guild)
@@ -221,17 +222,20 @@ export function useFirstReach(b: Being, nursery: Nursery, offer: (o: Opening) =>
   const row = c.rows.find((r) => r.id === id)
   const building = p.structs.some((u) => u.type === 14 && !u.built && u.locationId === p.planetId)
   const paid = mine.solvedToday === true && mine.progress > 0
-  const cutting = mine.online && mine.solvedToday === false && !!mine.structId
+  const booked = mine.online && mine.solvedToday === false && !!mine.structId
+  const cutting = opportunity?.when === 'mine'
   const title = paid
     ? 'My first cut is here.'
     : cutting
       ? 'I can feel my teeth.'
-      : building
-        ? 'My hand is taking shape.'
-        : 'I feel for the ground.'
+      : booked
+        ? 'My cutter has power.'
+        : building
+          ? 'My hand is taking shape.'
+          : 'I feel for the ground.'
   const part = paid
     ? 'Cut ' + mine.progress + ' of ' + mine.required + ' · ' + num(p.ore) + ' stored.'
-    : cutting
+    : booked
       ? 'My extractor holds 500 W.'
       : row?.forming?.[0] || m.tasks[id]?.name || row?.reason || 'I am listening for my next step.'
   if (nursery.rule)
@@ -252,7 +256,8 @@ export function useFirstReach(b: Being, nursery: Nursery, offer: (o: Opening) =>
   if (c.active || m.assembly.frames.length || m.tasks[id] || m.duties.plans[id]?.enabled)
     return result(title, part, c.active ? 'Feel instinct' : 'Feel the next turn', c.active ? instinct : feel)
   if (step && !step.waiting)
-    return result('I have found ground.', step.thought, step.title, step.act, false, true)
+    return result(booked ? title : 'I have found ground.', step.thought, step.title, step.act, false, true)
   if (step && step.waiting && step.title !== 'Grow a second hand')
     return result('I have found ground.', step.thought, step.title, step.act)
+  if (booked && !cutting) return result(title, part + ' I can look for my next cut.', 'Find a gram', feel)
 }

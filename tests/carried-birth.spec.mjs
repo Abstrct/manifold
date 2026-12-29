@@ -19,7 +19,8 @@ const parent='1-7',child='1-98', origin='0-5'
 localStorage.setItem('echo.active',JSON.stringify('linked'))
 const events=window.log=[]
 const players=id=>({id,name:id,guildId:origin,load:id===child?25:575,capacity:3600,powerVerified:true,
-  observedAt:Date.now(),personalCapacity:0,substationId:'4-1',planetId:id===parent?'2-1':id===child?'':'2-2',structs:[],
+  observedAt:Date.now(),personalCapacity:0,substationId:'4-1',planetId:id===parent?'2-1':id===child?'':'2-2',
+  structs:id===parent?[{id:window.machine||'5-6',type:14,built:true,online:!window.credit,hp:5,locationId:'2-1'}]:[],
   mine:{progress:window.credit?1:0,solvedToday:!!window.credit,structId:window.machine||'5-6',online:!window.credit},refine:{},deadline:window.deadline})
 window.deadline=Math.floor(Date.now()/1000)+86400
 window.fetch=async url=>{
@@ -38,7 +39,8 @@ function View(){
  const m={
   identities:ids.map(playerId=>({playerId,address:'mock',guildId:origin})), own:true,preview:false,
   state:{chainId:CHAIN,bodyStatus:Object.fromEntries(ids.map(id=>[id,'live'])),time:new Date().toISOString(),bodies:Object.fromEntries(hands.map(h=>[h.id,h.body])),height:500},
-  duties:{plans:{}},campaign:{fleets:{}},tasks:{},
+  duties:{plans:{}},campaign:{fleets:{}},
+  tasks:window.credit||window.paused?{}:{[parent]:{owner:{id:parent,planetId:'2-1'},name:'Extracting ore'}},
   conductor:{options:{reserve:100},shift:{},outstanding:()=>false},
   hearing:{active:true,enable(){},relayGate:{interrupt(){}},mix:{}},
   open:window.go=value=>{location.hash=value;go(value)},
@@ -203,6 +205,16 @@ test('a second name stays local until a deliberate invitation for this exact tur
   await p.locator('.sn-power').waitFor()
   assert.ok(await send.isEnabled())
   await p.evaluate(() => {
+    window.paused = true
+    window.redraw()
+  })
+  assert.ok(await send.isDisabled())
+  await p.evaluate(() => {
+    window.paused = false
+    window.redraw()
+  })
+  assert.ok(await send.isEnabled())
+  await p.evaluate(() => {
     window.credit = true
     window.redraw()
   })
@@ -246,6 +258,11 @@ test('the same hand can invite after a new step or explicitly invite now on an a
     if (!paid) {
       await p.getByText(/waiting for a new extraction/).waitFor()
       assert.deepEqual(await p.evaluate(() => window.log), [])
+      await p.evaluate(() => {
+        window.paused = true
+        window.redraw()
+      })
+      assert.equal(await p.locator('#state').textContent(), 'waiting')
       await p.evaluate(() => {
         window.credit = true
         window.redraw()

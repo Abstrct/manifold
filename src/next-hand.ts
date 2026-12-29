@@ -1,4 +1,5 @@
 import type { Being } from './being'
+import type { Player } from './network'
 import { signOf, type Origin } from './growth'
 import { CHAIN } from './orders/protocol'
 
@@ -11,6 +12,35 @@ export type Opening = Readonly<{
   guild: Origin
   family: readonly string[]
 }>
+
+// A cutter can stay powered after a watch ends. Only a local extraction
+// at this world can support a new invitation that waits for its cut.
+function extracting({ m }: Being, p: Player) {
+  const task = m.tasks[p.id]
+  const duty = m.duties.plans[p.id]
+  const now = Date.now()
+  return (
+    task?.owner?.id === p.id &&
+    task.owner.planetId === p.planetId &&
+    task.name === 'Extracting ore' &&
+    p.mine.online === true &&
+    !!p.deadline &&
+    p.deadline * 1000 > now &&
+    (!duty?.enabled ||
+      (duty.planetId === p.planetId &&
+        duty.until > now &&
+        duty.slots.some((s) => s.key === 'mine' && s.id === p.mine.structId))) &&
+    p.structs.some(
+      (s) =>
+        s.id === p.mine.structId &&
+        s.type === 14 &&
+        s.locationId === p.planetId &&
+        s.built &&
+        s.hp > 0 &&
+        s.online,
+    )
+  )
+}
 
 export function openingFor(b: Being, id?: string): Opening | undefined {
   const { m, hands } = b
@@ -48,7 +78,7 @@ export function openingFor(b: Being, id?: string): Opening | undefined {
       if (
         when === 'power'
           ? p.mine.solvedToday !== true || !(p.mine.progress > 0)
-          : p.mine.solvedToday !== false || !p.mine.online
+          : p.mine.solvedToday !== false || p.id !== h.id || !extracting(b, p)
       )
         continue
       return { id: h.id, key, when, guild, family: hands.map((hand) => hand.id) }
@@ -56,6 +86,8 @@ export function openingFor(b: Being, id?: string): Opening | undefined {
   }
 }
 
+// An armed invitation follows the original rig and window. The worker can
+// leave before the reading with its credit arrives.
 export function stillHere(b: Being, from: Opening) {
   const hand = b.hands.find((h) => h.id === from.id)
   const p = hand?.body

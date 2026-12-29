@@ -59,7 +59,7 @@ Stay in **All of me**. On a new hand, **Find my world** sends the ship looking f
 
 While I am cutting or refining, **Visit my guild** carries this hand into [Undertone](undertone.md). I can listen for others doing the same work and feel when my own turn ends. This invitation appears for small families of up to six.
 
-While the extractor has power, choose **Imagine a second hand**. Try its name in the other ear. **Invite after this cut** holds one place until this step arrives, the turn closes or an hour passes. If I’ve already earned it, I can choose **Invite one hand now** instead. Both require enough power for the new hand and all the existing ones, with at least 575 W kept back. A change of machine or production window ends this wait. A new name and its actions are public. The new hand stays in this browser.
+While I am cutting, choose **Imagine a second hand**. If my cutter has power but nobody here is working it, choose **Mine one step** or **Find a gram** first. Try its name in the other ear. **Invite after this cut** holds one place until this step arrives, the turn closes or an hour passes. If I’ve already earned it, I can choose **Invite one hand now** instead. Both require enough power for the new hand and all the existing ones, with at least 575 W kept back. A change of machine or production window ends this wait. A new name and its actions are public. The new hand stays in this browser.
 
 Stay in Becoming and keep this tab in view. **Withdraw** lets go of a pending invitation. **Shift + X** stops further orders as well. A request already sent may still answer. When I feel the second hand, **Find the next world** sends only that one to land. It needs a fresh watch to start work.
 
