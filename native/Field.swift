@@ -78,6 +78,11 @@ struct Reading: Codable, Equatable {
   var work: Int { field.filter(\.active).count }
   var attention: Int { field.filter(\.alarming).count }
   var credits: Int { field.reduce(0) { $0 + $1.mine + $1.refine } }
+  var mining: Int { field.reduce(0) { $0 + $1.mine } }
+  var refining: Int { field.reduce(0) { $0 + $1.refine } }
+  var gaps: Int { field.reduce(0) { $0 + $1.gaps } }
+  var visits: Int { field.reduce(0) { $0 + $1.visits } }
+  var credited: Int { field.filter { $0.mine + $0.refine > 0 }.count }
   var summary: String {
     "\(reach) of \(field.count) hands in reach. \(work) working. \(credits) credits. \(attention) need attention."
   }
@@ -225,6 +230,7 @@ struct Scene {
     taps = false
   var practiceCount = 33, practiceStep = 4
   var replaying = false
+  var tally = false
   var selected: Hand? {
     guard let row = tape.current, row.field.indices.contains(focus) else { return nil }
     return row.field[focus]
@@ -243,14 +249,39 @@ struct Scene {
     case .interrupted: return "Interrupted"
     }
   }
+  var source: String {
+    if practicing || tape.current == nil { return status }
+    return "Linked · " + status
+  }
   var summary: String {
-    status + ". "
-      + (tape.current?.summary ?? "Start a watch with the field option or press P to practice.")
+    guard let frame = tape.current else {
+      return "Waiting. Start a linked watch with the field option or press P to practice."
+    }
+    if status == "Dreaming" || status == "Practice" { return source + ". " + frame.summary }
+    return
+      "\(source). At this reading \(frame.reach) of \(frame.field.count) hands were in reach and \(frame.work) were working. \(frame.credits) credits. \(frame.attention) alerts."
+  }
+  var recap: String {
+    guard let frame = tape.current else { return summary }
+    let minutes = (frame.last - frame.started) / 60_000
+    let span = minutes == 0 ? "Under one minute." : "\(minutes) minutes since the start."
+    let details =
+      "\(frame.mining) extraction and \(frame.refining) refining credits across \(frame.credited) hands. \(frame.visits) visits. \(frame.gaps) hand gaps."
+    let result =
+      "\(source). \(span) At this reading \(frame.reach) of \(frame.field.count) hands were in reach. \(details)"
+    if practicing { return result + " These hands are simulated." }
+    if status == "Dreaming" {
+      return result + " Open Wake Manifold to end this watch and hear the night."
+    }
+    if status == "Morning" || status == "Stopped" {
+      return result + " Open Wake Manifold for the full memory."
+    }
+    return result + " Later changes are unknown from this reading."
   }
   var detail: String {
     guard let h = selected else { return summary }
     return
-      "\(status). Hand \(focus+1). \(h.state.title). \(h.power). \(h.mine) extraction and \(h.refine) refining credits. \(h.visits) visits. \(h.gaps) gaps."
+      "\(source). Hand \(focus+1). \(h.state.title). \(h.power). \(h.mine) extraction and \(h.refine) refining credits. \(h.visits) visits. \(h.gaps) gaps."
   }
   mutating func train(_ count: Int) {
     practicing = true
@@ -522,7 +553,7 @@ func paint(_ c: CGContext, _ scene: Scene, _ time: Double) {
   let status = scene.status
   let tone = status == "Dreaming" ? ice : status == "Last signal" ? 0xff817c : copper
   disk(c, CGPoint(x: 677, y: 36), 4, ink(tone))
-  label(c, status.uppercased(), 695, 36, 12, ink(tone), .mono, 0, 1.9)
+  label(c, scene.source.uppercased(), 695, 36, 12, ink(tone), .mono, 0, 1.7)
   if let state = current {
     label(
       c, stamp(state.last - state.started) + "   /   " + stamp(state.until - state.started), 1080,
@@ -530,7 +561,38 @@ func paint(_ c: CGContext, _ scene: Scene, _ time: Double) {
   }
   paintLattice(c, scene, time)
   line(c, 674, 80, 1080, 80, fine)
-  if let frame = current, let selected = scene.selected {
+  if let frame = current, scene.tally {
+    label(c, "NIGHT TALLY", 674, 116, 13, dim, .mono, 0, 2)
+    label(c, "\(frame.reach) answered", 671, 171, 47, text, .regular)
+    label(
+      c, "\(frame.credited) of \(frame.field.count) hands earned credit.", 674, 225, 18, ink(ice),
+      .regular)
+    for (i, pair) in [
+      ("Extraction steps", frame.mining), ("Refining steps", frame.refining),
+      ("Arriving visitors", frame.visits), ("Gaps across hands", frame.gaps),
+    ].enumerated() {
+      let y = CGFloat(291 + i * 55)
+      line(c, 674, y - 27, 1080, y - 27, fine)
+      label(c, pair.0, 674, y, 18, text, .regular)
+      label(c, String(pair.1), 1080, y, 24, ink(i == 0 ? copper : i == 1 ? ice : pearl), .mono, 1)
+    }
+    line(c, 674, 482, 1080, 482, fine)
+    let live = status == "Dreaming"
+    let saved = status == "Morning" || status == "Stopped"
+    if scene.practicing {
+      label(c, "These hands are simulated.", 674, 526, 17, dim, .regular)
+      label(c, "P   Return to the linked field", 674, 558, 16, ink(ice), .regular)
+    } else if live || saved {
+      label(
+        c, live ? "Wake early and hear this watch" : "Hear the full memory in Dreaming", 674, 526,
+        17, dim, .regular)
+      label(c, "Open Wake Manifold.command", 674, 558, 17, ink(ice), .regular)
+    } else {
+      label(c, "Only this reading is known here.", 674, 526, 17, dim, .regular)
+      label(c, "Later changes may be missing.", 674, 558, 17, ink(copper), .regular)
+    }
+    label(c, "B   Return to one hand", 674, 600, 14, text, .mono)
+  } else if let frame = current, let selected = scene.selected {
     let tint = ink(selected.state.tone)
     label(
       c, "HAND  " + number(scene.focus) + "   /   " + String(frame.field.count), 674, 116, 13, dim,
@@ -552,14 +614,14 @@ func paint(_ c: CGContext, _ scene: Scene, _ time: Double) {
       c, (status == "Dreaming" || status == "Practice") ? "ALL HANDS" : "LAST READING", 674, 414,
       12, dim, .mono, 0, 1.6)
     label(
-      c, "\(frame.work) working   ·   \(frame.credits) credits   ·   \(frame.attention) alerts",
+      c, "\(frame.work) at work   ·   \(frame.credits) credits   ·   \(frame.attention) alerts",
       674, 453, 18, text, .regular)
     let events = scene.tape.deltas
     let recent = scene.tape.index == 0 ? "FIRST READING" : "WHAT CHANGED"
     label(c, recent, 674, 503, 12, dim, .mono, 0, 1.6)
     if events.isEmpty {
       label(
-        c, frame.state == .dreaming ? "Listening for a change." : "One reading held in memory.",
+        c, status == "Dreaming" ? "Listening for a change." : "One reading held in memory.",
         674, 545, 17, text, .regular)
     }
     for (j, delta) in events.prefix(3).enumerated() {
@@ -569,7 +631,7 @@ func paint(_ c: CGContext, _ scene: Scene, _ time: Double) {
     }
   } else {
     label(c, "No reading yet", 671, 164, 46, text, .regular)
-    label(c, "A watch with the field option can reach me.", 674, 226, 18, dim, .regular)
+    label(c, "Keep Dreaming needs the --field option.", 674, 226, 18, dim, .regular)
     label(c, "Press P to practice with 33 synthetic hands.", 674, 260, 18, ink(copper), .regular)
     label(c, "This view can listen, pause and replay.", 674, 332, 17, text, .regular)
     label(c, "It cannot give an order.", 674, 365, 17, text, .regular)
@@ -591,7 +653,9 @@ func paint(_ c: CGContext, _ scene: Scene, _ time: Double) {
     "← →  hand     ↑ ↓  eight     [ ]  changes     Space  "
       + (scene.tape.following ? "pause" : "follow") + "     R  replay     F  focus change", 48, 692,
     13, text)
-  label(c, "A  summary     S  voice " + voice + "     H  touch " + tap, 48, 724, 13, ink(ice))
+  label(
+    c, "A  summary    B  night tally    S  voice " + voice + "    H  touch " + tap, 48, 724, 13,
+    ink(ice))
   label(
     c, "M  motion     C  contrast     P  practice     N  scale     Q  quit", 1080, 724, 13, dim,
     .mono, 1)
@@ -601,7 +665,7 @@ func paint(_ c: CGContext, _ scene: Scene, _ time: Double) {
     1080, 692, 13, dim, .mono, 1)
 }
 
-func render(_ path: String, _ count: Int) throws {
+func render(_ path: String, _ count: Int, _ tally: Bool) throws {
   let scale: CGFloat = 1.5
   guard
     let c = CGContext(
@@ -614,6 +678,7 @@ func render(_ path: String, _ count: Int) throws {
   c.scaleBy(x: scale, y: -scale)
   var scene = Scene()
   scene.train(count)
+  scene.tally = tally
   scene.focus = min(6, count - 1)
   paint(c, scene, 5)
   let data = NSMutableData()
@@ -647,7 +712,7 @@ final class FieldView: NSView {
     setAccessibilityRole(.group)
     setAccessibilityLabel("Manifold tactile field")
     setAccessibilityHelp(
-      "A gives a spoken summary. S toggles speech. H toggles touch. Arrows move between hands. F finds the strongest change. Brackets step through readings. R replays. Space pauses or follows. P toggles practice."
+      "A gives a spoken summary. B opens the spoken night tally. S toggles speech. H toggles touch. Arrows move between hands. F finds the strongest change. Brackets step through readings. R replays. Space pauses or follows. P toggles practice."
     )
     if practice { scene.train(33) }
     tick()
@@ -680,7 +745,7 @@ final class FieldView: NSView {
   }
   private func present() {
     needsDisplay = true
-    setAccessibilityValue(scene.summary + " " + scene.detail)
+    setAccessibilityValue(scene.tally ? scene.recap : scene.summary + " " + scene.detail)
   }
   private func notice(_ now: Double) {
     if let first = scene.tape.deltas.first, now - lastCue >= 2.5 {
@@ -757,6 +822,7 @@ final class FieldView: NSView {
     present()
   }
   private func focus(_ value: Int) {
+    scene.tally = false
     scene.focus = value
     present()
     touch(scene.selected?.alarming == true)
@@ -809,6 +875,14 @@ final class FieldView: NSView {
         seek(scene.tape.index + 1)
         return
       case "a": announce(scene.summary, spoken: true)
+      case "b":
+        if scene.tape.current != nil { scene.tally.toggle() }
+        if scene.tally || scene.tape.current == nil {
+          announce(scene.recap, spoken: true)
+        } else {
+          if speech.isSpeaking { speech.stopSpeaking(at: .immediate) }
+          announce(scene.detail)
+        }
       case "s":
         scene.voice.toggle()
         if scene.voice && speaker == nil {
@@ -831,6 +905,7 @@ final class FieldView: NSView {
         announce(scene.contrast ? "High contrast." : "Normal contrast.")
       case "p":
         scene.replaying = false
+        scene.tally = false
         scene.focus = 0
         if scene.practicing {
           scene.practicing = false
@@ -877,11 +952,17 @@ final class FieldView: NSView {
   }
 }
 
-func inspect() {
+func inspect(_ tally: Bool) {
   guard let data = try? FileHandle.standardInput.read(upToCount: 32769),
     let value = parse(data)
   else { exit(2) }
-  print(value.summary)
+  if tally {
+    var scene = Scene()
+    scene.tape.accept(value)
+    print(scene.recap)
+  } else {
+    print(value.summary)
+  }
 }
 func exercise() {
   for count in [1, 8, 33, 64, 128] {
@@ -903,14 +984,15 @@ func exercise() {
   print("Verified wrapping, bounded history, pause, follow and stale detection for 1–128 hands.")
 }
 let args = Array(CommandLine.arguments.dropFirst())
-if args == ["--inspect"] {
-  inspect()
+if args == ["--inspect"] || args == ["--inspect-tally"] {
+  inspect(args == ["--inspect-tally"])
 } else if args == ["--exercise"] {
   exercise()
-} else if args.count == 3 && args[0] == "--render", let count = Int(args[2]),
+} else if args.count == 3 && ["--render", "--render-tally"].contains(args[0]),
+  let count = Int(args[2]),
   (1...128).contains(count)
 {
-  do { try render(args[1], count) } catch {
+  do { try render(args[1], count, args[0] == "--render-tally") } catch {
     fputs("Cannot create preview. Choose a new local filename.\n", stderr)
     exit(2)
   }

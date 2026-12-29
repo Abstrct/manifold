@@ -32,6 +32,20 @@ try {
     '112 of 128 hands in reach. 48 working. 256 credits. 48 need attention.',
   )
   const stored = JSON.parse(data)
+  for (const [state, label] of [
+    ['stopped', 'Stopped'],
+    ['interrupted', 'Interrupted'],
+    ['dawn', 'Morning'],
+  ]) {
+    const reading = { ...stored, state, ended: state === 'dawn' ? stored.until : stored.last }
+    const recap = run(['--inspect-tally'], JSON.stringify(reading))
+    assert.ok(recap.includes('Linked · ' + label))
+    assert.match(recap, /128 extraction and 128 refining credits across 128 hands/)
+    assert.match(recap, /128 hand gaps/)
+    assert.doesNotMatch(recap, /hidden|playerId|ticket|name/)
+    if (state === 'interrupted') assert.match(recap, /unknown/)
+    else assert.match(recap, /full memory/)
+  }
   for (const edit of [
     (x) => (x.field = []),
     (x) => x.field.push(x.field[0]),
@@ -46,14 +60,20 @@ try {
     edit(sample)
     assert.equal(spawnSync(binary, ['--inspect'], { input: JSON.stringify(sample), timeout: 5000 }).status, 2)
   }
-  for (const n of [33, 128]) {
-    const png = join(folder, 'hands-' + n + '.png')
-    run(['--render', png, String(n)])
+  for (const [mode, n] of [
+    ['--render', 33],
+    ['--render', 128],
+    ['--render-tally', 33],
+  ]) {
+    const png = join(folder, mode + n + '.png')
+    run([mode, png, String(n)])
     const buf = await readFile(png)
     assert.deepEqual([buf.readUInt32BE(16), buf.readUInt32BE(20)], [1704, 1140])
     assert.ok(buf.length > 100000)
   }
-  console.log('Checked one anonymous projection, eight malformed inputs and two offscreen renders.')
+  console.log(
+    'Checked one anonymous projection, three wake states, eight malformed inputs and three offscreen renders.',
+  )
 } finally {
   await session.release()
   await rm(folder, { recursive: true, force: true })

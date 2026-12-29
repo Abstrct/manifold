@@ -10,7 +10,11 @@ Start the optional [night companion](night-companion.md) from the project direct
 node scripts/night-companion.mjs --hours 8 --field
 ```
 
-Open **Feel Manifold.command** and leave practice with **P** if needed. The viewer listens for the latest anonymous reading on this Mac. It works while Dreaming is dark and can also display the final saved reading after wake. Closing the viewer has no effect on the watch. Wake early with **Control+C** in the companion terminal.
+Open **Feel Manifold.command** and leave practice with **P** if needed. **Linked** identifies the most recent anonymous companion reading on this Mac. It works while Dreaming is dark and can also display the final saved reading after wake. Closing the viewer has no effect on the watch.
+
+Press **B** for a spoken and visual tally of hands in reach, hands with credit, extraction and refining steps, arriving visitors and gaps. The tally follows the selected reading. **Morning** and **Stopped** describe a saved point in time. **Interrupted** or **Last signal** means later changes may be missing.
+
+To stop the companion and open the matching recording in the linked browser, use **Wake Manifold.command**. In the browser press **M** if sound is off, then **B** for a short recap or **R** to hear every hand. For a quiet stop without opening a window use **Control+C** in the companion terminal.
 
 ## Follow your hands
 
@@ -18,22 +22,23 @@ The central count is how many hands answered. The outer numbers mark groups of e
 
 The highlighted thread and the reading beside it stay with your focus. Available watts are the last observed capacity minus demand, rounded down. Credits count steps. A step can move a streak without yielding ore or Alpha.
 
-| Key or gesture | Effect |
-| --- | --- |
-| Left and right arrows, or click a marker | Move one hand or choose a bearing |
-| Up and down arrows | Move eight places |
-| **F** | Focus the strongest change, falling back to a hand needing attention |
-| **A** | Request a spoken summary, including hands out of reach |
-| **S** | Toggle spoken changes and focus readings |
-| **H** | Toggle trackpad cues. Strong alerts use a different tap on supported hardware |
-| **Space** | Pause or follow the latest reading |
-| **[** and **]**, or click a history mark | Step among changes observed while this viewer was running |
-| **R** | Replay those readings at three seconds per change. Press again to pause |
-| **M** and **C** | Toggle motion and high contrast independently |
-| **P** and **N** | Enter or leave practice and change its scale |
-| **Q** or **Escape** | Leave the viewer |
+| Key or gesture                           | Effect                                                                        |
+| ---------------------------------------- | ----------------------------------------------------------------------------- |
+| Left and right arrows, or click a marker | Move one hand or choose a bearing                                             |
+| Up and down arrows                       | Move eight places                                                             |
+| **F**                                    | Focus the strongest change, falling back to a hand needing attention          |
+| **A**                                    | Request a spoken summary, including hands out of reach                        |
+| **B**                                    | Show and speak the night tally, or return to an individual hand               |
+| **S**                                    | Toggle spoken changes and focus readings                                      |
+| **H**                                    | Toggle trackpad cues. Strong alerts use a different tap on supported hardware |
+| **Space**                                | Pause or follow the latest reading                                            |
+| **[** and **]**, or click a history mark | Step among changes observed while this viewer was running                     |
+| **R**                                    | Replay those readings at three seconds per change. Press again to pause       |
+| **M** and **C**                          | Toggle motion and high contrast independently                                 |
+| **P** and **N**                          | Enter or leave practice and change its scale                                  |
+| **Q** or **Escape**                      | Leave the viewer                                                              |
 
-Speech and touch begin off. The viewer uses an installed English system voice when available. Trackpad support depends on the hardware and current Mac settings. Keep the viewer in focus for cues. Strong changes take precedence over routine ones. Each cue summarizes one reading. VoiceOver can read the current field and focused hand. The initial motion and contrast choices follow macOS preferences. Controls change only this view.
+Automatic speech and touch begin off. **A** and **B** request one spoken reading using an installed English system voice when available. Trackpad support depends on the hardware and current Mac settings. Keep the viewer in focus for cues. Strong changes take precedence over routine ones. Each cue summarizes one reading. VoiceOver can read the current field, focused hand or tally. The initial motion and contrast choices follow macOS preferences. Controls change only this view.
 
 ## Scope and gaps
 
@@ -50,6 +55,7 @@ OUT="$(mktemp -d)"
 swiftc -O -module-cache-path "$OUT/cache" native/Field.swift -o "$OUT/Field"
 node native/field-check.mjs "$OUT/Field"
 "$OUT/Field" --render "$OUT/preview.png" 33
+"$OUT/Field" --render-tally "$OUT/tally.png" 33
 ```
 
-The checks cover anonymous data exchange, malformed readings, selection wrap, pause and follow, retained history, heartbeat expiry and 33- and 128-hand offscreen renders. These checks never open an interactive window. Speech intelligibility, tactile response and keyboard use still need an interactive Mac playtest.
+The checks cover anonymous data exchange, malformed readings, selection wrap, pause and follow, retained history, heartbeat expiry, three wake states and 33- and 128-hand offscreen renders. These checks never open an interactive window. Speech intelligibility, tactile response and keyboard use still need an interactive Mac playtest.
