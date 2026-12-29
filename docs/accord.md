@@ -105,6 +105,16 @@ Choose another voice and open **Relief**. When the orbit is quiet, use **Rehears
 
 Both kinds of mark are readable by anyone who sees them. Relief marks include a public verification key, signatures, pair, world, first fleet, arrival, timing and a fixed observation. No chat, orders, raw work or credentials are embedded. **Show mark for manual copying** reveals the text. The signing domain is fixed locally and omitted from new handoffs. Earlier fully qualified marks are still readable here. Use matching current clients to exchange new marks.
 
+### Listen for room
+
+[Hear a change of visitor on the testnet](changing-visitor.mp3) · [What River and Briar observed](becoming-live.md#another-visitor-took-the-place)
+
+In **Direct fleet → Scout destination**, look for **Places in orbit**. An ordinary world has one visitor place. The home fleet has its own place. Some worlds have additional capacity. A full orbit or an inconsistent reading holds the departure. Leaving a world can expose the ore kept there.
+
+**Listen for room** senses a full orbit for up to two minutes. The first reading happens now. Later readings are separated by ten seconds. A place opening gives a soft recovery sound if listening is on and no urgent signal is speaking. A change at the front can still leave every place occupied. Either change ends the wait and triggers a fresh surface reading. Only **Deploy fleet here** sends the fleet.
+
+The wait ends on departure from this view, a hidden tab, a lost reading or a global stop. A place can close again between the observation and a move. An empty visitor place says nothing about the presence of a defender.
+
 ## A pulse between two hands
 
 Choose two idle hands in the same guild with full control on this device. Rest other duties and use **Read path** to take a fresh reading. Keep this browser’s memory, including its linked hands, until the exchange has been closed and the surplus returned.

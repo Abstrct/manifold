@@ -61,9 +61,41 @@ test('all bodies share one clock and stream, with independent profiles and lifet
     delete globalThis.mockConnect
   })
 
-  const { startNetwork, readPlayer } = await import(
+  const { startNetwork, readPlayer, visitorSpace } = await import(
     'data:text/javascript;base64,' + Buffer.from(chunk.code).toString('base64')
   )
+  await t.test('a visitor place is free only with a consistent queue and its extra capacity', () => {
+    const row = {
+      status: 'active',
+      locationListStart: '9-12',
+      locationListLast: '9-12',
+      locationListCount: '1',
+      locationListExtra: '0',
+    }
+    assert.deepEqual(visitorSpace(row), { count: 1, capacity: 1, front: '9-12' })
+    assert.deepEqual(visitorSpace({ ...row, locationListExtra: 2 }), { count: 1, capacity: 3, front: '9-12' })
+    assert.deepEqual(
+      visitorSpace({ ...row, locationListStart: '', locationListLast: '', locationListCount: 0 }),
+      { count: 0, capacity: 1, front: '' },
+    )
+    assert.deepEqual(
+      visitorSpace({ ...row, locationListLast: '9-15', locationListCount: 2, locationListExtra: 1 }),
+      { count: 2, capacity: 2, front: '9-12' },
+    )
+    for (const bad of [
+      { locationListCount: 0 },
+      { locationListCount: '2' },
+      { locationListCount: '' },
+      { locationListExtra: undefined },
+      { locationListExtra: -1 },
+      { locationListExtra: '0.5' },
+      { locationListExtra: Number.MAX_SAFE_INTEGER },
+      { locationListLast: '9-4' },
+      { locationListStart: '1-9' },
+      { status: 'retired' },
+    ])
+      assert.equal(visitorSpace({ ...row, ...bad }), undefined)
+  })
   const unavailable = new Set(['1-3'])
   let tick,
     now = Date.now(),

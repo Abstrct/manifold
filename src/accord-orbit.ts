@@ -57,6 +57,7 @@ export type Orbit = {
   front: string
   arrival: number
   count: number
+  capacity: number
   cover: Cover
   gate: Gate
   remaining?: number
@@ -76,14 +77,21 @@ function queue(w: World, host: string, world: string) {
     front = p.locationListStart,
     tail = p.locationListLast
   const count = n(p.locationListCount)
-  found(p.id === world && p.owner === host && p.status === 'active' && count <= 1 + n(p.locationListExtra))
+  const capacity = 1 + n(p.locationListExtra)
+  found(
+    p.id === world &&
+      p.owner === host &&
+      p.status === 'active' &&
+      Number.isSafeInteger(capacity) &&
+      count <= capacity,
+  )
   if (!count) {
     found(front === '' && tail === '')
-    return { count, front, arrival: 0 }
+    return { count, capacity, front, arrival: 0 }
   }
   const arrival = n(w.planetAttributes.blockRaiderArrived)
   found(arrival > 0 && id(front, 9) && id(tail, 9) && (count === 1) === (front === tail))
-  return { count, front, arrival }
+  return { count, capacity, front, arrival }
 }
 function up(unit: Ship, ship: string, fleet: string, owner: string) {
   const s = unit.Struct,
@@ -178,6 +186,7 @@ export async function readOrbit(host: string, world: string, stop: AbortSignal, 
   const checked = queue(last, host, world)
   found(
     checked.count === here.count &&
+      checked.capacity === here.capacity &&
       checked.arrival === here.arrival &&
       checked.front === here.front &&
       planet.Planet.locationListLast === last.Planet.locationListLast &&

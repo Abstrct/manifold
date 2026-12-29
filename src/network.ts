@@ -99,6 +99,7 @@ export interface Planet {
   maxOre: number
   shield: number
   visitor: string
+  orbit?: VisitorSpace
   status: string
   structs: Struct[]
 }
@@ -140,6 +141,7 @@ interface PlanetData {
     locationListStart: string
     locationListLast?: string
     locationListCount?: Value
+    locationListExtra?: Value
     status: string
   }
   gridAttributes: Grid
@@ -347,6 +349,45 @@ async function readStructs(
   return result.filter(Boolean)
 }
 
+export type VisitorSpace = { count: number; capacity: number; front: string }
+type QueueReading = Pick<
+  PlanetData['Planet'],
+  'status' | 'locationListStart' | 'locationListLast' | 'locationListCount' | 'locationListExtra'
+>
+
+// The home fleet occupies no visitor place. An absent or inconsistent
+// count means unknown, even when the front of the queue looks empty.
+export function visitorSpace(p: QueueReading): VisitorSpace | undefined {
+  const integer = (v?: Value) =>
+    v !== undefined && /^(0|[1-9]\d*)$/.test(String(v)) && Number.isSafeInteger(+v) ? +v : NaN
+  const count = integer(p.locationListCount),
+    capacity = 1 + integer(p.locationListExtra)
+  const front = p.locationListStart,
+    last = p.locationListLast
+  if (
+    p.status !== 'active' ||
+    !Number.isSafeInteger(capacity) ||
+    !Number.isSafeInteger(count) ||
+    count > capacity
+  )
+    return
+  const fleet = (f?: string) => typeof f === 'string' && /^9-[1-9]\d{0,18}$/.test(f)
+  if (
+    count === 0
+      ? front !== '' || last !== ''
+      : !fleet(front) || !fleet(last) || (front === last) !== (count === 1)
+  )
+    return
+  return { count, capacity, front }
+}
+
+export async function readVisitorSpace(world: string, host: string) {
+  requireId(world, 'planet')
+  requireId(host, 'player')
+  const { Planet: p } = await get<PlanetData>(LCD + '/structs/planet/' + world)
+  return p.id === world && p.owner === host ? visitorSpace(p) : undefined
+}
+
 export async function scoutPlanet(planetId: string): Promise<Planet> {
   requireId(planetId, 'planet')
   const data = await get<PlanetData>(`${LCD}/structs/planet/${planetId}`)
@@ -361,6 +402,7 @@ export async function scoutPlanet(planetId: string): Promise<Planet> {
     maxOre: number(row.maxOre),
     shield: number(data.planetAttributes.planetaryShield),
     visitor: row.locationListStart,
+    orbit: visitorSpace(row),
     structs: await readStructs(data),
   }
 }

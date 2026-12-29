@@ -477,6 +477,13 @@ export default function ReliefWatch(a: Props) {
             {evidence && call && (
               <>
                 {fromHere(evidence)}
+                {evidence.capacity && (
+                  <small>
+                    {evidence.capacity === evidence.count
+                      ? 'No room for another visitor.'
+                      : evidence.capacity - evidence.count + ' of ' + evidence.capacity + ' visitor places open.'}
+                  </small>
+                )}
                 <p>{outcome(evidence)}</p>
                 {watch?.shieldReturned && !!evidence.count && (
                   <small>Their shields returned. The last visitor still has to leave.</small>

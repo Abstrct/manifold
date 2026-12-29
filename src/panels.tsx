@@ -37,6 +37,7 @@ import {
 } from './model'
 import { readRoster, scoutPlanet, type Planet, type Member, type NetworkEvent } from './network'
 import { Transmissions } from './Transmissions'
+import { ListenForRoom } from './orbit-listen'
 import { Build, UnitOrders, Route } from './directives'
 
 import { BodySense, bodyLinks, intentions, type Item } from './intentions'
@@ -310,6 +311,8 @@ function PlanetView({ id }: { id: string }) {
     )
   const local = p.planetId === id
   const depleted = own && local && p.planetOre === 0
+  const orbit = result.orbit
+  const full = !!orbit && orbit.count === orbit.capacity
   return (
     <>
       {depleted ? (
@@ -326,6 +329,14 @@ function PlanetView({ id }: { id: string }) {
       <Readout name="Underground ore" value={result.ore + ' / ' + result.maxOre} />
       <Readout name="Planetary shield" value={num(result.shield)} />
       <Readout name="Visiting fleet" value={result.visitor || 'None'} />
+      <Readout
+        name="Places in orbit"
+        value={orbit ? orbit.count + ' / ' + orbit.capacity + (full ? ' · Full' : ' occupied') : 'Unknown'}
+      />
+      {full && !local && p.fleetLocation !== id && (
+        <ListenForRoom key={id} world={result} scan={() => retry((x) => x + 1)} />
+      )}
+
       {result.owner && (
         <Row
           title={local ? p.name : result.owner}
@@ -392,7 +403,14 @@ function PlanetView({ id }: { id: string }) {
         ) : (
           <Row
             title="Deploy fleet here"
-            detail="Leaving home exposes my stored ore."
+            disabled={full || !orbit || !!task}
+            detail={
+              full
+                ? 'Every visitor place is taken.'
+                : !orbit
+                  ? 'I need a clear reading of the orbit.'
+                  : 'Leaving home exposes my stored ore.'
+            }
             icon={Ship}
             action={() => issue({ kind: 'move', planetId: id }, 'Deploying to ' + result.name)}
           />

@@ -20,8 +20,9 @@ The 33 entered **Work & dream** at 15:29 on the earlier Dreaming release. The ne
 | 18:54:34 | Altair | One of three extraction steps. Load fell by 500 W. |
 | 19:07:39 | Cinder | One of three extraction steps. Load fell by 500 W. |
 | 20:49:40 | Umbra | One of three extraction steps. Load fell by 500 W. |
+| 21:03:41 | Lumen | One of three extraction steps. Load fell by 500 W. |
 
-Sable and Caelum were independently visible at cycle 5,099,893. Pale followed at 5,101,995, Iona at 5,102,314, Nadir at 5,103,589, Dawn at 5,104,097 and Reef at 5,104,471. Altair followed at 5,105,128 and Cinder at 5,105,615. Umbra followed at 5,109,436. This Cinder is one of the original 33. Cinder-1229 below belongs to a separate mind. The power belongs to each hand separately. No step here paid ore. A production window spans a day. Progress in one window cannot prove a streak across later days.
+Sable and Caelum were independently visible at cycle 5,099,893. Pale followed at 5,101,995, Iona at 5,102,314, Nadir at 5,103,589, Dawn at 5,104,097 and Reef at 5,104,471. Altair followed at 5,105,128 and Cinder at 5,105,615. Umbra followed at 5,109,436 and Lumen at 5,109,963. This Cinder is one of the original 33. Cinder-1229 below belongs to a separate mind. The power belongs to each hand separately. No step here paid ore. A production window spans a day. Progress in one window cannot prove a streak across later days.
 
 ## A smaller mind
 
@@ -141,7 +142,21 @@ At 20:24:43 Fennec left for Briar's world. Cycle 5,108,501 showed one visiting f
 
 Quill accepted. At 20:26:09 their independent readings agreed. Ore credit was blocked even with the shields up. The pair exchanged new observations at 20:27:13, 20:28:17 and 20:29:21. Four minutes into the watch, Quill still heard a single visitor. Only Fennec could withdraw that fleet. Fennec left at 20:30:05. Both sides heard the orbit clear at 20:30:13, compared one last observation and exchanged a farewell.
 
-At cycle 5,108,695 all three fleets were home, with six hull each on their Command Ships and 25 shield points on each world. No one fired or collected ore. These were three controlled browser profiles. The observations sampled the visit at intervals. A hostile encounter, a second visitor and independent human responses remain separate tests.
+At cycle 5,108,695 all three fleets were home, with six hull each on their Command Ships and 25 shield points on each world. No one fired or collected ore. These were three controlled browser profiles. The observations sampled the visit at intervals. A hostile encounter and independent human responses remain separate tests.
+
+### Another visitor took the place
+
+![Quill holds at home and can listen for a place in Briar’s orbit.](occupied-orbit.jpg)
+
+[Hear River recognize the change](changing-visitor.mp3)
+
+At 21:00:27 Fennec was first above Briar. Tern attempted to join. Its preliminary check failed. Tern never left home and Fennec returned. The world reported zero extra places, so only one visiting fleet could fit. We added an explicit capacity reading and a way to listen for an opening.
+
+At 21:04:14 Fennec had returned to Briar’s world. Briar asked River for a watch. Both heard a protected world with one visitor. We paused both observations. At 21:04:27 Quill saw one of one places taken and stayed home. We chose **Listen for room**. Fennec recalled. A new scan offered a departure. At cycle 5,109,987 Quill was still home. At 5,109,988 we independently observed an empty orbit. Only then did we send Quill.
+
+At 21:04:44 River and Briar resumed listening and recognized a different visit. Both watches stopped. River's earlier observation disagreed with Briar's fresh one. River prepared another answer. At 21:04:49 their readings agreed. After a farewell and recall, cycle 5,110,005 placed all four fleets at home with full shields, no visitors and no stored ore. No guns fired.
+
+The sound comes from River’s browser. The two listeners could tell that a different visitor was first when they resumed. They could not tell from those two samples alone whether there had been an empty orbit in between.
 
 ## A dissenting voice
 
@@ -307,4 +322,4 @@ At 20:46:49 River compared the retelling with its own evidence. Both columns had
 
 ## What these observations leave open
 
-The small mind proves a worker can move on. It cannot establish the performance of a production watch across 128 live hands. The 512- and 1,024-hand fields are perceptual rehearsals. Synthetic checks also cover paid power delivery and interruption, losing a shared supply, carrying memories between devices and replaying a night. A full ore-to-Alpha streak, paid delivery with eligible test players, relief across a change of visitor and the feel of physical haptics require separate evidence.
+The small mind proves a worker can move on. It cannot establish the performance of a production watch across 128 live hands. The 512- and 1,024-hand fields are perceptual rehearsals. Synthetic checks also cover paid power delivery and interruption, losing a shared supply, carrying memories between devices and replaying a night. A full ore-to-Alpha streak, paid delivery with eligible test players, two concurrent visitors on a world with more than one place and the feel of physical haptics require separate evidence.
