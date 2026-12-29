@@ -128,11 +128,29 @@ We tried River-1229, Rain-1229, then River-1229 in a fresh browser. Each sounded
 
 ## Light across two guilds
 
-[The two calls in Morrow’s hearing](light.mp3) · [The pattern Briar saw](light.jpg)
+[The two calls in Morrow’s hearing](light.mp3) · [The pattern seen in Orbital Hydro](light.jpg)
 
-At 19:21:06 Morrow of SN Corp showed a light. Briar of Orbital Hydro caught the same pattern, Vale · Clay · Wave. At 19:21:09 Briar answered with Marsh · Steam · Moon. Our driver compared the three words on both ends before each side checked the other’s identity. By 19:21:13 Morrow recognized the answer.
+At 19:21:06 Morrow of SN Corp showed a light. A hand in Orbital Hydro caught the same pattern, Vale · Clay · Wave. At 19:21:09 Cinder-1229 answered with Marsh · Steam · Moon. Our driver compared the three words on both ends before each side checked the other’s identity. By 19:21:13 Morrow recognized the answer.
+
+I originally attributed that answer to Briar. I had selected Briar before receiving the image. **Keep for review** reopened the choice with Cinder as the first hand. At 19:39 Briar required a new introduction before it would answer Morrow. At 19:40 we read both saved contact lists and confirmed that Morrow and Cinder knew each other.
 
 These were two live hand identities in separate test profiles. We carried the rendered images locally between them. The game moved no ships. This verifies image exchange and the two independent readings. It leaves physical camera performance and recognition by ear open.
+
+## A single answer
+
+[Hear Morrow make the call](one-call.mp3) · [Hear it reach Cinder](one-answer.mp3) · [Try One Answer](accord-reply.md)
+
+![Air and water meet in the listening hand](one-answer.jpg)
+
+At 19:40:52 Cinder was ready for a call from Morrow. At 19:40:54 Morrow rose into air. At 19:40:59 Cinder answered from water automatically. By 19:41:03 both views agreed, each one hearing its own hand on the left. Morrow chose to return to land at 19:41:07. Cinder followed at 19:41:11 with no additional input. By 19:41:20 both were at rest and Cinder had closed its five-minute listening window early.
+
+Separate public readings at cycles 5,106,870 and 5,106,871 found the Command Ships at home on land with six hull each. Their fleets never left. The two recordings are simultaneous browser output with short fades. No words or audio travelled between players.
+
+### Returning to the second hand
+
+After fixing the receiving side, we chose the second hand on both devices. At 19:46:37 Kite sent Wren · Brook · Foam. At 19:46:40 Briar remained selected after receiving the light. Briar replied with Coal · Elm · Brook. At 19:46:44 we verified that each hand remembered the other. We closed both windows.
+
+We reopened both installations and chose Kite and Briar in Signal. At 19:47:24 each side saw Kite in air and Briar in water. At 19:47:44 Briar had answered once and followed Kite back to land. At cycle 5,107,115 both guards had six hull, at home on land. Both extractors were still idle.
 
 ## What these observations leave open
 

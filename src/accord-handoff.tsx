@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, X, Unlink } from 'lucide-react'
 import { useMind, read } from './model'
 import { control, guildId, playerId } from './accord-sensor'
@@ -7,9 +7,17 @@ import { latestParcel, type Parcel } from './accord-inbox'
 import { OpenFile, GiveMark } from './accord-delivery'
 import { words } from './accord-light-mark'
 import { inspect, type Letter } from './accord-transfer'
+import type { Identity } from './orders/protocol'
+
+// Preserve the chosen actor across parcels without keeping a signer or
+// granting the next available hand permission to speak in its place.
+export type MeetVoice = Readonly<Pick<Identity, 'playerId' | 'address' | 'guildId'>>
+export const meetVoice = ({ playerId, address, guildId }: Identity): MeetVoice => ({ playerId, address, guildId })
 
 type Props = {
   own: string
+  choice?: MeetVoice
+  pick: (voice: MeetVoice) => void
   local: string[]
   now: number
   parcel: Parcel | null
@@ -75,7 +83,7 @@ function Threshold({ across, met }: { across: boolean; met: boolean }) {
   )
 }
 
-export default function Handoff({ own, local, now, parcel, close, signal, place }: Props) {
+export default function Handoff({ own, choice, pick, local, now, parcel, close, signal, place }: Props) {
   const m = useMind()
   const preview = useMemo(() => {
     if (parcel)
@@ -85,7 +93,6 @@ export default function Handoff({ own, local, now, parcel, close, signal, place 
         return
       }
   }, [parcel])
-  const [choice, pick] = useState('')
   const [status, say] = useState('')
   const [busy, wait] = useState(false)
   const [known, remember] = useState<Hello>()
@@ -93,13 +100,21 @@ export default function Handoff({ own, local, now, parcel, close, signal, place 
   const hands =
     m.preview || !m.identity
       ? []
-      : m.identities.filter((i) => control(i) && playerId(i.playerId) && guildId(i.guildId))
+      : m.identities.filter((i) => control(i) && !!i.address && playerId(i.playerId) && guildId(i.guildId))
   const seats = preview?.council?.seats
   const hereSeats = seats?.filter((s) => local.includes(s.id))
   const directed = hereSeats ? hereSeats[0]?.id || '' : preview && preview.to !== '-' ? preview.to : ''
-  const actor =
-    hands.find((i) => i.playerId === (directed || choice || own)) ?? (!directed && !choice ? hands[0] : undefined)
+  const selectable = !directed && !seats
+  const target = directed || (selectable ? choice?.playerId || own : '')
+  const matches = hands.filter((i) => i.playerId === target)
+  const candidate = matches.length === 1 ? matches[0] : undefined
+  const changed =
+    choice?.playerId === target &&
+    candidate &&
+    (candidate.address !== choice.address || candidate.guildId !== choice.guildId)
+  const actor = changed ? undefined : candidate
   const mine = actor?.playerId || ''
+  const turn = useMemo(() => Symbol(), [mine, actor?.address, actor?.guildId])
   const localName = (id: string) => {
     const name = m.state.bodies[id]?.name?.trim()
     return name && name !== id ? name : ''
@@ -122,6 +137,7 @@ export default function Handoff({ own, local, now, parcel, close, signal, place 
   const available = (out: Prepared) =>
     !!actor &&
     mine === out.c.from &&
+    actor.guildId === out.c.guild &&
     out.c.until > Date.now() &&
     (out.c.to === '-'
       ? awaiting(mine, out.c)
@@ -129,9 +145,17 @@ export default function Handoff({ own, local, now, parcel, close, signal, place 
   const ready = prepared && available(prepared) ? prepared : null
   const mounted = useRef(true)
   const heading = useRef<HTMLHeadingElement>(null)
-  const current = useRef({ actor, local })
-  current.current = { actor, local }
-  useEffect(() => {
+  const current = useRef({ actor, local, turn })
+  useLayoutEffect(() => {
+    current.current = { actor, local, turn }
+    if (selectable && actor && !choice) pick(meetVoice(actor))
+  })
+  useLayoutEffect(() => {
+    remember(undefined)
+    give(undefined)
+    say('')
+  }, [turn])
+  useLayoutEffect(() => {
     mounted.current = true
     heading.current?.focus()
     return () => {
@@ -145,6 +169,7 @@ export default function Handoff({ own, local, now, parcel, close, signal, place 
       !mounted.current ||
       document.hidden ||
       latestParcel() !== parcel ||
+      current.current.turn !== turn ||
       fresh?.address !== actor.address ||
       fresh.playerId !== mine ||
       fresh.guildId !== actor.guildId
@@ -175,7 +200,7 @@ export default function Handoff({ own, local, now, parcel, close, signal, place 
         if (here()) give(out)
       }
     } catch {
-      if (mounted.current)
+      if (mounted.current && current.current.turn === turn)
         say(
           action === 'read'
             ? 'I could not verify this voice. Check the time and which hand the answer was meant for.'
@@ -206,19 +231,21 @@ export default function Handoff({ own, local, now, parcel, close, signal, place 
   const blocked =
     !preview || preview.until <= now
       ? 'This mark is unreadable or its time has passed.'
-      : misplaced
-        ? 'This council needs exactly one of its named hands in reach, in the same guild as on the invitation.'
-        : hidden
-          ? 'That voice belongs to one of my own hands.'
-          : silenced
-            ? seats
-              ? 'I have silenced a voice in this council.'
-              : 'I have silenced this voice.'
-            : directed && !actor
-              ? 'Only ' + directed + ' can use this mark.'
-              : preview.hello && directed && !known && !localReply
-                ? 'This answer has no open invitation on this device.'
-                : ''
+      : directed && changed
+        ? 'This hand has changed. Discard this mark and choose the hand again in Meet.'
+        : misplaced
+          ? 'This council needs exactly one of its named hands in reach, in the same guild as on the invitation.'
+          : hidden
+            ? 'That voice belongs to one of my own hands.'
+            : silenced
+              ? seats
+                ? 'I have silenced a voice in this council.'
+                : 'I have silenced this voice.'
+              : directed && !actor
+                ? 'Only ' + directed + ' can use this mark.'
+                : preview.hello && directed && !known && !localReply
+                  ? 'This answer has no open invitation on this device.'
+                  : ''
   return (
     <section className="ac-handoff" aria-label="Meet another mind">
       <div className="ac-line">
@@ -253,11 +280,10 @@ export default function Handoff({ own, local, now, parcel, close, signal, place 
           )}
         </div>
       )}
-      {!directed &&
-        !seats &&
+      {selectable &&
         !known &&
-        actor &&
-        (hands.length > 1 ? (
+        hands.length > 0 &&
+        (hands.length > 1 || !actor ? (
           <>
             <label>
               My voice
@@ -265,11 +291,15 @@ export default function Handoff({ own, local, now, parcel, close, signal, place 
                 value={mine}
                 disabled={busy}
                 onChange={(e) => {
-                  pick(e.target.value)
-                  say('')
-                  give(undefined)
+                  const selected = hands.find((i) => i.playerId === e.target.value)
+                  if (selected && !busy) pick(meetVoice(selected))
                 }}
               >
+                {!actor && (
+                  <option value="" disabled>
+                    Choose a hand
+                  </option>
+                )}
                 {hands.map((i) => (
                   <option key={i.playerId} value={i.playerId}>
                     {voiceName(i.playerId)}
@@ -277,10 +307,14 @@ export default function Handoff({ own, local, now, parcel, close, signal, place 
                 ))}
               </select>
             </label>
-            <details className="ac-address">
-              <summary>Public hand</summary>
-              {mine}
-            </details>
+            {actor ? (
+              <details className="ac-address">
+                <summary>Public hand</summary>
+                {mine}
+              </details>
+            ) : (
+              <p role="status">My chosen voice changed or left reach. Choose a hand to continue.</p>
+            )}
           </>
         ) : (
           <details className="ac-address">
@@ -288,6 +322,9 @@ export default function Handoff({ own, local, now, parcel, close, signal, place 
             {mine}
           </details>
         ))}
+      {actor && (known || directed) && hands.length > 1 && (
+        <div className="ac-tag">My voice · {voiceName(mine)}</div>
+      )}
       {parcel ? (
         known ? (
           <>
@@ -362,6 +399,7 @@ export default function Handoff({ own, local, now, parcel, close, signal, place 
                 <button
                   disabled={busy}
                   onClick={() => {
+                    if (!here()) return
                     try {
                       closeIntro(mine, open.id)
                       give(undefined)
@@ -388,7 +426,7 @@ export default function Handoff({ own, local, now, parcel, close, signal, place 
           </div>
         </>
       )}
-      {!actor && (!parcel || !!preview) && (
+      {!actor && !changed && (!selectable || !hands.length) && (!parcel || !!preview) && (
         <>
           <p>Link {directed || 'a hand'} and return to Accord in this tab.</p>
           <button onClick={() => m.open('identity')}>

@@ -13,7 +13,7 @@ const a = '1-16128',
 const fixture = `
   import { createRoot } from 'react-dom/client'
   import { MindContext } from './model'
-  import { publicId } from './orders/keys'
+  import { publicId, makeVoice } from './orders/keys'
   import { offer as duelOffer } from './duel'
   import { GiveMark as DuelOutput, TakeDuel as DuelInput } from './accord-delivery'
   import './style.css'
@@ -25,12 +25,28 @@ const fixture = `
   window.notices=[]
   window.copies=[]
   window.withdrawals=[]
+  window.signedBy=[]
   window.publicId=publicId
   const id=new URL(location.href).searchParams.get('id')
   const number=id.slice(2),guildId=(id==='1-16133'?'0-8':'0-1'),identity={wallet:'guest',permissions:'1',address:publicId,playerId:id,guildId,
     planetId:'2-'+number,fleetId:'9-'+number}
   const root=createRoot(document.querySelector('#app'))
   const ship={type:1,id:'5-'+number,locationId:'9-'+number,ambit:'land',online:true,built:true,hp:3}
+  let second
+  window.addVoice=(playerId,name)=>{
+    const n=playerId.slice(2)
+    const extra={...identity,address:makeVoice(playerId),playerId,guildId:'0-1',planetId:'2-'+n,fleetId:'9-'+n}
+    window.changeVoice=mode=>{
+      const linked={...extra}
+      if(mode==='denied')linked.permissions='0'
+      if(mode==='regrouped')linked.guildId='0-55'
+      if(mode==='replaced')linked.address=makeVoice(playerId)
+      second=mode==='gone'?undefined:{linked,name}
+      show()
+    }
+    window.changeVoice('normal')
+    return extra.address
+  }
   let audible=false, mode='live',visit='',duel=null,extract=false,field=''
   window.challenge=async guest=>{
     duel=await duelOffer(identity,{
@@ -48,10 +64,17 @@ const fixture = `
       fleetLocation:'2-'+number,planetId:'2-'+number,fleetId:'9-'+number,visitor:'',structs:[ship]}
     if (visit && visit===p.fleetId) {p.fleetStatus='away';p.fleetLocation='2-16128'}
     if (visit && p.id==='1-16128') p.visitor=visit
+    const bodies={[id]:p},bodyStatus={[id]:mode==='stale'?'stale':'live'}
+    if(second){
+      const i=second.linked
+      bodies[i.playerId]={...p,id:i.playerId,name:second.name,guildId:i.guildId,planetId:i.planetId,fleetId:i.fleetId,
+        fleetLocation:i.planetId,structs:[{...ship,id:'5-'+i.playerId.slice(2),locationId:i.fleetId}]}
+      bodyStatus[i.playerId]='live'
+    }
     const m={
-      identity,identities:[identity],preview:mode==='preview',own:true,
+      identity,identities:second?[identity,second.linked]:[identity],preview:mode==='preview',own:true,
       conductor:{active:mode==='busy',options:{reserve:25}},
-      state:{time:new Date().toISOString(),bodyStatus:{[id]:mode==='stale'?'stale':'live'},bodies:{[id]:p}},
+      state:{time:new Date().toISOString(),bodyStatus,bodies},
       tasks:{},campaign:{fleets:{}},duties:{plans:{}},assembly:{frames:[]},sortie:{},hearing:{
         active:audible,mix:{width:1,pitch:1,level:.3},enable(){audible=true;show()}
       },
@@ -74,16 +97,27 @@ const inventedKeys = `
   import { hex } from '@scure/base'
   import { secp256k1 } from '@noble/curves/secp256k1'
   import { sha256 } from '@noble/hashes/sha2'
-  const secret=secp256k1.utils.randomPrivateKey()
-  const pubkey=secp256k1.getPublicKey(secret)
+  const voices=new Map()
   export const addressFor=key=>'test'+hex.encode(key)
-  export const publicId=addressFor(pubkey)
-  export async function loadGuest(){return {playerId:new URL(location.href).searchParams.get('id'),pubkey}}
-  export async function signText(_,message){
+  export function makeVoice(playerId){
+    const secret=secp256k1.utils.randomPrivateKey(),pubkey=secp256k1.getPublicKey(secret),address=addressFor(pubkey)
+    voices.set(address,{secret,pubkey,playerId})
+    return address
+  }
+  export const publicId=makeVoice(new URL(location.href).searchParams.get('id'))
+  export async function loadGuest(address){
+    if(window.pauseSigner) await new Promise(resolve=>{window.releaseSigner=resolve})
+    const {playerId,pubkey}=voices.get(address)
+    return {playerId,pubkey}
+  }
+  export async function signText(address,message){
+    const {playerId,secret}=voices.get(address)
+    window.signedBy.push(playerId)
     return hex.encode(secp256k1.sign(sha256(new TextEncoder().encode(message)),secret,{prehash:false,lowS:true}).toCompactRawBytes())
   }
 `
 const mock = {
+  'conductor.ts': 'export const outstanding=()=>true',
   'orders/keys.ts': inventedKeys,
   'network.ts': `export const LCD='https://accord.test'; export async function readRoster(guildId){return ['909'].map(id=>({id:'1-'+id,guildId,name:'Companion '+id}))}`,
   'hearing.ts': `export const sound={ctx:{
@@ -166,7 +200,8 @@ async function encounter(t) {
     planes = { [a]: 'land', [b]: 'land' }
   let height = 42000,
     visit = '',
-    identityReads = 0
+    identityReads = 0,
+    pauseVerification
   const capture = async (p, name) => {
     if (process.env.ACCORD_SCREENSHOTS === '1')
       await p.screenshot({ path: '.private/accord-dist/' + name + '.png' })
@@ -180,7 +215,7 @@ async function encounter(t) {
       errors.push('socket')
       s.close()
     })
-    await context.route('**/*', (route) => {
+    await context.route('**/*', async (route) => {
       const req = route.request(),
         url = new URL(req.url())
       if (
@@ -215,7 +250,10 @@ async function encounter(t) {
         const [, , type, value] = url.pathname.split('/'),
           n = value?.split('-')[1],
           who = '1-' + n
-        if (type === 'address') identityReads++
+        if (type === 'address') {
+          identityReads++
+          await pauseVerification
+        }
         const json = url.pathname.endsWith('blocks/latest')
           ? {
               block: {
@@ -325,12 +363,17 @@ async function encounter(t) {
 
   return {
     hand,
+    second: async (p, id, name) =>
+      addresses.set(await p.evaluate(([i, n]) => window.addVoice(i, n), [id, name]), id),
     receive,
     send,
     capture,
     errors,
     planes,
     reads: () => identityReads,
+    pauseReads: (until) => {
+      pauseVerification = until
+    },
     visitFleet: (id) => {
       visit = id
     },
@@ -1067,5 +1110,166 @@ test('light refuses unrelated images and stale marks, and releases capture on ca
     await r.evaluate(() => [...window.issued, ...window.withdrawals, ...window.copies, ...window.notes]),
     [],
   )
+  assert.deepEqual(errors, [])
+})
+
+test('Meet keeps the chosen second hand through Light, signs from it, and routes an addressed answer to its original hand', async (t) => {
+  const { hand, second, errors, reads, send, receive, capture } = await encounter(t)
+  const l = await hand(a, { width: 1050, height: 780 })
+  const r = await hand(b, { width: 320, height: 720 })
+  const picked = '1-770',
+    other = '1-771'
+  const selection = (p) => p.getByRole('combobox', { name: 'My voice' })
+  const voices = (p, id) =>
+    p.evaluate(
+      (id) =>
+        JSON.parse(localStorage.getItem('echo.accord.hello.1.structstestnet-111.' + id) || '{}').voices ?? [],
+      id,
+    )
+  await second(l, other, 'Haven')
+  await second(r, picked, 'Briar')
+  await click(l, 'Meet')
+  await click(r, 'Meet')
+  await selection(r).selectOption({ label: 'Briar' })
+  assert.equal(await selection(r).inputValue(), picked)
+  await click(l, 'Prepare introduction')
+  await click(l, 'Show my light')
+  const png = await l.getByRole('dialog').locator('canvas').screenshot()
+  await click(r, 'Receive light')
+  await r
+    .getByLabel('Choose a light image')
+    .setInputFiles({ name: 'light.png', mimeType: 'image/png', buffer: png })
+  await click(r, 'Keep for review')
+  await button(r, 'Check and remember').waitFor()
+  assert.equal(await selection(r).inputValue(), picked)
+  assert.equal(reads(), 0)
+  await fits(r, 'Second hand at review')
+  await capture(r, 'meet-multiple-voice')
+  await click(r, 'Check and remember')
+  await text(r, 'My voice · Briar')
+  assert.deepEqual(await voices(r, b), [])
+  assert.deepEqual(await voices(r, picked), [a])
+  await click(r, 'Prepare my answer')
+  const answer = await send(r)
+  const decoded = Buffer.from(new URL(answer).hash.split('Manifold.1.')[1], 'base64url').toString()
+  assert.equal(decoded.split('|')[2], picked)
+  assert.equal(decoded.split('|')[4], a)
+  assert.deepEqual(await r.evaluate(() => window.signedBy), [picked])
+  await click(l, 'Hide my light')
+  await selection(l).selectOption({ label: 'Haven' })
+  await receive(l, answer)
+  assert.equal(await selection(l).count(), 0, 'the addressed answer has one destination')
+  await click(l, 'Check and remember')
+  await text(l, 'I know how to find you.')
+  assert.deepEqual(await voices(l, a), [picked])
+  assert.deepEqual(await voices(l, other), [])
+  assert.deepEqual(await l.evaluate(() => window.signedBy), [a])
+  await click(r, 'Open Signal together')
+  await text(r, 'Within · ' + picked)
+  await text(r, 'Beyond · ' + a)
+  assert.equal(reads(), 2)
+  for (const p of [l, r]) assert.deepEqual(await p.evaluate(() => [...window.issued, ...window.withdrawals]), [])
+  assert.deepEqual(errors, [])
+})
+
+test('Meet refuses fallback after a missing, changed or replaced voice, including during public verification', async (t) => {
+  const { hand, second, send, receive, errors, reads, pauseReads } = await encounter(t)
+  const l = await hand(a, { width: 950, height: 700 }),
+    r = await hand(b, { width: 320, height: 690 })
+  const id = '1-801'
+  await second(r, id, 'Orchid')
+  await click(l, 'Meet')
+  await click(l, 'Prepare introduction')
+  const invite = await send(l)
+  const wire = new URL(invite).hash.slice('#accord/'.length)
+  await click(r, 'Meet')
+  const selection = r.getByRole('combobox', { name: 'My voice' })
+  await selection.selectOption({ label: 'Orchid' })
+  const file = { name: 'friend.txt', mimeType: 'text/plain', buffer: Buffer.from(wire) }
+  await r.getByLabel('Open a Manifold file').setInputFiles(file)
+  await button(r, 'Check and remember').waitFor()
+  assert.equal(await selection.inputValue(), id)
+  await receive(r, invite)
+  assert.equal(await selection.inputValue(), id)
+  const alter = (mode) => r.evaluate((mode) => window.changeVoice(mode), mode)
+  for (const mode of ['gone', 'denied', 'regrouped', 'replaced']) {
+    await alter(mode)
+    await text(r, 'My chosen voice changed')
+    assert.equal(await selection.inputValue(), '')
+    assert.equal(await button(r, 'Check and remember').count(), 0)
+    assert.equal(await button(r, 'Prepare my answer').count(), 0)
+    await fits(r, 'No fallback ' + mode)
+  }
+  assert.equal(reads(), 0)
+  await alter('normal')
+  await button(r, 'Check and remember').waitFor()
+  assert.equal(await selection.inputValue(), id)
+  let release
+  const started = r.waitForRequest('**/structs/address/**', { timeout: 8000 })
+  const wait = new Promise((resolve) => {
+    release = resolve
+  })
+  pauseReads(wait)
+  await click(r, 'Check and remember')
+  await started
+  await alter('gone')
+  await text(r, 'My chosen voice changed')
+  release()
+  await r.waitForFunction(() => document.querySelector('select')?.disabled === false)
+  assert.deepEqual(
+    await r.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('echo.accord.hello.'))),
+    [],
+  )
+  assert.deepEqual(await r.evaluate(() => window.signedBy), [])
+  await selection.selectOption(b)
+  await click(r, 'Check and remember')
+  await button(r, 'Prepare my answer').waitFor()
+  await click(r, 'Prepare my answer')
+  await button(r, 'Show my light').waitFor()
+  assert.deepEqual(await r.evaluate(() => window.signedBy), [b])
+  assert.deepEqual(errors, [])
+})
+
+test('Meet cannot switch senders during signing or lose an addressed reply to a replacement control identity', async (t) => {
+  const { hand, second, send, receive, errors, reads } = await encounter(t)
+  const l = await hand(a, { width: 320, height: 790 })
+  const r = await hand(b, { width: 980, height: 800 })
+  const id = '1-802'
+  await second(l, id, 'Iris')
+  await click(l, 'Meet')
+  const select = l.getByRole('combobox', { name: 'My voice' })
+  await select.selectOption({ label: 'Iris' })
+  await l.evaluate(() => {
+    window.pauseSigner = true
+  })
+  await click(l, 'Prepare introduction')
+  await l.waitForFunction(() => !!window.releaseSigner)
+  await l.evaluate(() => window.changeVoice('gone'))
+  await text(l, 'My chosen voice changed')
+  await l.evaluate(() => {
+    window.pauseSigner = false
+    window.releaseSigner()
+  })
+  await l.waitForFunction(() => document.querySelector('select')?.disabled === false)
+  assert.deepEqual(await l.evaluate(() => window.signedBy), [])
+  assert.equal(await button(l, 'Prepare introduction').count(), 0)
+  await l.evaluate(() => window.changeVoice('normal'))
+  await click(l, 'Prepare introduction')
+  await receive(r, await send(l))
+  await click(r, 'Check and remember')
+  await click(r, 'Prepare my answer')
+  const answer = await send(r)
+  await l.evaluate(() => window.changeVoice('replaced'))
+  await text(l, 'My chosen voice changed')
+  await receive(l, answer)
+  await text(l, 'This hand has changed')
+  assert.equal(await button(l, 'Check and remember').count(), 0)
+  assert.equal(reads(), 1)
+  assert.deepEqual(await l.evaluate(() => window.signedBy), [id])
+  await l.evaluate(() => window.changeVoice('normal'))
+  await click(l, 'Check and remember')
+  await text(l, 'My voice · Iris')
+  await text(l, 'I know how to find you.')
+  assert.equal(reads(), 2)
   assert.deepEqual(errors, [])
 })

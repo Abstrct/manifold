@@ -2,6 +2,8 @@
 
 Open **Becoming → Accord** or `#accord`. Two clocks give the encounter its shape. My own breath takes 3.84 seconds. Another presence swells over 2.719 seconds. The further voice has a stable position to my right, derived from its public player ID. Movement, loss of contact and return each have a different sound. The room uses Manifold’s existing spatial sounds, mix, haptics and quieter motion setting.
 
+A friend I know can call while I listen. [Give one hand an answer](accord-reply.md) for up to five minutes. [Hear the first live call](one-call.mp3) and [listen as the hand that answered it](one-answer.mp3). Either hand can go quiet.
+
 ## Meet across guilds
 
 Two friends can find each other without typing player IDs or pasting long marks.

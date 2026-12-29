@@ -33,11 +33,13 @@ import { Circle, Exchange, Promises, familiarity, type Lens } from './accord-com
 import AccordField, { bearing } from './accord-field'
 import Trade from './accord-trade'
 import ReliefWatch from './accord-relief'
-import Handoff from './accord-handoff'
+import Handoff, { type MeetVoice } from './accord-handoff'
 import { useParcel } from './accord-delivery'
 import Council from './accord-council'
 import { dismissParcel } from './accord-inbox'
 import type { Letter } from './accord-transfer'
+import { useReply, ReplyChoice, replyWords, ReplyTrace, replyTime, StopAnswer, voice } from './accord-reply-view'
+import type { Stage } from './accord-reply'
 import { UndertoneDoor } from './undertone-door'
 import './accord.css'
 
@@ -64,6 +66,7 @@ function usePair(
     [beat, hit] = useState<Beat>(),
     [lost, lose] = useState(false)
   const [attempt, again] = useState(0)
+  const wake = useRef<() => void>(() => {})
   const fast = useRef(close)
   fast.current = close
   const key = local.join('/')
@@ -99,10 +102,12 @@ function usePair(
         before = null
         lose(true)
       }
+      if (active === turn) active = null
       timer = window.setTimeout(scan, before ? (fast.current || before.caller ? 3800 : 9400) : 25000)
     }
     function stop() {
       active?.abort()
+      active = null
       clearTimeout(timer)
       before = null
     }
@@ -114,13 +119,19 @@ function usePair(
       if (!document.hidden) void scan()
     }
     document.addEventListener('visibilitychange', visibility)
+    wake.current = () => {
+      if (active || document.hidden) return
+      clearTimeout(timer)
+      void scan()
+    }
     void scan()
     return () => {
+      wake.current = () => {}
       stop()
       document.removeEventListener('visibilitychange', visibility)
     }
   }, [own, peer, key, enabled, record, attempt])
-  return { frame, beat, lost, retry: () => again((v) => v + 1) }
+  return { frame, beat, lost, retry: () => again((v) => v + 1), nudge: () => wake.current() }
 }
 
 function useVoices(hear: boolean, beat: Beat | undefined, peer: string, present: boolean, across: boolean) {
@@ -178,7 +189,14 @@ const lesson: [Plane, Plane, string, string?, Pulse?][] = [
   ['water', 'land', 'Their beat folds away. I can rest too.', 'Return to land', { side: 'far', kind: 'clear' }],
   ['land', 'land', 'I know the difference now.', 'Return to the living pair', { side: 'near', kind: 'clear' }],
 ]
-function useLesson() {
+const imagined: Partial<Record<number, Stage>> = {
+  4: 'armed',
+  5: 'calling',
+  6: 'together',
+  7: 'folding',
+  8: 'complete',
+}
+function useLesson(auto: boolean) {
   const [step, move] = useState(-1),
     [echo, tone] = useState<Beat>()
   useEffect(() => {
@@ -188,11 +206,11 @@ function useLesson() {
       return
     }
     if (entry[4]) tone({ at: Date.now(), pulses: [entry[4]] })
-    if (!entry[3]) {
+    if (!entry[3] || (auto && step < 8)) {
       const timer = window.setTimeout(() => move(step + 1), 2600)
       return () => clearTimeout(timer)
     }
-  }, [step])
+  }, [step, auto])
   return { step, echo, move, practice: step >= 0 }
 }
 
@@ -329,6 +347,10 @@ function thought(f: Frame | null, pair: Pair | null, lost: boolean) {
 }
 type Entry = Omit<PickPair, 'close'> & {
   quiet: boolean
+  meeting: boolean
+  meet: (open: boolean) => void
+  voice?: MeetVoice
+  pickVoice: (value: MeetVoice) => void
   linked: boolean
   room: Room
   enter: (r: Room) => void
@@ -339,15 +361,15 @@ type Entry = Omit<PickPair, 'close'> & {
 }
 function Encounter(a: Entry) {
   const m = useMind(),
-    { own, peer, local, muted, linked, room, enter, picker, pick } = a
+    { own, peer, local, muted, linked, room, enter, picker, pick, meeting, meet } = a
   const [listening, hear] = useState(false)
-  const [meeting, meet] = useState(false)
   const parcel = useParcel()
   const tray = meeting || !!parcel
   const [book, load] = useState<Ledger>(() => (linked ? readLedger() : empty()))
   const [pending, wait] = useState<{ at: number; ambit: string } | null>(null)
   const [clock, tick] = useState(0)
-  const { practice, echo, step, move } = useLesson()
+  const [demo, imagine] = useState('')
+  const { practice, echo, step, move } = useLesson(!!demo)
   const allowed = playerId(peer) && peer !== own && !local.includes(peer) && !muted.includes(peer)
   const active = allowed && !practice && room !== 'Trade' && room !== 'Council' && !tray
   function save(b: Ledger) {
@@ -366,7 +388,15 @@ function Encounter(a: Entry) {
       clearInterval(timer)
     }
   }, [linked])
-  const { frame, beat, lost, retry } = usePair(own, peer, local, active, !!pending || listening, linked, save)
+  const { frame, beat, lost, retry, nudge } = usePair(
+    own,
+    peer,
+    local,
+    active,
+    !!pending || listening,
+    linked,
+    save,
+  )
   const now = Date.now()
   const pair = active && frame && current(frame.pair, now) ? frame.pair : null
   const seen = relation(book, own, allowed ? peer : '')
@@ -376,6 +406,28 @@ function Encounter(a: Entry) {
   const across = (left === 'air' && right === 'water') || (left === 'water' && right === 'air')
   const rhythm = practice ? echo : beat
   const audible = !tray && listening && m.hearing.active
+  const reply = useReply(
+    {
+      m,
+      own,
+      peer,
+      local,
+      frame,
+      enabled: active && linked && room === 'Signal' && !picker && !pending,
+      audible: audible && m.hearing.mix.level > 0,
+    },
+    listen,
+    () => hear(false),
+    nudge,
+  )
+  const friend = voice(pair?.far.name || alias(peer))
+  const stage =
+    demo && practice
+      ? imagined[step]
+      : reply.active && reply.answer?.stage !== 'ended'
+        ? reply.answer?.stage
+        : undefined
+  const words = stage ? replyWords(stage, demo || reply.answer?.name || friend, !!demo) : undefined
   useVoices(audible, rhythm, peer, !!right, !!pair?.far.contact?.there)
   useEffect(() => {
     if (!m.hearing.active) hear(false)
@@ -387,23 +439,43 @@ function Encounter(a: Entry) {
     )
       wait(null)
   }, [pending, frame, clock])
-  const can = linked && allowed && !practice && !pending ? shift(m, own, peer, pair, now) : undefined
+  const can =
+    linked && allowed && !practice && !pending && !reply.active && !reply.waiting
+      ? shift(m, own, peer, pair, now)
+      : undefined
   function signal() {
-    if (!can) return
+    if (!can || reply.occupied() || !reply.manual()) return
     const order = shift(m, own, peer, pair, Date.now())
     if (!order || order.structId !== can.structId || order.ambit !== can.ambit || document.hidden) return
+    reply.reset()
     wait({ at: Date.now(), ambit: order.ambit })
     m.issue(order, nextVerb(order.ambit), own)
   }
   function listen() {
-    if (!m.hearing.active) m.hearing.enable()
+    if (!m.hearing.active || !m.hearing.mix.level) m.hearing.enable()
     hear(true)
   }
   function leave() {
+    reply.silence()
     move(-1)
+    imagine('')
     hear(false)
   }
-  const showPair = () => pick(true)
+  function rehearse(automatic: boolean) {
+    if (reply.occupied() || pending) return
+    reply.reset()
+    imagine(automatic ? friend : '')
+    listen()
+    move(automatic ? 4 : 0)
+  }
+  const showPair = () => {
+    reply.silence()
+    pick(true)
+  }
+  const introductions = () => {
+    reply.silence()
+    meet(true)
+  }
   const select = (id: string) => {
     enter('Signal')
     if (id !== peer) a.choose(own, id)
@@ -461,14 +533,36 @@ function Encounter(a: Entry) {
             : !can
               ? 'I need two healthy ships at home, with clear orbits.'
               : 'I move only my Command Ship at home. Others can see its movement.'
-  const message = entry?.[2] ?? (!allowed ? 'I leave this space open.' : thought(frame, pair, lost))
+  const water =
+    !practice &&
+    !reply.active &&
+    linked &&
+    (left === 'water' ||
+      (!pair &&
+        can?.ambit === 'land' &&
+        m.state.bodies[own]?.structs.find((s) => s.id === can.structId)?.ambit === 'water'))
+  const message =
+    words?.[0] ??
+    entry?.[2] ??
+    (water ? 'My ship is still in water.' : !allowed ? 'I leave this space open.' : thought(frame, pair, lost))
+  const guidance =
+    words?.[1] ??
+    (water
+      ? can?.ambit === 'land'
+        ? 'I can return to land by hand.'
+        : 'I will not move again on my own. ' + hint
+      : can && left === 'air' && right === 'land'
+        ? 'Hold this note until ' + friend + ' answers from water.'
+        : can && left === 'air' && right === 'water'
+          ? friend + ' answered from water. Return to land and listen for them to follow.'
+          : hint)
   return (
     <section className={'ac-room' + (room === 'Signal' ? '' : ' ac-compact')} aria-label="Accord">
       <header>
         <div className="ac-title">
           <h2>Accord</h2>
           {!tray && (
-            <button onClick={() => meet(true)}>
+            <button onClick={introductions}>
               <Users size={15} /> Meet
             </button>
           )}
@@ -480,6 +574,7 @@ function Encounter(a: Entry) {
                 key={r}
                 aria-pressed={room === r}
                 onClick={() => {
+                  if (room !== r) reply.silence()
                   if (practice || r === 'Trade' || r === 'Relief' || r === 'Council') leave()
                   enter(r)
                   pick(false)
@@ -495,6 +590,8 @@ function Encounter(a: Entry) {
         <Handoff
           key={parcel?.serial ?? 0}
           own={own}
+          choice={a.voice}
+          pick={a.pickVoice}
           local={local}
           now={now}
           parcel={parcel}
@@ -537,9 +634,14 @@ function Encounter(a: Entry) {
                 bonds={practice ? 0 : seen.kept + seen.meetings.length}
                 movement={rhythm && now - rhythm.at < 1800 ? rhythm.pulses[0]?.side : undefined}
               />
-              <span className="ac-state" data-live={!!pair}>
+              {stage && <ReplyTrace stage={stage} quiet={a.quiet} />}
+              <span className={'ac-state' + (reply.active ? ' ar-clock' : '')} data-live={!!pair}>
                 <i />
-                {label}
+                {reply.active && reply.answer ? (
+                  <span role="timer">One answer · {replyTime(reply.answer.until)} left</span>
+                ) : (
+                  label
+                )}
               </span>
               <div className="ac-endpoints">
                 {(['near', 'far'] as const).map((side) => {
@@ -569,13 +671,14 @@ function Encounter(a: Entry) {
               <section className="ac-signal">
                 <h3 aria-live="polite">{message}</h3>
                 <p>
-                  {practice
+                  {practice && !demo
                     ? 'The near voice sounds from the left. The far voice keeps its own time on the right.'
-                    : hint}
+                    : guidance}
                 </p>
                 <div className="ac-actions">
                   {practice ? (
-                    entry[3] && (
+                    entry[3] &&
+                    (!demo || step === 8) && (
                       <button
                         className="ac-primary"
                         onClick={() => (step === lesson.length - 1 ? leave() : move(step + 1))}
@@ -583,12 +686,14 @@ function Encounter(a: Entry) {
                         {entry[3]} <ArrowRight size={16} />
                       </button>
                     )
+                  ) : reply.active ? (
+                    <StopAnswer stop={reply.stop} />
                   ) : !allowed ? (
                     <button className="ac-primary" onClick={showPair}>
                       Find a voice <Users size={16} />
                     </button>
                   ) : can ? (
-                    <button className="ac-primary" onClick={signal}>
+                    <button className="ac-primary" disabled={!reply.manual()} onClick={signal}>
                       {can.ambit === 'air' ? (
                         <Wind size={16} />
                       ) : can.ambit === 'water' ? (
@@ -614,26 +719,34 @@ function Encounter(a: Entry) {
                     </button>
                   )}
                   {(allowed || practice) && (
-                    <button onClick={audible ? () => hear(false) : listen} aria-pressed={audible}>
+                    <button
+                      onClick={
+                        audible
+                          ? () => {
+                              reply.silence()
+                              hear(false)
+                            }
+                          : listen
+                      }
+                      aria-pressed={audible}
+                    >
                       {audible ? <Square size={15} /> : <Ear size={16} />}
                       {audible ? 'Stop listening' : 'Hear both'}
                     </button>
                   )}
-                  <button
-                    className="ac-soft"
-                    disabled={!!pending}
-                    onClick={
-                      practice
-                        ? leave
-                        : () => {
-                            listen()
-                            move(0)
-                          }
-                    }
-                  >
-                    {practice ? 'End rehearsal' : 'Rehearse the rhythm'}
-                  </button>
+                  {!reply.active && (
+                    <button
+                      className="ac-soft"
+                      disabled={!!pending || reply.waiting}
+                      onClick={practice ? leave : () => rehearse(false)}
+                    >
+                      {practice ? 'End rehearsal' : 'Rehearse the rhythm'}
+                    </button>
+                  )}
                 </div>
+                {!practice && allowed && !pending && (
+                  <ReplyChoice reply={reply} name={friend} meet={introductions} demo={() => rehearse(true)} />
+                )}
                 {!practice && (
                   <p className="ac-key">
                     <span>
@@ -650,7 +763,7 @@ function Encounter(a: Entry) {
                 {!practice && (
                   <small>Movement alone cannot tell me their intent. A mark carries their promise.</small>
                 )}
-                {!practice && !pending && <UndertoneDoor />}
+                {!practice && !pending && !reply.active && <UndertoneDoor />}
               </section>
             ) : room === 'Promises' ? (
               <Promises {...lens} />
@@ -677,6 +790,8 @@ function Encounter(a: Entry) {
 export default function Accord({ quiet }: { quiet: boolean }) {
   const m = useMind()
   const [chosen, choose] = useState<{ own: string; peer: string }>()
+  const [meeting, meet] = useState(false)
+  const [speaker, pickVoice] = useState<MeetVoice>()
   const [room, enter] = useState<Room>('Signal')
   const [picker, pick] = useState(false)
   const [delivery, deliver] = useState<Letter>()
@@ -720,6 +835,10 @@ export default function Accord({ quiet }: { quiet: boolean }) {
   return (
     <Encounter
       key={[own, peer, guild, linked, allowed, muted.join(',')].join('/')}
+      meeting={meeting}
+      meet={meet}
+      voice={speaker}
+      pickVoice={pickVoice}
       room={room}
       enter={(r) => {
         if (room !== r) deliver(undefined)
@@ -738,6 +857,7 @@ export default function Accord({ quiet }: { quiet: boolean }) {
       linked={linked}
       choose={(id, other) => {
         deliver(undefined)
+        pickVoice((prior) => (prior?.playerId === id ? prior : undefined))
         choose({ own: id, peer: other })
       }}
       silence={silence}

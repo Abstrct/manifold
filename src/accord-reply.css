@@ -1,0 +1,87 @@
+.ac-room .ar-choice {
+  min-width: 0;
+  max-width: 555px;
+  border-top: 1px solid #95c8c330;
+  margin: 24px auto 10px;
+  padding: 20px 0 6px;
+  text-align: center;
+}
+.ac-room .ar-choice .ac-tag,
+.ac-room .ar-actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  color: var(--ac-ice);
+}
+.ac-room .ar-choice p {
+  color: #c5d6da;
+  margin: 9px auto 14px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.ac-room button.ar-arm {
+  border-color: #92ebdc66;
+  max-width: 100%;
+  background: linear-gradient(124deg, #86ffef14, #d8fefa08);
+  color: #a8f7e6;
+  overflow-wrap: anywhere;
+}
+.ac-room .ar-choice small {
+  margin-top: 10px;
+}
+.ac-room .ar-outcome p {
+  color: #ffe1bc;
+  margin: 0 auto;
+}
+.ar-trace {
+  position: absolute;
+  left: 50%;
+  top: calc(50% - 26px);
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  width: clamp(56px, 11vw, 112px);
+  aspect-ratio: 1;
+  pointer-events: none;
+  background: radial-gradient(ellipse, #070f13 25%, #0c171edd 32%, transparent 67%);
+}
+.ar-trace svg {
+  width: 100%;
+  filter: drop-shadow(0 0 4px #9de7dc55);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ar-trace[data-motion='true'] svg {
+    animation: ar-breathe 3.84s ease-in-out infinite alternate;
+  }
+}
+@keyframes ar-breathe {
+  from {
+    transform: scale(0.92);
+  }
+  to {
+    transform: scale(1.08);
+  }
+}
+.ac-room .ac-state.ar-clock {
+  color: var(--ac-ice);
+  letter-spacing: 0.08em;
+}
+.ac-room .ac-state.ar-clock i {
+  box-shadow: 0 0 10px var(--ac-ice);
+}
+@media (max-width: 600px) {
+  .ac-room .ar-actions {
+    gap: 6px;
+  }
+  .ac-room .ar-choice p {
+    font-size: 13px;
+  }
+  .ac-room .ar-choice {
+    margin-top: 19px;
+  }
+  .ar-trace {
+    top: calc(50% - 23px);
+  }
+}
