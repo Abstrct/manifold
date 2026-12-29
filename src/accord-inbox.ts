@@ -3,7 +3,7 @@
 const prefix = '#accord/'
 const magic = 'Manifold.1.'
 const ceiling = 1100
-export type Parcel = Readonly<{ raw: string; serial: number; arrived: number }>
+export type Parcel = Readonly<{ raw: string; serial: number; arrived: number; light?: boolean }>
 let incoming: Parcel | null = null
 let serial = 0
 let retire = 0
@@ -31,23 +31,49 @@ function encode(text: string) {
     .replaceAll('/', '_')
     .replace(/=+$/, '')
 }
-function receive(content: string) {
-  let raw = ''
+export function readContents(content: string) {
   try {
     if (!content.startsWith(magic) || content.length > ceiling) throw Error()
     const wire = content.slice(magic.length)
     if (!/^[a-zA-Z0-9_-]+$/.test(wire)) throw Error()
     const data = Uint8Array.from(atob(wire.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0))
     const decoded = new TextDecoder('utf-8', { fatal: true }).decode(data)
-    if (encode(decoded) === wire) raw = decoded
+    if (encode(decoded) === wire) return decoded
   } catch {
     /* Keep the malformed text out of the page. */
   }
-  const parcel = Object.freeze({ raw, serial: ++serial, arrived: Date.now() })
+  return ''
+}
+function receive(content: string, lightUntil?: number) {
+  const parcel = Object.freeze({
+    raw: readContents(content),
+    serial: ++serial,
+    arrived: Date.now(),
+    light: !!lightUntil,
+  })
   window.clearTimeout(retire)
-  retire = window.setTimeout(() => dismissParcel(parcel), 30 * 60000)
+  const limit = 30 * 60000
+  retire = window.setTimeout(
+    () => dismissParcel(parcel),
+    lightUntil ? Math.min(limit, Math.max(0, lightUntil - parcel.arrived)) : limit,
+  )
   incoming = parcel
   announce()
+}
+// A camera or image result always loses to a newer handoff, even if the
+// intervening mark has already been dismissed. Nothing is staged on scan.
+export const parcelVersion = () => serial
+export function stageLight(content: string, version: number, until: number) {
+  if (
+    version !== serial ||
+    incoming ||
+    !readContents(content) ||
+    !Number.isSafeInteger(until) ||
+    Date.now() >= until
+  )
+    return false
+  receive(content, until)
+  return true
 }
 export async function importParcel(file: File) {
   const before = ++serial

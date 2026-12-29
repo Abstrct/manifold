@@ -734,6 +734,9 @@ test('the fragment is erased before use, and invalid or stale imports never disp
   assert.equal(inbox.linkFor('B'), 'https://local.invalid/mind/#accord/Manifold.1.Qg')
   assert.throws(() => inbox.fileContents('x'.repeat(731)))
   const previous = inbox.latestParcel()
+  const firstVersion = inbox.parcelVersion()
+  assert.equal(inbox.stageLight('Manifold.1.Qg', firstVersion, state.time + 6000), false)
+  assert.equal(inbox.latestParcel(), previous)
   let finish
   const old = inbox.importParcel({
     size: 14,
@@ -763,7 +766,111 @@ test('the fragment is erased before use, and invalid or stale imports never disp
   assert.equal(touched, false)
   expiry()
   assert.equal(inbox.latestParcel(), null)
+  const version = inbox.parcelVersion()
+  assert.equal(inbox.stageLight('Manifold.1.Qg', firstVersion, state.time + 6000), false)
+  assert.equal(inbox.stageLight('Manifold.1.Qg', version, state.time), false)
+  assert.equal(inbox.stageLight('Manifold.1.QR', version, state.time + 6000), false)
+  assert.equal(inbox.stageLight('Manifold.1.Qg', version, state.time + 6000), true)
+  assert.equal(inbox.latestParcel().raw, 'B')
+  assert.equal(inbox.latestParcel().light, true)
+  expiry()
+  assert.equal(inbox.latestParcel(), null)
   assert.deepEqual(state.requests, [])
   assert.deepEqual(state.marks, [])
   assert.equal(state.storage.size, 0)
+})
+
+test('a light reveals the same short, signed promise at each pixel density and carries no link or identity secret', async () => {
+  const { state, model, deps, owner, c, seal, make } = provision()
+  deps['./duel'] = {}
+  deps['qrcode-generator'] = require('qrcode-generator')
+  model('accord-orbit')
+  model('accord-call')
+  model('accord-intro')
+  model('accord-council-mark')
+  const envelope = model('accord-envelope')
+  const inbox = model('accord-inbox', { window: undefined })
+  model('accord-transfer')
+  const view = { devicePixelRatio: 1 }
+  const light = model('accord-light-mark', { window: view })
+  const p = make()
+  assert.equal(c.pledge(p, 60), '')
+  const { text, c: claim } = await seal.sealPromise(owner, p.id, far)
+  const until = claim.expires,
+    shown = envelope.visibleMark(text)
+  const source = light.reveal({ text, until })
+  assert.equal(source.preview.room, 'Promises')
+  assert.equal(source.preview.from, near)
+  assert.equal(source.preview.to, far)
+  assert.equal(inbox.readContents(source.wire), shown)
+  assert.deepEqual(light.words(text), light.words(shown))
+  assert.doesNotMatch(shown, /structstest|private|guest|seed|https:|#/i)
+  for (const bad of [
+    text,
+    shown.replace('|50|', '|51|'),
+    shown + ' ',
+    shown + 'x',
+    'https://invalid.local',
+    '<svg/>',
+  ]) {
+    assert.throws(() => light.glimpse(inbox.fileContents(bad)))
+  }
+  assert.throws(() => light.reveal({ text, until, available: () => false }))
+  assert.throws(() => light.reveal({ text, until: until + 1 }))
+  const code = await light.matrix(source)
+  for (const dpr of [1, 1.25, 2, 3]) {
+    view.devicePixelRatio = dpr
+    const ctx = {
+      fillRect(x, y, w, h) {
+        if (!x && !y) {
+          canvas.data = new Uint8ClampedArray(w * h * 4).fill(255)
+          return
+        }
+        for (let r = y; r < y + h; r++) {
+          for (let s = x; s < x + w; s++) canvas.data.set([2, 13, 14, 255], (r * canvas.width + s) * 4)
+        }
+      },
+    }
+    const canvas = { style: {}, getContext: () => ctx }
+    light.paint(canvas, code, 272)
+    assert.equal(canvas.width, canvas.height)
+    assert.ok(Number.parseFloat(canvas.style.width) <= 272)
+    const result = require('jsqr')(canvas.data, canvas.width, canvas.height, { inversionAttempts: 'dontInvert' })
+    assert.equal(result?.data, source.wire)
+    assert.deepEqual(light.glimpse(result.data), source)
+  }
+  state.time = until
+  assert.throws(() => light.glimpse(source.wire))
+  await assert.rejects(light.matrix(source))
+  assert.equal(state.marks.length, 1)
+  assert.deepEqual(state.requests, [])
+  assert.equal(inbox.latestParcel(), null)
+})
+
+test('each word has a distinct reproducible sound even in mono, with repeated words left in place', () => {
+  const { model, deps } = provision()
+  deps['./hearing'] = {}
+  model('sonify')
+  const { pulse } = model('accord-light-pulse')
+  const sounds = new Set()
+  for (let i = 0; i < 64; i++) {
+    const data = pulse(i)
+    assert.deepEqual(data, pulse(i))
+    assert.equal(data.length, 32000)
+    assert.ok(data.some((v) => Math.abs(v) > 0.045))
+    assert.ok(data.every((v) => Number.isFinite(v) && Math.abs(v) < 0.8))
+    sounds.add(hex.encode(sha256(new Uint8Array(data.buffer))))
+  }
+  assert.equal(sounds.size, 64)
+  deps['./accord-transfer'] = {}
+  model('accord-inbox', { window: undefined })
+  model('accord-envelope')
+  const { words } = model('accord-light-mark')
+  const repeated = Array.from({ length: 256 }, (_, i) => words('example-' + i)).find(
+    ({ syllables }) => new Set(syllables).size < 3,
+  )
+  assert.ok(repeated)
+  const names = repeated.call.split(' · ')
+  assert.equal(names.length, 3)
+  assert.equal(new Set(names).size, new Set(repeated.syllables).size)
 })

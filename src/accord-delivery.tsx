@@ -4,6 +4,8 @@ import { dismissParcel, fileContents, followParcels, importParcel, latestParcel,
 import { visibleMark } from './accord-envelope'
 import { previewDuel } from './duel'
 import { inspect, type Letter } from './accord-transfer'
+import { ShowLight, ReceiveLight } from './accord-light'
+import { words } from './accord-light-mark'
 import './accord-delivery.css'
 
 export const useParcel = () => useSyncExternalStore(followParcels, latestParcel)
@@ -14,17 +16,25 @@ export function Inserted({ letter, discard }: { letter: Letter; discard: () => v
   }, [letter.serial])
   return (
     <div className="ac-inserted" ref={title} tabIndex={-1}>
-      <span>From {letter.peer} · Ready to read</span>
+      {letter.light ? (
+        <details>
+          <summary>{words(letter.text).call} · Ready to read</summary>
+          <span>From {letter.peer}</span>
+        </details>
+      ) : (
+        <span>From {letter.peer} · Ready to read</span>
+      )}
       <button type="button" className="ac-soft" onClick={discard}>
         Discard mark
       </button>
     </div>
   )
 }
-export function OpenFile() {
+export function OpenFile({ busy }: { busy?: boolean } = {}) {
   const input = useRef<HTMLInputElement>(null)
   return (
     <>
+      <ReceiveLight disabled={busy} />
       <button type="button" className="be-link" onClick={() => input.current?.click()}>
         <FileUp size={15} /> Open file
       </button>
@@ -80,6 +90,7 @@ export function GiveMark({ text, until, available }: Outgoing) {
   }
   return (
     <div className="ac-deliver">
+      <ShowLight text={text} until={until} available={available} />
       <button type="button" className="be-link" onClick={() => void give(false)}>
         <Link2 size={15} /> Copy private link
       </button>
@@ -121,7 +132,7 @@ export function TakeDuel({
   const current = !!invitation && invitation.until > Date.now()
   return (
     <div className="ac-deliver">
-      <OpenFile />
+      <OpenFile busy={disabled} />
       {p && (
         <>
           {current && invitation.guest === id ? (
@@ -144,7 +155,10 @@ export function TakeDuel({
               >
                 Insert duel mark
               </button>
-              <small>From {invitation.host} · Choose Read invitation to check their world.</small>
+              <small>
+                {p.light ? words(p.raw).call : 'From ' + invitation.host} · Choose Read invitation to check their
+                world.
+              </small>
             </>
           ) : (
             <small>

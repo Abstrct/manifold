@@ -1,0 +1,206 @@
+.ac-room button.al-entry,
+.ac-deliver button.al-entry {
+  color: #94e8dc;
+  border-color: #6cebd040;
+  min-height: 44px;
+}
+.al-lantern {
+  --al-mint: #a3edde;
+  --al-amber: #ffc999;
+  --al-pad: clamp(12px, 4vw, 32px);
+  position: fixed;
+  margin: auto;
+  padding: 0 var(--al-pad) 22px;
+  text-align: center;
+  isolation: isolate;
+  width: min(466px, calc(100vw - 20px));
+  max-width: none;
+  max-height: calc(100dvh - 28px);
+  overscroll-behavior: contain;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  border: 1px solid #a7e8e036;
+  border-radius: 25px;
+  color: #eff8f9;
+  background:
+    radial-gradient(ellipse at 50% 25%, #14302fd1, transparent 55%),
+    radial-gradient(ellipse at 100% 95%, #56362345, transparent 49%), #071014;
+  box-shadow: 0 35px 110px #000a;
+  scrollbar-width: thin;
+}
+.al-lantern::backdrop {
+  background: #00080cde;
+  backdrop-filter: blur(6px);
+}
+.al-lantern .al-bar {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  padding: 8px 0;
+  background: linear-gradient(#081215 65%, transparent);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--al-mint);
+  font: 500 11px/1.55 var(--mono);
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+.al-lantern button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 10px 17px;
+  border-radius: 32px;
+  border: 1px solid #a1dcd644;
+  color: #eef9f5;
+  font:
+    600 13px/1.42 Manrope,
+    sans-serif;
+}
+.al-lantern button:not(:disabled):hover {
+  border-color: var(--al-mint);
+  box-shadow: 0 0 20px #63e2d72b;
+}
+.al-lantern button.al-keep {
+  background: var(--al-mint);
+  color: #051819;
+  font-weight: 800;
+}
+.al-lantern .al-bar button {
+  padding: 6px;
+}
+.al-lantern :is(button, a):focus-visible {
+  outline: 2px solid var(--al-amber);
+  outline-offset: 3px;
+}
+.al-lantern h2 {
+  font: 420 clamp(27px, 7vw, 36px)/1.1 var(--head);
+  letter-spacing: -0.05em;
+  margin: 0;
+  text-wrap: balance;
+  outline: none;
+}
+.al-lantern p {
+  max-width: 41ch;
+  margin: 12px auto;
+  color: #c6dadd;
+  font:
+    480 14px/1.5 Manrope,
+    sans-serif;
+  text-wrap: pretty;
+}
+.al-lantern .al-help,
+.al-lantern .al-subject {
+  font: 480 12px/1.55 var(--mono);
+  color: #b4c8cd;
+}
+.al-lantern p strong {
+  font-weight: 720;
+  color: var(--al-mint);
+}
+.al-lantern .al-note,
+.al-lantern .al-subject {
+  color: var(--al-amber);
+}
+.al-lantern .al-subject {
+  margin: 7px auto 12px;
+}
+.al-beacon {
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  max-width: min(355px, max(208px, calc(100dvh - 115px)));
+  margin: auto;
+  min-height: 110px;
+}
+.al-beacon canvas,
+.al-lantern video {
+  display: block;
+  max-width: 100%;
+  image-rendering: pixelated;
+}
+.al-lantern video {
+  border: 1px solid #89e9d9aa;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 16px;
+  width: min(100%, 49dvh);
+  margin: 18px auto 12px;
+  background: black;
+  image-rendering: auto;
+}
+.al-lantern [hidden] {
+  display: none !important;
+}
+.al-lantern canvas {
+  box-shadow: 0 0 26px #8affe029;
+  height: auto;
+}
+.al-lantern .al-eye {
+  display: block;
+  margin: 24px auto 18px;
+  color: var(--al-mint);
+  filter: drop-shadow(0 0 12px #6cebd064);
+}
+.al-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  align-items: center;
+  justify-content: center;
+  margin: 15px 0;
+}
+.al-call {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  color: var(--al-mint);
+  margin: 12px auto;
+  max-width: 326px;
+  font: 470 clamp(18px, 5vw, 24px)/1.2 var(--head);
+  letter-spacing: -0.04em;
+}
+.al-call svg {
+  width: 100%;
+  display: block;
+}
+.al-call .al-now {
+  color: var(--al-amber);
+  filter: drop-shadow(0 0 9px #ff90366b);
+}
+.al-notice {
+  color: #a4b6bb;
+  font:
+    510 12px/1.5 Manrope,
+    sans-serif;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  display: inline-block;
+  padding: 5px 10px;
+}
+@media (max-width: 390px), (max-height: 780px) {
+  .al-row,
+  .al-call,
+  .al-lantern p {
+    margin: 9px auto;
+  }
+  .al-lantern .al-bar {
+    padding: 4px 0;
+  }
+  .al-lantern button {
+    padding-inline: 12px;
+  }
+  .al-lantern p {
+    font-size: 13px;
+  }
+  .al-lantern .al-subject,
+  .al-lantern .al-help {
+    font-size: 11px;
+  }
+}

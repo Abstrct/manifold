@@ -382,7 +382,7 @@ export default function Council(a: Props) {
               ))}
             </select>
           )}
-          {!delivery && <OpenFile />}
+          {!delivery && <OpenFile busy={!!working} />}
         </div>
         {(working || status || stored?.issue) && (
           <p className="cc-status" role="status">

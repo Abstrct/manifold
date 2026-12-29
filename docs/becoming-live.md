@@ -124,6 +124,14 @@ Between readings we heard two five-tap patterns drawn from the sample, then one 
 
 We tried River-1229, Rain-1229, then River-1229 in a fresh browser. Each sounded without a request to join. On the second visit SN Corp offered 8,426.471 W after joining. At 19:13:33 we asked once for River-1229. At 19:13:41 Inhabit showed one living hand. The same four sounds returned on the left after the hand came into view. We pressed **N** to hear it a third time. Awakening gave the hand no other orders.
 
+## Light across two guilds
+
+[The two calls in Morrow’s hearing](light.mp3) · [The pattern Briar saw](light.jpg)
+
+At 19:21:06 Morrow of SN Corp showed a light. Briar of Orbital Hydro caught the same pattern, Vale · Clay · Wave. At 19:21:09 Briar answered with Marsh · Steam · Moon. Our driver compared the three words on both ends before each side checked the other’s identity. By 19:21:13 Morrow recognized the answer.
+
+These were two live hand identities in separate test profiles. We carried the rendered images locally between them. The game moved no ships. This verifies image exchange and the two independent readings. It leaves physical camera performance and recognition by ear open.
+
 ## What these observations leave open
 
 The small mind proves a worker can move on. It cannot establish the performance of a production watch across 128 live hands. The 512- and 1,024-hand fields are perceptual rehearsals. Synthetic checks also cover paid power delivery and interruption, losing a shared supply, carrying memories between devices and replaying a night. A full ore-to-Alpha streak, paid delivery with eligible test players, sustained relief and the feel of physical haptics require separate evidence.

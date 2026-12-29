@@ -39,6 +39,7 @@ import { market, estimate, decimal, label } from './accord-market'
 import { forecast } from './energy-path'
 import { visibleMark, signedMark } from './accord-envelope'
 import { GiveMark, Inserted } from './accord-delivery'
+import { ReceiveLight } from './accord-light'
 import { introductions, forgetIntro } from './accord-intro'
 import type { Letter } from './accord-transfer'
 
@@ -402,7 +403,10 @@ export function Promises(a: Lens) {
             <Inserted letter={a.delivery} discard={a.discard} />
           ) : (
             <>
-              <p>Ask them to choose {own} and prepare a mark. Open their file in Meet or use the mark below.</p>
+              <p>
+                Ask them to prepare a mark for this hand. Receive their light, open a file in Meet or paste here.
+              </p>
+              <ReceiveLight disabled={busy} />
               <textarea
                 value={received}
                 aria-label="Their mark"

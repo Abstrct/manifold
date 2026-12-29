@@ -24,3 +24,18 @@
 .ac-room input[hidden] {
   display: none !important;
 }
+.ac-room .ac-open {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.ac-room .ac-open small {
+  flex-basis: 100%;
+}
+.ac-inserted details,
+.ac-address details {
+  min-width: 0;
+}
+.ac-inserted summary,
+.ac-address summary {
+  cursor: pointer;
+}

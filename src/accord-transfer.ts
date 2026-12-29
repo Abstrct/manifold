@@ -12,6 +12,7 @@ export type Letter = {
   until: number
   text: string
   serial: number
+  light?: boolean
 }
 export type Preview = {
   room: Letter['room'] | 'Hunt' | 'Meet'

@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { build } from 'vite'
 import { chromium } from '@playwright/test'
+import qr from 'qrcode-generator'
 
 const local = 'https://accord.test'
 const a = '1-16128',
@@ -172,6 +173,9 @@ async function encounter(t) {
   }
   async function hand(id, viewport) {
     const context = await browser.newContext({ serviceWorkers: 'block', reducedMotion: 'reduce', viewport })
+    await context.addInitScript(() => {
+      Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: undefined })
+    })
     await context.routeWebSocket('**/*', (s) => {
       errors.push('socket')
       s.close()
@@ -202,8 +206,8 @@ async function encounter(t) {
         const f = files.find((x) => '/' + x.fileName === url.pathname)
         if (f)
           return route.fulfill({
-            contentType: f.isEntry ? 'application/javascript' : 'text/css',
-            body: f.code ?? f.source,
+            contentType: f.fileName.endsWith('.js') ? 'application/javascript' : 'text/css',
+            body: f.code ?? Buffer.from(f.source),
           })
         if (url.pathname === '/art/veil.webp') return route.fulfill({ status: 204 })
       }
@@ -758,5 +762,310 @@ test('Council needs named hands, explicit reading, a majority and a separate loc
     assert.deepEqual(await p.evaluate(() => [...window.issued, ...window.withdrawals, ...window.notes]), [])
     assert.doesNotMatch(await p.locator('body').innerText(), /testnet|structstest|privateKey|Bearer/i)
   }
+  assert.deepEqual(errors, [])
+})
+
+test('light passes rendered introductions, answers and a full council without automatically reading or acting', async (t) => {
+  const { hand, capture, reads, errors } = await encounter(t)
+  const l = await hand(a, { width: 320, height: 730 }),
+    r = await hand(b, { width: 390, height: 785 })
+  const dialog = (p) => p.getByRole('dialog')
+  const phrase = (p) => dialog(p).getByRole('group').getAttribute('aria-label')
+  const check = async (p) => {
+    assert.equal(await dialog(p).evaluate((e) => e.scrollWidth <= e.clientWidth), true)
+    assert.doesNotMatch(await dialog(p).innerText(), /1-\d+|MANIFOLD\.|Duel·|Manifold\.1\./)
+    assert.deepEqual(await p.evaluate(() => [...window.issued, ...window.withdrawals, ...window.copies]), [])
+    assert.equal(await p.evaluate(() => location.hash), '')
+  }
+  const show = async (p, name) => {
+    await click(p, 'Show my light')
+    const image = dialog(p).locator('canvas')
+    await image.waitFor()
+    await check(p)
+    await capture(p, name)
+    const call = await phrase(p)
+    assert.match(call, /^[A-Z][a-z]+ · [A-Z][a-z]+ · [A-Z][a-z]+$/)
+    const png = await image.screenshot()
+    return { call, png }
+  }
+  const choose = async (p, buffer) =>
+    p.getByLabel('Choose a light image').setInputFiles({ name: 'screen.png', mimeType: 'image/png', buffer })
+  const keep = async (p, light) => {
+    const buttonReady = button(p, 'Keep for review')
+    await buttonReady.waitFor().catch(async (e) => {
+      throw Error(e.message + ' | ' + (await dialog(p).innerText()) + ' | ' + errors.join(','))
+    })
+    assert.equal(await phrase(p), light.call)
+    await check(p)
+    await buttonReady.click()
+    await dialog(p).waitFor({ state: 'hidden' })
+    await text(p, light.call)
+  }
+  const fakeCamera = async (p, png) => {
+    await p.evaluate(async (data) => {
+      const picture = new Image()
+      picture.src = 'data:image/png;base64,' + data
+      await picture.decode()
+      window.cameras = []
+      const media = {
+        getUserMedia: async (options) => {
+          const view = document.createElement('canvas')
+          view.width = view.height = 900
+          const ctx = view.getContext('2d')
+          ctx.imageSmoothingEnabled = false
+          const stream = view.captureStream(6)
+          const track = stream.getVideoTracks()[0]
+          const timer = setInterval(() => {
+            if (track.readyState === 'ended') return clearInterval(timer)
+            ctx.drawImage(picture, 0, 0, view.width, view.height)
+          }, 160)
+          window.cameras.push({ options, track })
+          return stream
+        },
+      }
+      Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: media })
+    }, png.toString('base64'))
+  }
+  await click(l, 'Meet')
+  await click(l, 'Prepare introduction')
+  const call = await show(l, 'light-intro')
+  await click(l, 'Hear the pattern')
+  await l.waitForFunction(() => window.seats.length === 3)
+  assert.deepEqual(await l.evaluate(() => window.seats), [-0.61, 0, 0.61])
+  await click(r, 'Meet')
+  await click(r, 'Receive light')
+  await text(r, 'Camera unavailable here')
+  assert.equal(await button(r, 'Use camera').count(), 0)
+  await capture(r, 'light-idle')
+  await choose(r, call.png)
+  await keep(r, call)
+  assert.equal(reads(), 0)
+  await click(l, 'Hide my light')
+  await click(r, 'Check and remember')
+  await click(r, 'Prepare my answer')
+  const reply = await show(r, 'light-reply')
+  await fakeCamera(l, reply.png)
+  await click(l, 'Receive light')
+  assert.equal(await l.evaluate(() => window.cameras.length), 0)
+  await click(l, 'Use camera')
+  await button(l, 'Keep for review').waitFor()
+  await capture(l, 'light-caught')
+  assert.deepEqual(await l.evaluate(() => window.cameras.map((c) => [c.options.audio, c.track.readyState])), [
+    [false, 'ended'],
+  ])
+  await keep(l, reply)
+  assert.equal(reads(), 1)
+  await click(l, 'Check and remember')
+  await text(l, 'I know how to find you.')
+  assert.equal(reads(), 2)
+  await r.keyboard.press('Escape')
+  for (const p of [l, r]) {
+    await click(p, 'Open Signal together')
+    await click(p, 'Council')
+  }
+  for (const id of [b, ...[1, 2, 3, 4].map((i) => '1-100000000000000000' + i)]) {
+    await l.getByLabel('Public council hand').fill(id)
+    await click(l, 'Add seat')
+    await button(l, 'Remove ' + id).waitFor()
+  }
+  await click(l, 'Propose and support')
+  const proposal = await show(l, 'light-council')
+  await click(r, 'Receive light')
+  await choose(r, proposal.png)
+  await keep(r, proposal)
+  await click(r, 'Place in Council')
+  await button(r, 'Read council mark').waitFor()
+  assert.equal(reads(), 2)
+  assert.equal(
+    await r.evaluate(() => Object.values(localStorage).some((v) => /MANIFOLD\.|Manifold\.1\.|Duel·/.test(v))),
+    false,
+    'reading is required to save a proposal',
+  )
+  assert.equal(await button(r, 'Support').count(), 0)
+  await click(r, 'Read council mark')
+  await button(r, 'Support').waitFor()
+  assert.equal(reads(), 3)
+  await click(l, 'Hide my light')
+  await l.setViewportSize({ width: 1130, height: 820 })
+  for (const p of [l, r]) await click(p, 'Promises')
+  await click(l, 'Keep this promise')
+  await click(l, 'Prepare mark')
+  const promise = await show(l, 'light-promise-wide')
+  const photo = await dialog(l).locator('canvas').screenshot({ type: 'jpeg', quality: 93 })
+  await click(r, 'Receive light')
+  await r
+    .getByLabel('Choose a light image')
+    .setInputFiles({ name: 'light.jpg', mimeType: 'image/jpeg', buffer: photo })
+  await keep(r, promise)
+  await click(r, 'Place in Promises')
+  await text(r, 'Ready to read')
+  assert.equal(reads(), 3)
+  await click(r, 'Read their mark')
+  await text(r, 'Their mark is genuine')
+  assert.equal(reads(), 4)
+  assert.equal(await r.evaluate(() => localStorage.getItem('echo.collective.pledges')), null)
+  for (const p of [l, r]) {
+    assert.deepEqual(await p.evaluate(() => [...window.issued, ...window.withdrawals, ...window.copies]), [])
+    assert.equal(
+      await p.evaluate(() =>
+        Object.values(localStorage).some((v) => /MANIFOLD\.HELLO|Manifold\.1\.|data:image|Duel·/.test(v)),
+      ),
+      false,
+    )
+  }
+  assert.deepEqual(errors, [])
+})
+
+// The test harness starts with all real capture APIs removed. Even late
+// permission grants below are simulated with silent canvas video tracks.
+test('light refuses unrelated images and stale marks, and releases capture on cancellation or interruption', async (t) => {
+  const { hand, reads, errors, receive, send } = await encounter(t)
+  const l = await hand(a, { width: 320, height: 640 })
+  const r = await hand(b, { width: 320, height: 640 })
+  await click(l, 'Meet')
+  await click(l, 'Prepare introduction')
+  const link = await send(l)
+  await click(l, 'Show my light')
+  const light = await l.getByRole('dialog').locator('canvas').screenshot()
+  const screenshot = await l.screenshot()
+  const close = async (p) => p.getByRole('dialog').waitFor({ state: 'hidden' })
+  await l.evaluate(() => window.dispatchEvent(new Event('manifold-rest')))
+  await close(l)
+  assert.equal(await l.getByRole('dialog').count(), 0)
+  await click(r, 'Meet')
+  await r.evaluate(() => {
+    window.modeForCamera = 'denied'
+    window.streams = []
+    let attempts = 0
+    const camera = {
+      getUserMedia: async (options) => {
+        attempts++
+        if (options.audio !== false) throw Error('No audio here')
+        if (window.modeForCamera === 'denied') throw new DOMException('', 'NotAllowedError')
+        if (window.modeForCamera === 'absent') throw new DOMException('', 'NotFoundError')
+        const view = document.createElement('canvas')
+        view.width = view.height = 260
+        const ctx = view.getContext('2d')
+        const stream = view.captureStream(4)
+        window.streams.push(stream)
+        if (window.modeForCamera === 'pending')
+          await new Promise((resolve) => {
+            window.grant = resolve
+          })
+        const timer = setInterval(() => {
+          if (!stream.active) return clearInterval(timer)
+          ctx.fillRect(0, 0, 260, 260)
+        }, 200)
+        return stream
+      },
+    }
+    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: camera })
+    window.attempts = () => attempts
+  })
+  const file = async (buffer) =>
+    r.getByLabel('Choose a light image').setInputFiles({ name: 'mark.png', mimeType: 'image/png', buffer })
+  await click(r, 'Receive light')
+  assert.equal(await r.evaluate(() => window.attempts()), 0)
+  await click(r, 'Use camera')
+  await text(r, 'camera stayed closed')
+  await r.evaluate(() => {
+    window.modeForCamera = 'absent'
+  })
+  await click(r, 'Use camera')
+  await text(r, 'found no camera')
+  await file(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><image href="https://never.invalid"/></svg>'))
+  await text(r, 'Choose a PNG')
+  assert.equal(await button(r, 'Keep for review').count(), 0)
+  const alien = qr(0, 'M')
+  alien.addData('https://never.invalid/unknown', 'Byte')
+  alien.make()
+  const png = await r.evaluate(async (uri) => {
+    const image = new Image()
+    image.src = uri
+    await image.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = image.width
+    canvas.getContext('2d').drawImage(image, 0, 0)
+    return canvas.toDataURL().split(',')[1]
+  }, alien.createDataURL(7))
+  await file(Buffer.from(png, 'base64'))
+  await text(r, 'recognize a current light')
+  assert.equal(await button(r, 'Keep for review').count(), 0)
+  assert.equal(await r.evaluate(() => document.body.textContent.includes('never.invalid')), false)
+  await r.evaluate(() => {
+    window.modeForCamera = 'pending'
+  })
+  await click(r, 'Use camera')
+  await r.waitForFunction(() => !!window.grant)
+  await click(r, 'Close light')
+  await close(r)
+  await r.evaluate(() => window.grant())
+  const stopped = () =>
+    r.waitForFunction(
+      () =>
+        window.streams.length &&
+        window.streams.every((s) => s.getTracks().every((t) => t.readyState === 'ended')),
+    )
+  await stopped()
+  await r.evaluate(() => {
+    window.modeForCamera = 'blank'
+  })
+  for (const end of ['Stop camera', 'manifold-rest', 'pagehide', 'hidden', 'Escape']) {
+    await click(r, 'Receive light')
+    await click(r, 'Use camera')
+    await r.waitForFunction(() => document.querySelector('dialog video')?.srcObject?.active)
+    if (end === 'Stop camera') {
+      await click(r, 'Stop camera')
+      await button(r, 'Use camera').waitFor()
+      await click(r, 'Close light')
+    } else if (end === 'Escape') {
+      await r.keyboard.press(end)
+    } else if (end === 'hidden') {
+      await r.evaluate(() => {
+        Object.defineProperty(document, 'hidden', { configurable: true, value: true })
+        document.dispatchEvent(new Event('visibilitychange'))
+        delete document.hidden
+      })
+    } else await r.evaluate((name) => window.dispatchEvent(new Event(name)), end)
+    await close(r)
+    await stopped()
+  }
+  assert.equal(await r.evaluate(() => window.streams.length), 6)
+  await click(r, 'Receive light')
+  await file(screenshot)
+  await button(r, 'Keep for review').waitFor()
+  await click(r, 'Discard')
+  await close(r)
+  assert.equal(await button(r, 'Check and remember').count(), 0)
+  await click(r, 'Receive light')
+  await file(light)
+  await button(r, 'Keep for review').waitFor()
+  await receive(r, link)
+  await close(r)
+  assert.equal(await button(r, 'Keep for review').count(), 0)
+  await click(r, 'Discard mark')
+  await click(r, 'Meet')
+  await click(r, 'Receive light')
+  await file(light)
+  await button(r, 'Keep for review').waitFor()
+  await r.evaluate(() => {
+    const real = Date.now.bind(Date)
+    Date.now = () => real() + 61000
+  })
+  await close(r)
+  assert.equal(await button(r, 'Check and remember').count(), 0)
+  await r.evaluate(() => {
+    const real = Date.now.bind(Date)
+    Date.now = () => real() + 610000
+  })
+  await click(r, 'Receive light')
+  await file(light)
+  await text(r, 'recognize a current light')
+  assert.equal(await button(r, 'Keep for review').count(), 0)
+  assert.equal(reads(), 0)
+  assert.deepEqual(
+    await r.evaluate(() => [...window.issued, ...window.withdrawals, ...window.copies, ...window.notes]),
+    [],
+  )
   assert.deepEqual(errors, [])
 })

@@ -5,6 +5,7 @@ import { control, guildId, playerId } from './accord-sensor'
 import { meet, introduce, introductions, awaiting, closeIntro, type Hello } from './accord-intro'
 import { latestParcel, type Parcel } from './accord-inbox'
 import { OpenFile, GiveMark } from './accord-delivery'
+import { words } from './accord-light-mark'
 import { inspect, type Letter } from './accord-transfer'
 
 type Props = {
@@ -99,6 +100,15 @@ export default function Handoff({ own, local, now, parcel, close, signal, place 
   const actor =
     hands.find((i) => i.playerId === (directed || choice || own)) ?? (!directed && !choice ? hands[0] : undefined)
   const mine = actor?.playerId || ''
+  const localName = (id: string) => {
+    const name = m.state.bodies[id]?.name?.trim()
+    return name && name !== id ? name : ''
+  }
+  const voiceName = (id: string) => {
+    const name = localName(id)
+    if (!name) return 'Hand · ' + id
+    return hands.some((i) => i.playerId !== id && localName(i.playerId) === name) ? name + ' · ' + id : name
+  }
   const other = preview?.from || ''
   const hidden = !!other && (other === mine || local.includes(other))
   const misplaced = !!hereSeats && (hereSeats.length !== 1 || actor?.guildId !== hereSeats[0].guild)
@@ -186,6 +196,7 @@ export default function Handoff({ own, local, now, parcel, close, signal, place 
         peer: other,
         mine,
         until: preview.until,
+        light: parcel.light,
       })
     }
   }
@@ -227,8 +238,19 @@ export default function Handoff({ own, local, now, parcel, close, signal, place 
       </h3>
       {preview && (
         <div className="ac-address">
-          {preview.from} → {seats ? 'Council of ' + seats.length : directed || 'one friend'} ·{' '}
-          {clock(preview.until, now)}
+          {parcel?.light ? (
+            <details>
+              <summary>
+                {words(parcel.raw).call} · {clock(preview.until, now)}
+              </summary>
+              {preview.from} → {seats ? 'Council of ' + seats.length : directed || 'one friend'}
+            </details>
+          ) : (
+            <>
+              {preview.from} → {seats ? 'Council of ' + seats.length : directed || 'one friend'} ·{' '}
+              {clock(preview.until, now)}
+            </>
+          )}
         </div>
       )}
       {!directed &&
@@ -236,33 +258,42 @@ export default function Handoff({ own, local, now, parcel, close, signal, place 
         !known &&
         actor &&
         (hands.length > 1 ? (
-          <label>
-            My voice
-            <select
-              value={mine}
-              disabled={busy}
-              onChange={(e) => {
-                pick(e.target.value)
-                say('')
-                give(undefined)
-              }}
-            >
-              {hands.map((i) => (
-                <option key={i.playerId} value={i.playerId}>
-                  {m.state.bodies[i.playerId]?.name || 'Hand'} · {i.playerId}
-                </option>
-              ))}
-            </select>
-          </label>
+          <>
+            <label>
+              My voice
+              <select
+                value={mine}
+                disabled={busy}
+                onChange={(e) => {
+                  pick(e.target.value)
+                  say('')
+                  give(undefined)
+                }}
+              >
+                {hands.map((i) => (
+                  <option key={i.playerId} value={i.playerId}>
+                    {voiceName(i.playerId)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <details className="ac-address">
+              <summary>Public hand</summary>
+              {mine}
+            </details>
+          </>
         ) : (
-          <div className="ac-tag">My voice · {mine}</div>
+          <details className="ac-address">
+            <summary>My voice · {localName(mine) || 'One hand'}</summary>
+            {mine}
+          </details>
         ))}
       {parcel ? (
         known ? (
           <>
             <p>
-              I remember {known.from} in Circle. Familiarity comes from what we do together. We can hear each
-              other in Signal.
+              I remember {parcel.light ? 'this voice' : known.from} in Circle. Familiarity comes from what we do
+              together. We can hear each other in Signal.
             </p>
             {known.to === '-' && known.until > now && !ready && (
               <>
@@ -289,9 +320,8 @@ export default function Handoff({ own, local, now, parcel, close, signal, place 
                 {preview.room === 'Meet'
                   ? 'I can check their public identity and keep this voice in Circle. We each choose what happens next.'
                   : preview.room === 'Council'
-                    ? 'My seat is ' +
-                      mine +
-                      '. Place this mark, then choose Read to check the sender. I still choose how to answer.'
+                    ? (parcel.light ? 'I have a seat here. ' : 'My seat is ' + mine + '. ') +
+                      'Place this mark, then choose Read to check the sender. I still choose how to answer.'
                     : preview.room === 'Hunt'
                       ? 'The challenge is unverified. In Hunt, choose this hand and insert the invitation. Fighting takes a separate choice.'
                       : 'I can put this mark beside the right pair. Choose Read there to check their public identity.'}
@@ -351,8 +381,10 @@ export default function Handoff({ own, local, now, parcel, close, signal, place 
               </button>
             ))}
           <div className="ac-open">
-            <OpenFile />
-            <small>Open a file from a friend. I will show where it belongs before using it.</small>
+            <OpenFile busy={busy} />
+            <small>
+              Receive a friend’s light or open their file. I will show where it belongs before using it.
+            </small>
           </div>
         </>
       )}

@@ -26,6 +26,7 @@ import {
 import { returnHome, withdrawal } from './accord-return'
 import { signedMark, visibleMark } from './accord-envelope'
 import { GiveMark, Inserted } from './accord-delivery'
+import { ReceiveLight } from './accord-light'
 
 type State = 'ready' | 'watching' | 'paused' | 'clear' | 'changed' | 'ended'
 type Session = { call: Call; state: State; last?: Orbit; shieldReturned?: boolean }
@@ -646,6 +647,7 @@ export default function ReliefWatch(a: Props) {
             )}
             {!ended && enabled && (
               <>
+                {!a.delivery && !call && <ReceiveLight disabled={busy} />}
                 {a.delivery ? (
                   <Inserted letter={a.delivery} discard={a.discard} />
                 ) : (
