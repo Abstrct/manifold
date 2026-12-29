@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { beginDream, endDream, observeDream, DREAM_GAP_MS, type DreamLog } from './dream-log'
+import { beginDream, endDream, observeDream, shortDreamChecks, DREAM_GAP_MS, type DreamLog } from './dream-log'
 import { sound } from './hearing'
 import { useMind } from './model'
 import { dreamLock, emptyReturn, forgetHearing, heard, requestedMorning, returningNights } from './dream-return'
@@ -252,7 +252,16 @@ export function useDreamWatch() {
   const running = !!log && !log.ended
   useEffect(() => {
     if (!running) return
-    const timer = window.setInterval(readField, 2000)
+    const checked = new Set<string>()
+    const timer = window.setInterval(() => {
+      readField()
+      const live = active.current,
+        mind = latest.current
+      if (!live || writing.current !== dreamScope(mind)) return
+      for (const hand of shortDreamChecks(live, checked, Date.now())) {
+        if (mind.identities.some((i) => i.playerId === hand)) mind.refresh(hand)
+      }
+    }, 2000)
     const deadline = window.setTimeout(readField, Math.max(0, log.until - Date.now()))
     return () => {
       window.clearInterval(timer)

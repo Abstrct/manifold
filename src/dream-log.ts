@@ -107,6 +107,34 @@ export function dreamSummary(log: DreamLog) {
   return totals
 }
 
+// A one-minute Dream can fit entirely between the routine 90 s sweeps.
+// Ask for a second profile only where the stream hasn't supplied one.
+// This cursor belongs to the live watch alone. Space small batches apart.
+export function shortDreamChecks(log: DreamLog, requested: Set<string>, now: number) {
+  if (
+    !log[cursor] ||
+    log.public ||
+    log.ended ||
+    log.interrupted ||
+    log.until - log.started !== 60_000 ||
+    now < log.started + 15_000 ||
+    now >= log.until - 6_000 ||
+    now < log.last
+  )
+    return []
+  const due: string[] = []
+  const limit = Math.min(log.hands.length, Math.max(0, 2 * (1 + Math.floor((now - log.started - 15_000) / 2000))))
+  for (const hand of log.hands.slice(0, limit)) {
+    const pair = hand.evidence
+    if (!hand.live || !pair?.opening || (pair.closing?.at ?? 0) > log.started || requested.has(hand.playerId))
+      continue
+    requested.add(hand.playerId)
+    due.push(hand.playerId)
+    if (due.length === 2) break
+  }
+  return due
+}
+
 function taskVoice(task: string): Voice {
   if (task === 'Extracting ore') return 'mine'
   if (task === 'Refining ore') return 'refine'

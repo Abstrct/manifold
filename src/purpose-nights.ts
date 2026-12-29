@@ -188,8 +188,20 @@ export function weigh(night: Night, value: Value): Result {
   })
   const uncertain = people.find((m) => m.gap)
   const broken = credited.find((m) => m.gap)
-  const open = () =>
-    grade('unknown', 'I lost contact. A missing answer might be in the gap.', broken || uncertain)
+  const open = () => {
+    const hand = broken || uncertain
+    const reason =
+      hand?.gap === 'No fresh pair'
+        ? 'I needed a fresh reading after the Dream began. I can listen longer next time.'
+        : hand?.gap === 'Missing endpoints'
+          ? 'I could not compare the beginning and end of this Dream.'
+          : hand?.gap === 'World uncertain'
+            ? 'I could not trace the same world through this Dream.'
+            : hand?.gap === 'Rig uncertain'
+              ? 'I could not find the working rig in either reading.'
+              : 'I lost contact. A missing answer might be in the gap.'
+    return grade('unknown', reason, hand)
+  }
   if (night.interruption)
     return grade('unknown', 'The Dream broke off. I can keep the readings without judging this night.')
   if (broken) return open()
@@ -285,7 +297,11 @@ export function question(current: Value, results: Result[]) {
 }
 
 export function spokenResult(r: Result, value: Value) {
-  if (r.grade === 'unknown') return r.night.interruption ? 'The Dream broke off.' : 'I lack a clear reading.'
+  if (r.grade === 'unknown') {
+    if (r.night.interruption) return 'The Dream broke off.'
+    if (r.witness.gap === 'No fresh pair') return 'I needed a newer reading.'
+    return 'I lack a clear reading.'
+  }
   if (r.grade === 'quiet')
     return !r.credited.length
       ? 'No production step heard.'

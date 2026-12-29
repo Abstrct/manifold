@@ -150,6 +150,49 @@ test('unrelated gaps cannot disprove a witnessed pair or turn silence into a mis
     assert.equal(judge([{ mine: true }, { refine: true }], value, { interrupt: true }), 'unknown')
 })
 
+test('Only a live one-minute Dream asks for missing second readings, in small batches', () => {
+  const bodies = Array.from({ length: 33 }, (_, i) => body(i, base - 20))
+  const m = {
+    identities: bodies.map((p) => ({ playerId: p.id })),
+    bodies,
+    preview: false,
+    memories: [],
+    tasks: {},
+    chronicle: { records: [] },
+    state: {
+      player: bodies[0],
+      bodies: Object.fromEntries(bodies.map((p) => [p.id, p])),
+      bodyStatus: Object.fromEntries(bodies.map((p) => [p.id, 'live'])),
+    },
+  }
+  const live = recorder.beginDream(m, base, base + 60000, false)
+  const checked = new Set()
+  const ask = (log, offset) => recorder.shortDreamChecks(log, checked, base + offset)
+  assert.deepEqual(ask({ ...live, public: true }, 18000), [])
+  assert.deepEqual(ask({ ...live, until: base + 900000 }, 18000), [])
+  assert.deepEqual(ask(live, 14000), [])
+  assert.deepEqual(ask(JSON.parse(JSON.stringify(live)), 17000), [])
+  assert.deepEqual(ask(recorder.endDream(live, base + 12000), 18000), [])
+  m.state.bodies['1-1'] = body(0, base + 15000)
+  const seen = recorder.observeDream(live, m, base + 15500)
+  assert.deepEqual(ask(seen, 16000), ['1-2'])
+  for (let i = 18000; i <= 50000; i += 2000) assert.ok(ask(seen, i).length <= 2)
+  assert.equal(checked.size, 32)
+  assert.ok(!checked.has('1-1'))
+  assert.equal(recorder.shortDreamChecks(seen, new Set(), base + 55000).length, 0)
+  assert.deepEqual(ask(seen, 52000), [])
+})
+test('A single fresh profile cannot prove a broken connection or a judgment', () => {
+  const record = book([{}])
+  const e = record.hands[0].evidence
+  e.closing = e.opening
+  const result = weigh(one(record), 'breath')
+  assert.equal(result.grade, 'unknown')
+  assert.match(result.reason, /fresh reading/)
+  assert.match(spokenResult(result, 'breath'), /newer reading/)
+  record.hands[0].totals.gaps = 1
+  assert.match(weigh(one(record), 'breath').reason, /lost contact/)
+})
 test('old, interrupted and contradictory endpoints never earn a verdict', () => {
   const source = book([{ mine: true }, { refine: true }])
   const graded = (n) => values.map((v) => weigh(one(n), v).grade)

@@ -30,6 +30,8 @@ Choosing a purpose beside the portrait shapes a future Instinct watch. A promise
 
 Opening a duty only brings you to its controls. You choose whether to give the order. In [Dream](dreaming.md), choose **Listen only** to follow work already in motion, or **Work & dream** to begin a watch. Keep this window open and the device awake. When you wake, the Purpose link in Desire carries the latest answer.
 
+In a one-minute personal Dream, I ask each quiet hand for one more reading if I have only its opening. The requests begin after 15 seconds, two at a time. A response can still arrive too late. Without a fresh pair I leave the result unclear. A hand can be within reach at dawn and still lack a second reading.
+
 ## Listen for the answer
 
 Choose **Hear my promise** to listen from oldest to newest. Touch one circle to inspect it. With sound already on, the circle plays its own answer. The first taps locate the hand behind the reading. Vibration and the local voice follow listening preferences. With narration available, the voice adds a measurement or a count. Muting, hiding the tab or leaving stops the reading.
