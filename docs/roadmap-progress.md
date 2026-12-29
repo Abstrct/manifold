@@ -1,5 +1,7 @@
 # What Echo can do today
 
+For the next chapter, see [Becoming](becoming.md) and [what happened on the live testnet](becoming-live.md). The original Continuum milestones below describe an earlier build.
+
 **Continuum · 29 December 2026 UTC**
 
 Press **C** and choose **Hear all**. Pick a signal, then follow its shared supply down to an individual chassis. Press **L** whenever you want to hear the entire field. For a quiet interval choose **Enter stillness**. A visitor, an overload or lost contact can still break the silence.
