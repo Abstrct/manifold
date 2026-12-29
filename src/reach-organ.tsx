@@ -19,7 +19,9 @@ const tint: Record<HandState, string> = {
   visitor: coral,
   lost: '129,158,174',
 }
-const twist = { Extract: 1.57, Refine: -1.12, Protect: 0.29, Replicate: 2.12 }
+// Bend every root back from its fixed bearing. In canvas coordinates this
+// winds clockwise from the core to the rim, with a different arc per verb.
+const arc = { Extract: 1.57, Refine: 1.12, Protect: 0.29, Replicate: 2.12 }
 type Ctx = CanvasRenderingContext2D
 type XY = [number, number]
 type Props = {
@@ -111,16 +113,18 @@ function anatomy(slots: number[], verb: Verb, next: number) {
   }
   const curves = new Map<number, XY[]>()
   for (const i of [...slots, next]) {
-    const v = direction(i),
+    // Reflect the whole braid (including its ripples) about the horizontal
+    // axis. Reflect the input as well so each fingertip stays over its sound.
+    const v = -direction(i),
       ghost = i === next
     function path(t: number, offset = 0, skew = 0): XY {
       const b = sin(t * PI),
-        a = v + twist[verb] * (1 - t) ** 1.35 + 0.16 * b * sin(4 * v + t * 5)
+        a = v + arc[verb] * (1 - t) ** 1.35 + 0.16 * b * sin(4 * v + t * 5)
       const r = 92 + (ghost ? 438 : 388) * t + 34 * cos(a * 5 + 6 * t) * b
       const braid = offset * (8 + 82 * b) * (0.6 + 0.4 * cos(2 * v + 4 * t))
       const f = a + braid / (r + 5) + skew * 0.07 * b
       const z = r + b * (80 * cos(3 * a + offset * 2 + t * 10) + 31 * offset * sin(t * tau + v) + skew * 28)
-      return [z * cos(f), z * sin(f)]
+      return [z * cos(f), -z * sin(f)]
     }
     curves.set(
       i,
@@ -205,7 +209,7 @@ function render(c: Ctx, t: number, field: ReturnType<typeof anatomy>, p: Props, 
     c.setLineDash([])
     if (!broken && (!ghost || phantom)) {
       const u = (t * (vibrating ? 0.00053 : 0.00012) + slot * 0.347) % 1
-      const k = Math.floor(128 * (p.held ? 1 - u : u))
+      const k = Math.floor(128 * u)
       const [xx, yy] = pts[k],
         z = 1 - sin((PI * k) / 128) * pull * tension * 0.18
       const a = (0.3 + 0.7 * tension) * sin(u * PI) ** 2
