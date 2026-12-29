@@ -1,5 +1,6 @@
 import { useLayoutEffect, useReducer, useState } from 'react'
 import { type Mind } from './model'
+import type { Relay } from './relay-cue'
 import {
   limitsAt,
   inside,
@@ -12,12 +13,14 @@ import {
   type Ledger,
   type Stamp,
   type ShiftPlan,
+  type Work,
 } from './shifts'
 import type { Player } from './network'
 import type { Identity } from './orders'
 import { CHAIN } from './orders/protocol'
 import {
   canFinish,
+  controlsFrame,
   unfinished,
   currentFrame,
   frameText,
@@ -36,6 +39,7 @@ import {
   instinctLimit,
   snapshot,
   priority,
+  nearDeadline,
   propose,
   sameCare,
   careName,
@@ -66,6 +70,9 @@ export type Limits = { minutes: number; reserve: number; workers: number; patrol
 export const standard: Limits = { minutes: 90, reserve: 25, workers: 2, patrols: 4 }
 type Assignment = Rig | 'patrol'
 type Lease = { tag: string; kind: Assignment; at: number; deadline?: number }
+type Credit = Pick<Relay, 'creditedAt' | 'from' | 'credit'>
+const noRelays: readonly Relay[] = Object.freeze([])
+const relaySpan = 15_000
 type Seat = {
   id: string
   address: string
@@ -89,6 +96,7 @@ type Seat = {
   lastRefresh: number
   verified?: { kind: Rig; deadline: number; at: number }
   completedFrame?: { id: string; at: number }
+  charging?: { key: Rig; until: number }
 }
 type Run = {
   until: number
@@ -100,6 +108,11 @@ type Run = {
   abort: AbortController
   granted: boolean
   seen: Set<string>
+  relay?: {
+    openings: Credit[]
+    claimed: WeakMap<object, Credit>
+    events: readonly Relay[]
+  }
   quiet?: boolean
   timer?: ReturnType<typeof setTimeout>
 }
@@ -142,6 +155,7 @@ const permission = (i: Identity, k: Rig) => {
     need = 1n | (1n << (k === 'mine' ? 21n : 22n))
   return bits < 1n << 64n && (bits & need) === need
 }
+export { permission as canOperateRig }
 function live(m: Source, p: Player | undefined, id: string, now: number) {
   const age = now - Date.parse(m.state.time)
   return !!(
@@ -156,7 +170,7 @@ function live(m: Source, p: Player | undefined, id: string, now: number) {
     p.height <= m.state.height + 1
   )
 }
-function outstanding(m: Source, s: Seat) {
+export function outstanding(m: Source, s: Pick<Seat, 'id' | 'address'>) {
   try {
     if (localStorage.getItem('structs.echo.pending.' + s.address)) return true
   } catch {
@@ -240,7 +254,7 @@ export function canInstinct(m: Source, now = Date.now()) {
 // Reuse the exact live checks without acquiring a watch or sending orders.
 export function projectInstinct(m: Source, plan: InstinctPlan, now = Date.now()) {
   const pledges = readPledges()
-  return seats(m, instinctLimit).map((seat) => reading(m, seat, plan, pledges, now, plan))
+  return seats(m, instinctLimit).map((seat) => beforeTurn(reading(m, seat, plan, pledges, now, plan), now))
 }
 function canBegin(m: Source, limit: number, now: number) {
   return (
@@ -353,6 +367,25 @@ function choice(p: Player, owner: Identity, s: Seat, reserve: number, now: numbe
   return { eligible, score, reason: reasons.find((r) => !r.startsWith('Credited')) || 'Both steps credited.' }
 }
 
+// Start with at least thirty seconds of profile life left. A slow read
+// should not spend the rest of a watch's turn on an already-aging profile.
+function beforeTurn(row: Chord, now: number): Chord {
+  if (
+    !row.p?.observedAt ||
+    now - row.p.observedAt < 75_000 ||
+    (row.phase !== 'ready' && !(row.phase === 'quiet' && row.assemblyReady))
+  )
+    return row
+  return {
+    ...row,
+    phase: 'held',
+    reason: 'Waiting for a fresh reading before my next turn.',
+    eligible: undefined,
+    care: undefined,
+    assemblyReady: false,
+    raid: false,
+  }
+}
 export function reading(
   m: Source,
   s: Seat,
@@ -413,8 +446,10 @@ export function reading(
   if (p.visitor) return held('A visitor blocks work at home.')
   if (p.fleetStatus !== 'onStation' || p.fleetLocation !== p.planetId)
     return held('Fleet away. Check its return.')
-  if (s.verified && s.verified.deadline === p.deadline && !p[s.verified.kind].solvedToday)
-    return held('Reading back my credit.')
+  if (s.verified)
+    return held(
+      now - s.verified.at > 45_000 ? 'Credit verified. Waiting for my hand to agree.' : 'Reading back my credit.',
+    )
   if (s.completedFrame && !p.structs.some((u) => u.id === s.completedFrame?.id && u.built))
     return held('Reading back my finished frame.')
   const care =
@@ -483,6 +518,7 @@ export function reading(
 export class ConductorController {
   private run?: Run
   private serial = 0
+  private relayId = 0
   private options: Limits = standard
   private deferred: readonly string[] = []
   private terms(run = this.run): Limits {
@@ -524,8 +560,89 @@ export class ConductorController {
   private hand(s: Seat) {
     return this.m.state.bodies[s.id]?.planetName || 'Hand ' + (1 + (this.run?.seats.indexOf(s) ?? 0))
   }
+  // Reserve one observation per new turn in this pool. Rejected offers,
+  // same-hand continuations and grants that arrive too late stay silent.
+  // The scheduling decisions themselves never depend on this queue.
+  private traceTurn(run: Run, s: Seat, now: number) {
+    const r = run.relay
+    const key = s.lease || s.build || s.care
+    if (!r || !key || this.run !== run) return
+    while (r.openings.length && now - r.openings[0].creditedAt > relaySpan) r.openings.shift()
+    const credit = r.openings.shift()
+    if (!credit || credit.from === s.id) return
+    r.claimed.set(key, credit)
+    this.traceDuty(run, s, now)
+  }
+  private traceDuty(run: Run, s: Seat, now: number) {
+    const l = s.lease
+    if (!l || l.kind === 'patrol' || !run.relay?.claimed.has(l)) return false
+    const d = this.m.duties.plans[s.id]
+    // Checking starts before the per-hand lock. Wait for positive
+    // evidence from this exact delegate, including a fast completion.
+    if (
+      d?.tag !== l.tag ||
+      d.mode !== l.kind ||
+      (!(d.enabled && d.phase === 'running') && !(!d.enabled && d.phase === 'complete' && d.credits > 0))
+    )
+      return false
+    return this.answer(run, s, l, l.kind, now)
+  }
+  private answer(run: Run, s: Seat, key: object, next: Relay['next'], now: number) {
+    const r = run.relay
+    const credit = r?.claimed.get(key)
+    if (!r || !credit) return false
+    r.claimed.delete(key)
+    if (
+      this.run !== run ||
+      !run.granted ||
+      s.hold ||
+      now >= run.until ||
+      now < credit.creditedAt ||
+      now - credit.creditedAt > relaySpan ||
+      this.gap(run, now)
+    )
+      return false
+    const event = Object.freeze({ ...credit, id: ++this.relayId, at: now, to: s.id, next })
+    r.events = Object.freeze([event, ...r.events.slice(0, 7)])
+    return true
+  }
+  // Read the current grant at playback time, even if React still holds an
+  // older snapshot. A wake alert never turns routine handoffs back on.
+  private relayAudible = (event: Relay) => {
+    const run = this.run,
+      now = Date.now(),
+      m = this.m
+    if (
+      !run?.granted ||
+      !run.relay?.events.includes(event) ||
+      run.abort.signal.aborted ||
+      m.preview ||
+      m.state.chainId !== CHAIN ||
+      now < event.at ||
+      now >= run.until ||
+      this.gap(run, now)
+    )
+      return false
+    const plan = this.rhythm
+    if (plan && [event.creditedAt, event.at, now].some((at) => inside(plan, at))) return false
+    return [event.from, event.to].every(
+      (id) => m.identities.some((i) => i.playerId === id) && live(m, m.state.bodies[id], id, now),
+    )
+  }
   private gap(run: Run, now: number) {
     return run.dream || run.instinct ? dreamGap(now, this.ledger.last) : interrupted(this.ledger, now)
+  }
+  private authorized(run: Run, kind: Work, until: number, now: number) {
+    return (
+      this.run === run &&
+      run.granted &&
+      !run.abort.signal.aborted &&
+      !this.m.preview &&
+      (!run.instinct || this.m.state.chainId === CHAIN) &&
+      now < until &&
+      (!(this.rhythm || run.dream || run.instinct) || !this.gap(run, now)) &&
+      now < limitsAt(this.rhythm, now, run.until)[kind]
+    )
   }
   private lost(run: Run, now: number) {
     if ((!this.rhythm && !run.dream && !run.instinct) || !run.granted || !this.gap(run, now)) return false
@@ -619,11 +736,21 @@ export class ConductorController {
     const pledges = readPledges()
     const options = this.terms()
     const available = this.available()
-    const rows = current.map((s) => reading(m, s, options, pledges, now, available))
+    const starting = !!(this.run?.dream || this.run?.instinct)
+    const rows = current.map((s) => {
+      const row = reading(m, s, options, pledges, now, available)
+      return starting ? beforeTurn(row, now) : row
+    })
+    const relays =
+      this.run?.granted && !m.preview && this.owner === m.identities[0]?.playerId
+        ? (this.run.relay?.events ?? noRelays)
+        : noRelays
     return {
       active: !!this.run,
       dreaming: !!(this.run?.dream && this.run.granted),
       instinct: this.run?.instinct,
+      relays,
+      relayAudible: this.relayAudible,
       deferred: this.deferred,
       shift: {
         plan: this.rhythm,
@@ -640,6 +767,7 @@ export class ConductorController {
       configure: this.configure,
       start: this.start,
       startInstinct: this.startInstinct,
+      outstanding: (s: Pick<Seat, 'id' | 'address'>) => outstanding(this.m, s),
       startDream: this.startDream,
       stopDream: this.stopDream,
       stop: this.stop,
@@ -714,6 +842,7 @@ export class ConductorController {
         s.hold = 'My link, world or machines changed.'
         this.render()
       }
+      if (this.traceDuty(run, s, now)) this.render()
     }
   }
   private start = (patch: Partial<Limits> = {}) => {
@@ -746,6 +875,7 @@ export class ConductorController {
     const run: Run = {
       dream: accept && !instinct ? Object.freeze(options) : undefined,
       instinct,
+      relay: instinct ? { openings: [], claimed: new WeakMap(), events: noRelays } : undefined,
       laid: 0,
       seats: seats(this.m, instinct ? instinctLimit : 33),
       until: now + options.minutes * 60000,
@@ -927,12 +1057,40 @@ export class ConductorController {
         )
           return
         f.attempted = true
+        if (s.build && this.answer(run, s, s.build, 'assembly', now)) this.render()
         this.stamp(
           'taken',
           this.hand(s) + ' · ' + f.unit.name + ' was ready.',
           'I requested completion. Outcome pending.',
         )
-        const result = await this.finishFrame!(s.id, f.unit.id, abort.signal)
+        const until = limitsAt(this.rhythm, now, run.until).assembly
+        const stillAuthorized = () => {
+          const at = Date.now(),
+            m = this.m,
+            latest = m.state.bodies[s.id]
+          const owner = m.identities.find((i) => i.playerId === s.id && i.address === s.address)
+          return (
+            current() &&
+            this.authorized(run, 'assembly', until, at) &&
+            !!owner &&
+            !!latest &&
+            live(m, latest, s.id, at) &&
+            !mismatch(s, latest) &&
+            !s.hold &&
+            !m.duties.plans[s.id]?.enabled &&
+            !m.campaign.fleets[s.id]?.enabled &&
+            !f.hold &&
+            !!f.ready &&
+            latest.height >= f.ready &&
+            controlsFrame(
+              latest,
+              f,
+              owner.permissions,
+              this.terms(run).reserve + reserveFor(readPledges(), s.id, at),
+            )
+          )
+        }
+        const result = await this.finishFrame!(s.id, f.unit.id, abort.signal, stillAuthorized)
         if (!current()) return
         if (result.status !== 'confirmed' || !result.height || !(await built(p, f, result.height))) {
           if (current()) s.hold = 'I cannot verify the frame. Review before resuming.'
@@ -940,6 +1098,8 @@ export class ConductorController {
         }
         if (!current()) return
         s.completedFrame = { id: f.unit.id, at: Date.now() }
+        const key = rigs.find((key) => s[key] === f.unit.id)
+        if (run.instinct?.firstTurn === s.id && key) s.charging = { key, until: Date.now() + 12_000 }
         this.stamp('credit', this.hand(s) + ' · ' + f.unit.name, 'I verified the finished frame.')
         m.refresh(s.id)
         f.hold = 'finished · refreshing'
@@ -1010,8 +1170,33 @@ export class ConductorController {
       // Consume the attempt before handing off. A lost receipt cannot make
       // another frame or a second cancellation eligible in this watch.
       s.cared = true
+      if (s.care && this.answer(run, s, s.care, step.kind, now)) this.render()
       this.stamp('taken', this.hand(s) + ' · ' + careName(step), 'I requested one change. Outcome pending.')
-      const receipt = await this.care!(s.id, step, abort.signal)
+      const stillAuthorized = () => {
+        const at = Date.now(),
+          m = this.m,
+          latest = m.state.bodies[s.id]
+        const owner = m.identities.find((i) => i.playerId === s.id && i.address === s.address)
+        const pledges = readPledges()
+        return (
+          current() &&
+          this.authorized(run, step.kind === 'frame' ? 'assembly' : 'production', until, at) &&
+          !!owner &&
+          !!latest &&
+          live(m, latest, s.id, at) &&
+          !mismatch(s, latest) &&
+          !s.hold &&
+          !m.duties.plans[s.id]?.enabled &&
+          !m.campaign.fleets[s.id]?.enabled &&
+          m.campaign.fleets[s.id]?.phase !== 'scouting' &&
+          !dutyFor(pledges, s.id, at) &&
+          sameCare(
+            step,
+            propose(latest, owner.permissions, plan, plan.reserve + reserveFor(pledges, s.id, at), at),
+          )
+        )
+      }
+      const receipt = await this.care!(s.id, step, abort.signal, stillAuthorized)
       if (!current()) return
       const result =
         receipt.status === 'confirmed' && receipt.height && (await confirmCare(actor, step, receipt.height))
@@ -1068,6 +1253,8 @@ export class ConductorController {
       s.hold = 'A separate order took this place.'
       return
     }
+    const run = this.run
+    if (run?.relay) this.traceDuty(run, s, now)
     if (!delegate.enabled) {
       delete s.lease
       if (
@@ -1077,6 +1264,13 @@ export class ConductorController {
         (d.credits > 0 || (p?.deadline === l.deadline && live(this.m, p, id, now) && p[l.kind].solvedToday))
       ) {
         s.verified = { kind: l.kind, deadline: l.deadline, at: now }
+        // A matching solved flag also stops scheduling this rig, but only
+        // an independently credited turn can be the source of a handoff.
+        if (run?.relay && d.credits > 0 && d.mode === l.kind) {
+          const queue = run.relay.openings
+          queue.push({ from: s.id, creditedAt: now, credit: l.kind })
+          if (queue.length > this.terms(run).workers) queue.shift()
+        }
         this.stamp('credit', this.hand(s) + ' · ' + l.kind, 'I observed a credited step.', now)
         return
       }
@@ -1140,53 +1334,98 @@ export class ConductorController {
     )
     if (kind === 'patrol') {
       s.patrolled++
-      const permits = () => {
-        const at = Date.now()
-        return (
-          this.run === run &&
-          s.lease?.tag === tag &&
-          this.m.state.chainId === CHAIN &&
-          !s.hold &&
-          at < until &&
-          !this.gap(run, at) &&
-          limitsAt(this.rhythm, at, run.until).patrol > at
-        )
-      }
+      const permits = () => s.lease?.tag === tag && !s.hold && this.authorized(run, 'patrol', until, Date.now())
       this.m.campaign.start(
         s.id,
-        plan ? { tag, until, reserve, risk: plan.risk, minOre: plan.minOre, permits } : { tag, until, reserve },
+        plan
+          ? { tag, until, reserve, risk: plan.risk, minOre: plan.minOre, permits }
+          : { tag, until, reserve, permits },
       )
     } else {
       s.worked++
       s.tried.add(mark(kind, p.deadline))
-      const scope: DutyScope = { tag, until }
+      const grants = (at: number) =>
+        s.lease?.tag === tag && !s.hold && this.authorized(run, 'production', until, at)
+      const scope: DutyScope = { tag, until, permits: () => grants(Date.now()) }
       if (run.dream || plan) {
         scope.workers = this.terms(run).workers
-        if (plan) scope.recoverReads = true
+        scope.recoverReads = true
         // The duty engine calls this again after its independent world read.
         // A stale response must never outlive the turn that commissioned it.
-        const booked = p[kind].online ? p[kind].attempt : undefined
-        scope.permits = (m, actor, booking) => {
+        const online = p[kind].online
+        const booked = online ? p[kind].attempt : undefined
+        scope.permits = (m, actor, booking, sending) => {
           const at = Date.now()
           return (
-            this.run === run &&
-            s.lease?.tag === tag &&
-            at < until &&
-            !this.gap(run, at) &&
-            actor.deadline === s.lease.deadline &&
+            grants(at) &&
+            actor.deadline === s.lease?.deadline &&
             dreamRigSafe(m, s, actor, kind, reserve, at) &&
-            (!plan ||
-              (m.state.chainId === CHAIN &&
-                (actor[kind].online
-                  ? !!actor[kind].attempt && actor[kind].attempt === (booking ?? booked)
-                  : booked === undefined &&
-                    actor.capacity - actor.load >= reserve + reserveFor(readPledges(), s.id, at) + 500))) &&
+            m.state.chainId === CHAIN &&
+            // Only the booked attempt or this turn's verified activation
+            // can be worked. Allow the local view to lag that activation,
+            // but never send another activation while it catches up.
+            (actor[kind].online
+              ? !!actor[kind].attempt && actor[kind].attempt === (booking ?? booked)
+              : !online &&
+                (!sending || booking === undefined) &&
+                actor.capacity - actor.load >= reserve + reserveFor(readPledges(), s.id, at) + 500) &&
             !outstanding(this.m, s)
           )
         }
       }
       this.m.duties.start(s.id, { mode: kind, first: kind, reserve, windows: 1 }, scope)
     }
+  }
+  // Reserve a single place while a nearby opening is being read. This
+  // estimate is for scheduling only. Actual work still needs live evidence.
+  private waitingForFirst(run: Run, first: Candidate, pledges: readonly Pledge[], now: number, until: number) {
+    const plan = run.instinct!
+    const start = run.until - plan.minutes * 60_000
+    // Even a one-minute watch leaves another hand time to start before
+    // the last 30 seconds, when the queue stops admitting new work.
+    const end = Math.min(start + 120_000, start + (until - start - 30_000) / 2)
+    if (!this.finishFrame || now >= end) return false
+    const { s } = first
+    const owner = this.m.identities.find((i) => i.playerId === s.id && i.address === s.address)
+    if (!owner) return false
+    // Ignore only our own readback flag. A visitor, outside job, loss of
+    // power or an unresolved order always frees this place immediately.
+    const row =
+      s.newFrame || s.completedFrame
+        ? reading(this.m, { ...s, newFrame: undefined, completedFrame: undefined }, plan, pledges, now, plan)
+        : first.row
+    const p = row.p
+    if (!p || row.buffer == null || !['ready', 'quiet'].includes(row.phase) || row.care?.kind === 'rest')
+      return false
+    // Use the same 1.6s cycle estimate as the foundry, never as proof.
+    const nearby = (f: FrameCheck) =>
+      f.ready ? (f.ready - p.height) * 1600 <= end - now : f.checking && !f.errors && now - start < 12_000
+    if (s.newFrame)
+      return now - s.newFrame.at < 15_000 && permission(owner, s.newFrame.key) && nearby(s.newFrame.f)
+    if (s.completedFrame) {
+      const f = s.frames.find((f) => f.unit.id === s.completedFrame!.id)
+      return !!f && now - s.completedFrame.at < 15_000 && controlsFrame(p, f, owner.permissions, row.buffer)
+    }
+    // A just-finished machine needs two cycles of charge to start. Keep
+    // a short grace period only if that same machine can still be booked.
+    if (s.charging && now < s.charging.until && p.charge < 2) {
+      const { key } = s.charging
+      const unit = rig(p, key)
+      return (
+        !!unit?.built &&
+        unit.hp > 0 &&
+        !unit.online &&
+        !p[key].solvedToday &&
+        permission(owner, key) &&
+        !!p.deadline &&
+        p.deadline * 1000 > now + 30_000 &&
+        p.capacity - p.load >= row.buffer + 500 &&
+        (key === 'mine' ? p.planetOre : p.ore) > 0
+      )
+    }
+    return s.frames.some(
+      (f) => !f.attempted && !f.hold && nearby(f) && controlsFrame(p, f, owner.permissions, row.buffer!),
+    )
   }
   // Sharing one worker pool prevents a new build from silently adding a
   // second wave of jobs. Choose one turn per hand, then spread simultaneous
@@ -1205,6 +1444,7 @@ export class ConductorController {
     const count = (s: Seat) => busy.set(branch(s), (busy.get(branch(s)) || 0) + 1)
     for (const s of run.seats) if (workers.has(s.id)) count(s)
     const preferred = new Set(plan.prefer)
+    const first = candidates.find(({ s }) => s.id === plan.firstTurn && !s.worked)
     const tasks: { s: Seat; score: number; start: () => void }[] = []
     const production = edges.production - now > 30_000,
       assembly = edges.assembly - now > 30_000
@@ -1229,7 +1469,8 @@ export class ConductorController {
       if (f && (!k || row.score < 100)) {
         tasks.push({ s, score: 110 + framePriority(p, s, f) * 20, start: () => this.beginFrame(run, s, f, p) })
       } else if (k) {
-        const score = role === 'hunt' && plan.patrols && row.raid ? row.score / 2 : row.score
+        const ordinary = role === 'hunt' && plan.patrols && row.raid ? row.score / 2 : row.score
+        const score = first && nearDeadline(p, now) ? Math.max(300, ordinary) : ordinary
         tasks.push({ s, score, start: () => this.commission(run, s, k, now, edges.production) })
       }
     }
@@ -1252,13 +1493,11 @@ export class ConductorController {
     // turn never outranks a threatened streak, a shortfall or a deadline.
     // Hold at most one place for two minutes during assembly. Never start
     // new work to force readiness, or expand the accepted worker pool.
-    const first = candidates.find(({ s }) => s.id === plan.firstTurn && !s.worked)
     const held =
       first &&
       !workers.has(first.s.id) &&
-      now < run.until - plan.minutes * 60_000 + 120_000 &&
       assembly &&
-      (first.s.newFrame || first.s.completedFrame || first.s.frames.some((f) => !f.attempted && !f.hold))
+      this.waitingForFirst(run, first, pledges, now, edges.assembly)
     const band = (job: (typeof tasks)[number]) =>
       first?.s === job.s && job.score < 300 ? 2.5 : Math.floor(job.score / 100)
     while (tasks.length && workers.size < plan.workers) {
@@ -1277,6 +1516,7 @@ export class ConductorController {
       if (s.lease || s.care || s.build) {
         workers.add(s.id)
         count(s)
+        this.traceTurn(run, s, now)
       }
     }
   }
@@ -1294,6 +1534,8 @@ export class ConductorController {
       records = this.ledger.records
     this.observe(run, now, pledges)
     const refreshes: Seat[] = []
+    const bounded = !!(run.dream || run.instinct)
+    const occupied = (s: Seat) => !!(s.lease || s.build || s.care)
     let assemblyVacancies = 2 - run.seats.filter((s) => s.build).length
     for (const s of run.seats) {
       if (s.hold) continue
@@ -1315,20 +1557,28 @@ export class ConductorController {
         continue
       }
       const p = m.state.bodies[s.id]
-      if (
-        run.instinct &&
-        !s.hold &&
-        (!p || m.state.bodyStatus[s.id] !== 'live') &&
-        now - s.lastRefresh >= 60_000
-      ) {
-        refreshes.push(s)
+      if (s.hold) continue
+      if (bounded && !live(m, p, s.id, now)) {
+        // Missing and stale profiles share one retry limit. Never fall
+        // through to the faster booking/credit path during an outage.
+        if (now - s.lastRefresh >= 60_000) refreshes.push(s)
         continue
       }
-      if (!p || s.hold) continue
+      if (!p) continue
       if (!s.bound && p.planetId && live(m, p, s.id, now)) bind(s, p)
       if (s.verified) {
-        if (p.deadline !== s.verified.deadline || p[s.verified.kind].solvedToday) delete s.verified
-        else if (now - s.verified.at > 45000) s.hold = 'Credit did not reach my senses. Check this body.'
+        // The delegate independently saw this credit. A slow local echo
+        // must neither send it again nor strand the other rig all night.
+        // Uncertain or absent receipt evidence never enters this branch.
+        const { deadline, kind } = s.verified
+        if (
+          live(m, p, s.id, now) &&
+          p.deadline &&
+          (p.deadline > deadline || (p.deadline === deadline && p[kind].solvedToday))
+        )
+          delete s.verified
+        else if (!bounded && now - s.verified.at > 45_000)
+          s.hold = 'Credit did not reach my senses. Check this body.'
       }
       if (s.completedFrame) {
         if (p.structs.some((u) => u.id === s.completedFrame?.id && u.built)) delete s.completedFrame
@@ -1342,23 +1592,21 @@ export class ConductorController {
           delete s.newFrame
         } else if (now - at > 45_000) s.hold = 'I lost the new frame. Review this hand.'
       }
-      const old =
-        !!p.observedAt &&
-        now - p.observedAt > (s.lease || s.build || s.care ? 60000 : run.dream || run.instinct ? 90000 : Infinity)
+      const old = !!p.observedAt && now - p.observedAt >= (occupied(s) ? 60_000 : bounded ? 90_000 : Infinity)
       const rollover = p.deadline && now >= p.deadline * 1000
       const mismatchedBooking = rigs.some((k) => {
         const unit = rig(p, k)
         return unit?.built && p[k].online !== unit.online
       })
-      if (
-        (old || rollover || s.verified || s.completedFrame || s.newFrame || mismatchedBooking) &&
-        now - s.lastRefresh >= 15000
-      )
-        refreshes.push(s)
+      const checking = rollover || s.verified || s.completedFrame || s.newFrame || mismatchedBooking
+      const retry = s.verified && now - s.verified.at > 45_000 ? 60_000 : checking || !bounded ? 15_000 : 30_000
+      if ((old || checking) && now - s.lastRefresh >= retry) refreshes.push(s)
     }
-    // A throttled page may have skipped a regular profile sweep. Rotate
-    // refreshes so the first few stale readings never starve the last hand.
-    refreshes.sort((a, b) => a.lastRefresh - b.lastRefresh)
+    // Protect busy hands from aging out while hundreds of quiet readings
+    // wait. Inside each group rotate by last request, even during outages.
+    refreshes.sort(
+      (a, b) => (bounded && Number(occupied(b)) - Number(occupied(a))) || a.lastRefresh - b.lastRefresh,
+    )
     for (const s of refreshes.slice(0, 2)) {
       s.lastRefresh = now
       m.refresh(s.id)
@@ -1367,7 +1615,10 @@ export class ConductorController {
     const orders = this.available(run)
     const candidates = run.seats
       .filter((s) => !s.hold && !s.lease && !s.build && !s.care && s.bound)
-      .map((s) => ({ s, row: reading(m, s, options, pledges, now, orders) }))
+      .map((s) => {
+        const row = reading(m, s, options, pledges, now, orders)
+        return { s, row: bounded ? beforeTurn(row, now) : row }
+      })
     const workers = new Set(Object.keys(m.duties.plans).filter((id) => m.duties.plans[id].enabled))
     const assemblies = new Set(run.seats.filter((s) => s.build).map((s) => s.id))
     for (const [id, task] of Object.entries(m.tasks)) {

@@ -1,0 +1,26 @@
+.ac-deliver {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+.ac-deliver small {
+  display: block;
+  flex-basis: 100%;
+  font:
+    460 12px/1.6 Manrope,
+    sans-serif;
+  color: #adc3c8;
+  overflow-wrap: anywhere;
+}
+.ac-deliver small[role='status'],
+.ac-deliver a {
+  color: #96e5d8;
+}
+.ac-deliver input[hidden],
+.ac-room input[hidden] {
+  display: none !important;
+}

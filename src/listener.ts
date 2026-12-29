@@ -4,11 +4,25 @@ import type { Watch } from './reach-expect'
 import type { Mind } from './model'
 import { sound, type Mix } from './hearing'
 import { chargeGrade, locations, Perception, powerGrade, jobTone, type Sense } from './perception'
-import { side, type Motor } from './sonify'
+import { bearing, renderEffect, sampleRate, side, type Motor } from './sonify'
+import type { Relay } from './relay-cue'
 import { Foreground, nextSweep, type Reading } from './sensory'
 import { readVow } from './last-ore'
 import type { Player } from './network'
 export type { Reading } from './sensory'
+
+// The foreground listener can cancel this optional, lower-priority layer
+// immediately. Never interrupt a hazard, speech or a requested scan for it.
+class RelayGate {
+  cut?: () => void
+  blocked = 0
+  defer = 0
+  speaking = false
+  interrupt() {
+    this.blocked = Date.now() + 2100
+    this.cut?.()
+  }
+}
 
 function activeRaid(m: Input, id: string) {
   const fleet = m.campaign.fleets[id]
@@ -172,6 +186,7 @@ export function useHearing(
   latest.current = { m, mix, quiet }
   const [r] = useState(() => ({
     queue: new Foreground(),
+    relayGate: new RelayGate(),
     sweep: [] as string[],
     brief: false,
     spoken: 0,
@@ -185,6 +200,8 @@ export function useHearing(
     token: 0,
   }))
   function clear() {
+    r.relayGate.cut?.()
+    r.relayGate.speaking = false
     r.token++
     window.clearTimeout(r.timer)
     window.clearTimeout(r.fade)
@@ -227,6 +244,8 @@ export function useHearing(
       r.sweep = r.sweep.filter((id) => !covered.has(id))
     }
     r.priority = cue.priority
+    if (!event || cue.priority >= 70) r.relayGate.interrupt()
+    else r.relayGate.defer = Date.now() + Math.ceil(1100 / (mix.pitch || 1))
     const token = ++r.token
     r.playing = true
     window.clearTimeout(r.fade)
@@ -234,6 +253,7 @@ export function useHearing(
     sound.play(cue.kind, cue.slot, false, event && many && cue.priority < 70 ? 0.72 : 1)
     function advance() {
       if (token !== r.token || !r.playing) return
+      r.relayGate.speaking = false
       window.clearTimeout(r.timer)
       r.playing = false
       r.fade = window.setTimeout(() => show(null), 2100)
@@ -245,6 +265,8 @@ export function useHearing(
         const say = !many || !event || cue.priority >= 85
         const words = (cue.name.slice(0, 38) + ', ' + side(cue.slot) + '. ' + cue.detail).slice(0, 160)
         if (say && !sound.isolated && sound.say(words, advance)) {
+          r.relayGate.speaking = true
+          r.relayGate.interrupt()
           // The voice service may vanish without dispatching an end event.
           r.timer = window.setTimeout(advance, Math.max(8000, words.length * 125))
         } else advance()
@@ -259,6 +281,7 @@ export function useHearing(
   }
   function begin(ids: string[], full = false) {
     if (!ids.length) return
+    r.relayGate.interrupt()
     r.brief = !full && ids.length > 8
     r.spoken = 0
     r.sweep = ids
@@ -296,6 +319,7 @@ export function useHearing(
   }, [mix.active])
   useEffect(() => {
     if (!wake || !latest.current.mix.active || sound.isolated) return
+    r.relayGate.interrupt()
     const target = locations(latest.current.m).find((b) => b.id === wake.id)
     if (!target?.live) return
     sound.reachEvent('surprise', target.slot)
@@ -332,6 +356,7 @@ export function useHearing(
       .map((c) => ({ ...c, branch: m.state.bodies[c.id]?.substationId }))
     const priority = r.queue.push(incoming, large, mix.still, Date.now())
     if (!priority) return
+    if (priority >= 70) r.relayGate.interrupt()
     if (r.playing && priority >= 85 && (r.reading || r.priority < 85 || (priority === 100 && r.priority < 95))) {
       clear()
       sound.stop()
@@ -371,9 +396,138 @@ export function useHearing(
     scanning,
     stop,
     caption,
+    relayGate: r.relayGate,
     history,
     readings: readingsNow,
     chorus: chorus(m),
     sweep: large ? ('summary' as const) : ('all' as const),
   }
+}
+
+type RelayMind = Pick<Mind, 'hearing' | 'conductor'>
+
+// Use the existing hand marks and the shared master (including mono and
+// volume). Isolate the two short sources so a stop cuts only this handoff.
+// No context is created or resumed and no hearing preference is modified.
+function relayMark(slot: number, mix: Mix, strength: number) {
+  const ctx = sound.ctx,
+    output = sound.outer
+  if (!ctx || ctx.state !== 'running' || !output) return
+  const samples = renderEffect('bearing', slot)
+  const buffer = ctx.createBuffer(1, samples.length, sampleRate)
+  buffer.getChannelData(0).set(samples)
+  const source = ctx.createBufferSource(),
+    pan = ctx.createStereoPanner(),
+    gain = ctx.createGain()
+  source.buffer = buffer
+  source.playbackRate.value = mix.pitch
+  pan.pan.value = bearing(slot) * mix.width
+  gain.gain.value = strength
+  source.connect(pan).connect(gain).connect(output)
+  source.start()
+  return () => {
+    if (ctx.state !== 'closed') source.stop()
+    source.disconnect()
+    pan.disconnect()
+    gain.disconnect()
+  }
+}
+
+class RelayListener {
+  private mind?: RelayMind
+  private hearing = false
+  private seen = 0
+  private timer = 0
+  private marks: Relay[] = []
+  private answering = false
+  private release?: () => void
+  private ctx?: AudioContext
+
+  private audible(m: RelayMind) {
+    const { active, mix, relayGate, scanning, caption } = m.hearing
+    return (
+      !!m.conductor.instinct &&
+      active &&
+      mix.level > 0 &&
+      !mix.still &&
+      Number.isFinite(mix.pitch) &&
+      mix.pitch > 0 &&
+      Number.isFinite(mix.width) &&
+      !scanning &&
+      !relayGate.speaking &&
+      (caption?.priority ?? 0) < 70 &&
+      Date.now() >= relayGate.blocked &&
+      !document.hidden &&
+      !sound.isolated &&
+      sound.ctx?.state === 'running'
+    )
+  }
+  update(m: RelayMind, enabled: boolean) {
+    const all = m.conductor.relays
+    const next = all.filter((e) => e.id > this.seen).reverse()
+    const changed = this.mind?.conductor.instinct !== m.conductor.instinct
+    this.seen = Math.max(changed ? 0 : this.seen, all[0]?.id ?? 0)
+    this.mind = m
+    const accepted = enabled && this.audible(m)
+    const joining = !this.hearing || changed
+    this.hearing = accepted
+    if (!accepted || joining) return this.stop()
+    if (this.marks.length && !m.conductor.relayAudible(this.marks[0])) this.stop()
+    for (const event of next) {
+      if (this.marks.length < 4 && m.conductor.relayAudible(event)) this.marks.push(event)
+    }
+    if (!this.marks.length || this.timer) return
+    this.ctx = sound.ctx
+    this.ctx?.addEventListener('statechange', this.stop)
+    document.addEventListener('visibilitychange', this.stop)
+    m.hearing.relayGate.cut = this.stop
+    // Allow a simultaneous alert or grouped completion to take precedence.
+    this.timer = window.setTimeout(this.play, 400)
+  }
+  private play = () => {
+    const m = this.mind
+    if (!m || !this.audible(m) || sound.ctx !== this.ctx) return this.stop()
+    this.release?.()
+    this.release = undefined
+    const event = this.marks[0],
+      now = Date.now()
+    if (!event || now < event.at || now - event.at > 6000 || !m.conductor.relayAudible(event)) return this.stop()
+    const { mix, relayGate, readings } = m.hearing
+    if (!this.answering && relayGate.defer > now) {
+      this.timer = window.setTimeout(this.play, relayGate.defer - now)
+      return
+    }
+    const hand = readings.find((row) => row.id === (this.answering ? event.to : event.from))
+    if (!hand || hand.kind === 'lost') return this.stop()
+    try {
+      this.release = relayMark(hand.slot, mix, this.answering ? 0.78 : 0.46)
+    } catch {
+      return this.stop()
+    }
+    if (!this.release) return this.stop()
+    if (this.answering) this.marks.shift()
+    this.timer = window.setTimeout(this.play, (this.answering ? 590 : 340) / mix.pitch)
+    this.answering = !this.answering
+  }
+  stop = () => {
+    if (!this.ctx && !this.timer && !this.marks.length) return
+    window.clearTimeout(this.timer)
+    this.timer = 0
+    this.ctx?.removeEventListener('statechange', this.stop)
+    this.ctx = undefined
+    document.removeEventListener('visibilitychange', this.stop)
+    const gate = this.mind?.hearing.relayGate
+    if (gate?.cut === this.stop) gate.cut = undefined
+    this.release?.()
+    this.release = undefined
+    this.marks = []
+    this.answering = false
+  }
+}
+
+/** Mounted in Instinct only. Enabling, returning and unmuting never replay past events. */
+export function useInstinctRelay(m: RelayMind, enabled: boolean) {
+  const [channel] = useState(() => new RelayListener())
+  useEffect(() => channel.update(m, enabled))
+  useEffect(() => channel.stop, [channel])
 }

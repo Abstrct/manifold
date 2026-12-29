@@ -318,9 +318,9 @@ export function useStudy(mind: Mind): Mind {
       run.inspect(mind, panel)
       mind.open(panel)
     },
-    issue: (order, description, id) => {
-      run.order(id ?? (mind.distributed ? '' : mind.state.player.id))
-      mind.issue(order, description, id)
+    issue: (...args) => {
+      run.order(args[2] ?? (mind.distributed ? '' : mind.state.player.id))
+      mind.issue(...args)
     },
   }
 }

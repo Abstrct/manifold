@@ -1,0 +1,395 @@
+.vs-room {
+  --vs-color: #91f6e6;
+  --vs-rail: clamp(22px, 5.5vw, 132px);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-height: 100%;
+  background:
+    radial-gradient(ellipse at 50% 45%, #0d38443d, transparent 56%),
+    linear-gradient(0deg, #040914c7, transparent 26%, #060e1859);
+  padding: clamp(24px, 4.3dvh, 64px) 0 max(28px, env(safe-area-inset-bottom));
+}
+.vs-room[data-mode='rehearsal'] {
+  --vs-color: #ffcf95;
+}
+.becoming:has(.vs-room) .be-toast {
+  top: calc(var(--be-top) + 38dvh);
+  bottom: auto;
+  transform: translate(-50%, -50%);
+  border-radius: 15px;
+  padding: 9px 16px;
+  font-size: 12px;
+  text-align: center;
+  background: #061522ee;
+}
+.becoming:has(.vs-room[data-mode='rehearsal']) .be-toast::before {
+  content: 'Outside rehearsal · ';
+  color: #ffcf95;
+}
+.vs-top,
+.vs-bottom,
+.vs-call,
+.vs-drills {
+  margin: 0 var(--vs-rail);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 18px 28px;
+}
+.vs-top .be-brow {
+  color: var(--vs-color);
+}
+.vs-top .be-brow i {
+  background: currentColor;
+  box-shadow: 0 0 14px currentColor;
+}
+.vs-top h1 {
+  margin: 8px 0 0 -0.05em;
+  font: 400 clamp(42px, 4.7vw, 96px)/1.07 var(--head);
+  letter-spacing: -0.065em;
+}
+.vs-top em {
+  color: var(--vs-color);
+  text-shadow: 0 0 28px color-mix(in srgb, var(--vs-color) 35%, transparent);
+  font-style: normal;
+}
+.vs-sizes,
+.vs-pickers,
+.vs-actions,
+.vs-drills span,
+.vs-drills button {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.vs-sizes {
+  border: 1px solid #a4e5ee36;
+  background: #040b149e;
+  border-radius: 24px;
+  padding: 4px;
+  gap: 2px;
+}
+.vs-sizes button {
+  font: 14px var(--mono);
+  padding: 0 18px;
+  min-height: 37px;
+  line-height: 1;
+  color: var(--be-dim);
+  border-radius: 20px;
+}
+.vs-sizes button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--vs-color) 13%, transparent);
+  color: var(--vs-color);
+}
+.vs-reef {
+  margin: 0 auto 4px;
+  position: relative;
+  width: min(100%, 2300px);
+  flex: 1 0 clamp(258px, 36dvh, 710px);
+  isolation: isolate;
+}
+.vs-reef canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: manipulation;
+  mask-image: linear-gradient(transparent, #000 6%, #000 90%, transparent);
+}
+.vs-reef canvas.vs-close {
+  cursor: pointer;
+}
+.vs-hint {
+  position: absolute;
+  transform: translate(-50%, -160%);
+  pointer-events: none;
+  background: #05111ee8;
+  color: #ecffff;
+  font: 12px var(--mono);
+  border: 1px solid #a1f7fb33;
+  padding: 7px 12px;
+  border-radius: 6px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  width: max-content;
+  max-width: max(15vw, 150px);
+  white-space: nowrap;
+}
+.vs-focus {
+  text-align: center;
+  max-width: 100%;
+  padding: 0 var(--vs-rail);
+  font-size: 14px;
+  color: var(--be-dim);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  min-height: 66px;
+}
+.vs-focus p {
+  font: 400 clamp(22px, 2.05vw, 40px)/1.22 var(--head);
+  color: #f5f9ff;
+  letter-spacing: -0.035em;
+  margin: 0 0 9px;
+}
+.vs-focus span {
+  color: #acc8ca88;
+}
+.vs-focus small {
+  color: var(--vs-color);
+  padding-right: 9px;
+  font: 13px var(--mono);
+  letter-spacing: 0.02em;
+  vertical-align: middle;
+}
+.vs-focus strong {
+  font-weight: 450;
+  color: var(--signal);
+}
+.vs-bottom {
+  border-top: 1px solid var(--be-line);
+  margin-top: clamp(12px, 3dvh, 42px);
+  padding-top: clamp(14px, 2.6dvh, 32px);
+  flex-wrap: wrap;
+}
+.vs-choice {
+  display: flex;
+  align-items: center;
+  position: relative;
+  min-width: 0;
+  gap: 9px;
+  color: var(--be-dim);
+  font-size: 14px;
+}
+.vs-choice span {
+  white-space: nowrap;
+  color: var(--be-quiet);
+}
+.vs-choice select {
+  color: #e3edf6;
+  cursor: pointer;
+  appearance: none;
+  min-height: 42px;
+  font: 500 15px var(--head);
+  background: transparent;
+  border: none;
+  text-overflow: ellipsis;
+  min-width: 0;
+  width: 138px;
+  padding: 0 20px 0 0;
+  border-radius: 0;
+}
+.vs-choice select:hover,
+.vs-choice select:focus-visible {
+  color: var(--vs-color);
+}
+.vs-choice option {
+  font-size: 14px;
+  color: var(--be-ink);
+  background: #081624;
+}
+.vs-choice svg {
+  position: absolute;
+  right: 1px;
+  pointer-events: none;
+}
+.vs-pickers {
+  gap: 17px;
+  min-width: 0;
+}
+.vs-pickers label + label {
+  border-left: 1px solid var(--be-line);
+  padding-left: 17px;
+}
+.vs-pickers label:first-child select {
+  width: 88px;
+}
+.vs-actions {
+  flex-wrap: wrap;
+}
+.vs-room .be-button {
+  min-height: 44px;
+  padding: 10px 16px;
+  gap: 8px;
+}
+.vs-actions .vs-hear {
+  border-color: var(--vs-color);
+  color: #031920;
+  background: var(--vs-color);
+  box-shadow: 0 0 28px color-mix(in srgb, var(--vs-color) 12%, transparent);
+}
+.becoming .vs-actions .vs-hear:enabled:hover {
+  color: #031920;
+  border-color: #fff;
+  background: #fff;
+}
+.vs-drills {
+  justify-content: center;
+  margin-top: 20px;
+  gap: 10px 22px;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+.vs-drills span {
+  color: var(--be-dim);
+}
+.vs-drills button {
+  min-height: 40px;
+  border-bottom: 1px solid transparent;
+}
+.vs-drills button[aria-pressed='true'] {
+  color: var(--vs-color);
+  border-bottom-color: currentColor;
+}
+.vs-call {
+  margin-top: 20px;
+  padding: 22px 0 0;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--be-line);
+}
+.vs-call p {
+  font: 500 20px var(--head);
+  margin-bottom: 6px;
+}
+.vs-call span {
+  color: var(--be-dim);
+}
+.vs-call .vs-feedback {
+  width: 100%;
+  color: var(--vs-color);
+}
+.vs-feedback:empty {
+  display: none;
+}
+@media (max-width: 1200px) {
+  .vs-room {
+    --vs-rail: 4vw;
+  }
+  .vs-bottom {
+    justify-content: center;
+    row-gap: 10px;
+  }
+  .vs-pickers {
+    gap: 12px;
+  }
+  .vs-pickers label + label {
+    padding-left: 12px;
+  }
+  .vs-choice select {
+    width: 120px;
+  }
+}
+@media (max-width: 860px) {
+  .vs-sizes button {
+    padding: 0 12px;
+    font-size: 13px;
+  }
+  .vs-top h1 {
+    font-size: clamp(33px, 5.4vw, 50px);
+  }
+  .vs-pickers label:first-child select {
+    width: 82px;
+  }
+  .vs-focus {
+    font-size: 13px;
+  }
+  .vs-actions {
+    justify-content: center;
+  }
+  .vs-bottom {
+    margin-top: 10px;
+    padding-top: 8px;
+  }
+}
+@media (max-width: 680px) {
+  .vs-room {
+    --vs-rail: 18px;
+    padding-top: 18px;
+  }
+  .vs-top {
+    flex-direction: column;
+    text-align: center;
+    gap: 12px;
+  }
+  .vs-top .be-brow {
+    justify-content: center;
+    font-size: 10.5px;
+  }
+  .vs-top h1 {
+    font-size: clamp(30px, 8vw, 46px);
+    margin-top: 5px;
+  }
+  .vs-reef {
+    flex-basis: clamp(224px, 32dvh, 385px);
+    margin-top: 7px;
+  }
+  .vs-sizes button {
+    min-width: 58px;
+    min-height: 32px;
+  }
+  .vs-focus {
+    min-height: 80px;
+    line-height: 1.6;
+  }
+  .vs-focus p {
+    font-size: 19px;
+    margin-bottom: 6px;
+  }
+  .vs-pickers {
+    width: 100%;
+    gap: 8px;
+  }
+  .vs-pickers label {
+    flex: 1 1 0;
+    gap: 0;
+  }
+  .vs-pickers label:first-child {
+    flex: 0.8 1 0;
+  }
+  .vs-pickers label:first-child select,
+  .vs-pickers label + label select {
+    width: 100%;
+    font-size: 14px;
+  }
+  .vs-pickers label + label {
+    padding-left: 8px;
+  }
+  .vs-choice span {
+    display: none;
+  }
+  .vs-actions {
+    gap: 8px;
+  }
+  .vs-room .be-button {
+    padding: 8px 12px;
+    gap: 6px;
+    font-size: 13px;
+  }
+  .vs-drills {
+    gap: 6px 14px;
+    margin-top: 18px;
+    font-size: 13px;
+  }
+  .vs-drills span {
+    flex-basis: 100%;
+    justify-content: center;
+  }
+  .vs-call {
+    justify-content: center;
+    text-align: center;
+  }
+  .vs-call .vs-actions label {
+    width: 104px;
+  }
+}
+@media (max-width: 372px) {
+  .vs-room {
+    --vs-rail: 12px;
+  }
+  .vs-actions button svg {
+    display: none;
+  }
+  .vs-room .be-button {
+    padding: 7px 9px;
+  }
+}

@@ -1,0 +1,157 @@
+.bf-doors {
+  display: flex;
+  gap: 8px 26px;
+  flex-wrap: wrap;
+  align-items: center;
+  padding-top: 8px;
+}
+.bf-doors .be-link {
+  color: var(--pr-gold);
+  gap: 10px;
+}
+.bf-doors .be-link span {
+  color: var(--be-dim);
+  font: 11px var(--mono);
+}
+.bf {
+  padding: 14px 0 36px;
+  position: relative;
+  margin-bottom: 20px;
+  outline: none;
+  border-bottom: 1px solid var(--be-line);
+  text-align: center;
+  min-height: calc(100dvh - var(--be-top) - 36px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.bf-top,
+.bf-opponents,
+.bf-control {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.bf-top {
+  flex-wrap: wrap;
+  padding: 4px 0 10px;
+}
+.bf-top .be-brow {
+  color: var(--be-dim);
+}
+.bf-space {
+  position: relative;
+  width: 100%;
+  max-width: 1200px;
+  align-self: center;
+}
+.bf-opponents {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  align-items: start;
+}
+.bf-opponents > div {
+  color: var(--pr-open);
+  font: 500 clamp(20px, 2.3vw, 40px) var(--head);
+  letter-spacing: -0.045em;
+  width: 47.2%;
+}
+.bf-opponents > div + div {
+  color: var(--pr-gold);
+}
+.bf-opponents span {
+  display: block;
+  letter-spacing: 0.05em;
+  font: 12px/2 var(--mono);
+  color: var(--be-dim);
+}
+.bf-space canvas {
+  margin: clamp(62px, 8.7vh, 92px) auto -8px;
+  display: block;
+  width: 100%;
+  height: clamp(215px, min(36vw, 42dvh), 560px);
+  mask-image: linear-gradient(transparent, #000 10%, #000 90%, transparent);
+}
+.bf-voice {
+  text-align: center;
+}
+.bf-voice > div {
+  font: 12px var(--mono);
+  color: var(--pr-open);
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+}
+.bf-voice.bf-foreign > div {
+  color: var(--pr-gold);
+}
+.bf-voice h2 {
+  font: 500 clamp(28px, 3.3vw, 54px)/1.09 var(--head);
+  letter-spacing: -0.05em;
+  margin: 10px 0 0;
+  text-wrap: balance;
+}
+.bf .bf-control {
+  margin: 20px auto 8px;
+  width: min(100%, 670px);
+  gap: 20px;
+}
+.bf-control input[type='range'] {
+  margin: 0;
+  flex: 1;
+  min-width: 32px;
+  accent-color: var(--pr-gold);
+  height: 40px;
+}
+.bf-control button {
+  color: var(--be-ink);
+  min-width: 120px;
+  justify-content: center;
+}
+.bf-control time,
+.bf-control > span {
+  font: 12px/1.6 var(--mono);
+  color: var(--be-dim);
+}
+.bf .be-small {
+  margin: 8px auto 0;
+  color: var(--be-dim);
+  max-width: 63ch;
+}
+@media (max-width: 670px) {
+  .bf-top {
+    justify-content: center;
+    gap: 5px;
+    padding-bottom: 18px;
+  }
+  .bf-doors .be-link {
+    flex-wrap: wrap;
+    text-align: left;
+  }
+  .bf-space canvas {
+    height: clamp(178px, min(69vw, 29dvh), 320px);
+    margin-bottom: 0;
+  }
+  .bf-opponents > div {
+    width: 44%;
+    font-size: 21px;
+  }
+  .bf-opponents span {
+    font: 10px/1.6 var(--mono);
+  }
+  .bf-voice h2 {
+    min-height: 2.2em;
+  }
+  .bf .bf-control {
+    gap: 10px;
+  }
+  .bf-control button {
+    min-width: 0;
+    padding: 10px;
+  }
+  .bf-control time {
+    font-size: 10px;
+  }
+}

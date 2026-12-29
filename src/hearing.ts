@@ -325,7 +325,7 @@ class SoundField {
     if (hands) this.night ??= new NightField(this.ctx, this.master!)
     this.night?.update(hands, this.settings)
   }
-  async dreamRecall(slot: number, state: DreamVoice['state']) {
+  async dreamRecall(slot: number, state: DreamVoice['state'], emphasis?: 0 | 1 | 2 | 3) {
     if (!this.settings.active || this.test || !this.ctx) return
     const request = ++this.recallRequest
     if (this.ctx.state !== 'running') {
@@ -340,7 +340,7 @@ class SoundField {
       if (request !== this.recallRequest || performance.now() > deadline) return
     }
     this.night ??= new NightField(this.ctx, this.master!)
-    this.night.recall(slot, state, this.settings)
+    this.night.recall(slot, state, this.settings, emphasis)
   }
   private duck(sec: number) {
     const ctx = this.ctx!
@@ -393,8 +393,8 @@ class SoundField {
   get hungerTime() {
     return this.contact?.time ?? 0
   }
-  answerLight(watts: number) {
-    this.feedback()?.answer(watts)
+  answerLight(watts: number, slot = 32) {
+    this.feedback()?.answer(watts, slot)
     this.update()
   }
   releaseReach(quiet = false) {
@@ -444,6 +444,7 @@ class SoundField {
         refined: [222, 87, 42],
         paired: [35, 111, 35, 94, 211],
         raid: [71, 165, 71],
+        volley: [32, 43, 116, 149, 29],
         raidWon: [71, 165, 71, 159, 42],
         raidLost: [71, 165, 71, 159, 196],
         generation: [80, 34, 217],

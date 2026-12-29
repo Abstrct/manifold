@@ -70,6 +70,7 @@ type Execute = (
   description: string,
   id: string,
   signal: AbortSignal,
+  stillAuthorized: () => boolean,
 ) => Promise<{
   status: 'confirmed' | 'pending' | 'rejected' | 'busy'
   height?: number
@@ -1088,7 +1089,19 @@ export class CampaignController {
 
   private async send(s: Session, kind: 'move' | 'completeRaid', planetId: string, description: string) {
     this.current(s)
-    const result = await this.execute({ kind, planetId }, description, s.id, s.abort.signal)
+    const stillAuthorized = () => {
+      const p = this.body(s) // Includes the captured watch, its clock and its scope.
+      if (!p) return false
+      if (kind === 'move' && planetId === s.home) return true
+      if (s.line && (!this.war?.active || this.war.exit || !this.guardReady(this.war))) return false
+      if (kind === 'completeRaid') return p.fleetLocation === planetId && p.fleetStatus === 'away' && !p.visitor
+      const ctx = this.context(s.id)
+      // The departure already occupies its supply-branch slot.
+      return (
+        !raidHold(p, ctx.policy, ctx.obligations) && !instinctHold(this.safeguards.rule, p) && !councilHold(p)
+      )
+    }
+    const result = await this.execute({ kind, planetId }, description, s.id, s.abort.signal, stillAuthorized)
     this.current(s)
     // The activity runner refreshes the owner on every confirmed order.
     if (result?.status === 'confirmed') {

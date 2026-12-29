@@ -415,3 +415,24 @@
     min-height: 44px;
   }
 }
+.ot .ot-become {
+  color: var(--sea);
+  border-color: #a0ffea57;
+}
+@media (max-width: 920px) {
+  .ot .ot-doors kbd {
+    display: none;
+  }
+}
+@media (max-width: 720px) {
+  .ot .ot-doors {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: min(440px, 100%);
+  }
+  .ot .ot-doors button {
+    padding: 0 7px;
+    min-height: 40px;
+    gap: 6px;
+  }
+}

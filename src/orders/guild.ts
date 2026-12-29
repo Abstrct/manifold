@@ -72,13 +72,31 @@ export function guildSession(identity: Identity, device: Device) {
   return { read, close }
 }
 
-type Join = { name: string; guildId: string; replicant: boolean; expected?: readonly string[] }
+export type GrowthGuard = {
+  signal: AbortSignal
+  check: () => Promise<void>
+  current: () => boolean
+}
+type Join = {
+  name: string
+  guildId: string
+  replicant: boolean
+  expected?: readonly string[]
+  guard?: GrowthGuard
+}
 export async function guestConnection(signal: AbortSignal, join?: Join, requested?: string) {
   if (!navigator.locks || !globalThis.indexedDB || !crypto.subtle) {
     throw new Error('Guests need HTTPS or localhost and browser storage.')
   }
   return navigator.locks.request('structs.echo.join', { signal }, async () => {
     const all = await listGuests()
+    // A timed invitation is for one new name. Resuming an unresolved birth
+    // belongs to the existing recovery flow, never to a fresh invitation.
+    if (
+      join?.guard &&
+      (!join.expected?.length || !join.replicant || all.some((g) => !g.playerId || g.name === join.name))
+    )
+      throw Error('Saved player inventory changed.')
     const matching =
       join && all.find((g) => !g.playerId && g.guildId === join.guildId && (!join.name || join.name === g.name))
     // Compare while holding the same exclusive lock as guest creation.
@@ -133,8 +151,16 @@ export async function guestConnection(signal: AbortSignal, join?: Join, requeste
     if (!identity && (!guest.sent || Date.now() - guest.sent > 3_600_000)) {
       const signature = await signText(address, `GUILD${guildId}ADDRESS${address}NONCE0`)
       const firstSend = guest.unclaimed
+      if (join?.guard) {
+        if (!firstSend || !join.guard.current()) throw Error('Growth interrupted.')
+        await join.guard.check()
+      }
       signal.throwIfAborted()
       await updateGuest(guest, { unclaimed: false })
+      if (join?.guard && (signal.aborted || !join.guard.current())) {
+        await updateGuest(guest, { unclaimed: true })
+        throw Error('Growth interrupted.')
+      }
       signal.throwIfAborted()
       await request(endpoint(guildId) + '/auth/signup', {
         primary_address: address,

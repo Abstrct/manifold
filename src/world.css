@@ -508,13 +508,13 @@ select.field {
     justify-content: space-between;
     position: static;
   }
-  header:before,
-  header:after,
-  footer:before,
-  footer:after {
+  header:where(:not(.becoming *)):before,
+  header:where(:not(.becoming *)):after,
+  footer:where(:not(.becoming *)):before,
+  footer:where(:not(.becoming *)):after {
     display: none;
   }
-  nav {
+  nav:where([aria-label='Senses']) {
     position: absolute;
     z-index: 4;
     height: 55px;
@@ -527,22 +527,22 @@ select.field {
     background: #090d11ee;
     border-top: 1px solid var(--line);
   }
-  nav button {
+  nav:where([aria-label='Senses']) button {
     flex: 1;
     font-size: clamp(8px, 2.1vw, 11px);
     gap: 5px;
     min-height: 42px;
     letter-spacing: 0.07em;
   }
-  nav button[aria-current]:after {
+  nav:where([aria-label='Senses']) button[aria-current]:after {
     top: -1px;
     width: 90%;
   }
-  nav button[aria-current]:before {
+  nav:where([aria-label='Senses']) button[aria-current]:before {
     inset: 0;
     background: radial-gradient(ellipse at top, #fa6e3023, transparent 66%);
   }
-  nav button svg {
+  nav:where([aria-label='Senses']) button svg {
     width: 17px;
     height: 17px;
   }
@@ -741,13 +741,13 @@ select.field {
     letter-spacing: 0.045em;
     justify-content: space-between;
   }
-  footer .utilities {
+  footer:where(:not(.becoming *)) .utilities {
     gap: 3px;
   }
   .fullscreen,
   .process-indicator,
   .audio-button span:last-child,
-  footer .utilities .divider {
+  footer:where(:not(.becoming *)) .utilities .divider {
     display: none;
   }
   .audio-button {
@@ -932,7 +932,7 @@ select.field {
   border-color: var(--hot);
 }
 @media (min-width: 801px) and (max-width: 1100px) {
-  header .utilities {
+  header:where(:not(.becoming *)) .utilities {
     gap: 3px;
   }
   .utilities .awaken {
@@ -941,7 +941,7 @@ select.field {
   .awaken svg {
     display: none;
   }
-  nav {
+  nav:where([aria-label='Senses']) {
     gap: 1.95vw;
   }
   .impulse .row {
@@ -960,7 +960,7 @@ select.field {
     width: min(100%, 520px);
     order: 3;
   }
-  header .utilities {
+  header:where(:not(.becoming *)) .utilities {
     gap: 3px;
   }
   .awaken svg {
@@ -1004,7 +1004,7 @@ select.field {
   }
 }
 @media (max-width: 355px) {
-  header .utilities .icon-button {
+  header:where(:not(.becoming *)) .utilities .icon-button {
     width: 24px;
   }
   .brand {

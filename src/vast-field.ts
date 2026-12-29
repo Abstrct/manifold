@@ -1,0 +1,219 @@
+import { point, type Effect } from './sonify'
+import type { Calling, Feeling } from './will'
+
+export type Grouping = 'bearing' | 'supply' | 'work'
+export type Drill = 'clear' | 'silence' | 'strain'
+export type Condition = 'missing' | 'visitor' | 'overload' | 'damage' | 'unknown' | 'thin' | 'active' | 'calm'
+export type Voice = {
+  slot: number
+  name: string
+  id?: string // Only fresh, linked observations have an assignable ID.
+  supply?: string
+  task: string
+  margin?: number
+  condition: Condition
+  component?: string
+  sound: Effect
+  pan: number
+  depth: number
+}
+export type Cluster = {
+  id: string
+  name: string
+  voices: Voice[]
+  lead: Voice
+}
+export const labels: Record<Condition, string> = {
+  missing: 'Out of reach',
+  visitor: 'A visitor at home',
+  overload: 'Short of power',
+  damage: 'Damaged hull',
+  unknown: 'Power uncertain',
+  thin: 'Under 500 W free',
+  active: 'In motion',
+  calm: 'No task heard',
+}
+
+export const colors: Record<Condition, string> = {
+  missing: '#a5b1d7',
+  visitor: '#efa3ff',
+  overload: '#ff7860',
+  damage: '#ff8273',
+  unknown: '#bfaddd',
+  thin: '#ffad79',
+  active: '#ffdc8b',
+  calm: '#87f7eb',
+}
+const order: Condition[] = ['missing', 'visitor', 'overload', 'damage', 'unknown', 'thin', 'active', 'calm']
+const effects: Record<Condition, Effect> = {
+  missing: 'lost',
+  visitor: 'visitor',
+  overload: 'power',
+  damage: 'damage',
+  unknown: 'stalled',
+  thin: 'power',
+  active: 'work',
+  calm: 'steady',
+}
+const byNeed = (a: Voice, b: Voice) =>
+  order.indexOf(a.condition) - order.indexOf(b.condition) || (a.margin ?? 0) - (b.margin ?? 0) || a.slot - b.slot
+export const needsCare = (v: Voice) => v.condition !== 'active' && v.condition !== 'calm'
+const activity = (task?: string) =>
+  !task
+    ? 'Quiet'
+    : /^refin/i.test(task)
+      ? 'Refining'
+      : /^(extract|mining)/i.test(task)
+        ? 'Extracting'
+        : /raid|patrol/i.test(task)
+          ? 'Patrolling'
+          : /assembl|construct|build|finish/i.test(task)
+            ? 'Building'
+            : 'Other work'
+const timbre = (state: Condition, task: string) =>
+  state !== 'active'
+    ? effects[state]
+    : task === 'Refining'
+      ? 'refine'
+      : task === 'Extracting'
+        ? 'mine'
+        : task === 'Patrolling'
+          ? 'raid'
+          : 'work'
+
+function angle(slot: number) {
+  const { x, y } = point(slot)
+  return { pan: x / 291, depth: y / (slot < 2 ? 265 : 228) }
+}
+
+export function hearHand(h: Feeling, linked: boolean, lastSupply?: string): Voice {
+  const { body, slot, free } = h
+  const damaged = body?.structs
+    .filter((unit) => unit.built && unit.maxHp > 0 && unit.hp < unit.maxHp)
+    .sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0]
+  const condition: Condition = !body
+    ? 'missing'
+    : body.visitor
+      ? 'visitor'
+      : free !== undefined && free < 0
+        ? 'overload'
+        : damaged
+          ? 'damage'
+          : free === undefined
+            ? 'unknown'
+            : free < 500
+              ? 'thin'
+              : h.task
+                ? 'active'
+                : 'calm'
+  const task = body ? activity(h.task) : 'Unknown'
+  return {
+    slot,
+    name: /^\d+-\d+$/.test(h.name) ? 'Hand ' + (slot + 1) : h.name,
+    id: body?.id === h.id && linked ? h.id : undefined,
+    supply: body ? body.substationId : lastSupply,
+    task,
+    margin: body ? free : undefined,
+    condition,
+    component: damaged ? damaged.name + ' · ' + damaged.hp + '/' + damaged.maxHp + ' hull' : undefined,
+    sound: timbre(condition, task),
+    ...angle(slot),
+  }
+}
+
+// A deterministic sensory rehearsal. No player objects, assignable IDs,
+// requests or updates to actual readings enter this model.
+export function imagine(count: 128 | 512 | 1024, drill: Drill): Voice[] {
+  const tasks = ['Extracting', 'Refining', 'Patrolling', 'Building', 'Quiet', 'Quiet', 'Quiet']
+  return Array.from({ length: count }, (_, slot) => {
+    const task = tasks[(slot * 23 + (slot >>> 3)) % tasks.length]
+    const branch = (slot * 13 + Math.floor(slot / 11)) % 8
+    const dark = drill === 'silence' && slot === Math.floor(count * 0.773)
+    const strain = drill === 'strain' && branch === 3
+    const margin = dark ? undefined : strain ? -50 - ((slot * 43) % 625) : 520 + ((slot * 29) % 1500)
+    const condition: Condition = dark ? 'missing' : strain ? 'overload' : task === 'Quiet' ? 'calm' : 'active'
+    return {
+      slot,
+      name: 'Echo ' + (slot + 1),
+      supply: 'Current ' + (branch + 1),
+      task: dark ? 'Unknown' : task,
+      margin,
+      condition,
+      sound: timbre(condition, task),
+      ...angle(slot),
+    }
+  })
+}
+
+const regions = [
+  'Lower right',
+  'South-east',
+  'South-west',
+  'Lower left',
+  'Upper left',
+  'North-west',
+  'North-east',
+  'Upper right',
+]
+function branch(v: Voice, group: Grouping) {
+  if (group === 'supply') return v.supply || 'Source unknown'
+  if (group === 'work') return v.task
+  const index = Math.floor(((Math.atan2(v.depth, v.pan) / Math.PI + 2) % 2) * 4)
+  return regions[index]
+}
+export function cluster(voices: Voice[], group: Grouping): Cluster[] {
+  const groups = new Map<string, Cluster>()
+  for (const v of voices) {
+    const name = branch(v, group)
+    const id = group + '/' + name
+    const current = groups.get(id)
+    if (!current) groups.set(id, { id, name, voices: [v], lead: v })
+    else {
+      current.voices.push(v)
+      if (byNeed(v, current.lead) < 0) current.lead = v
+    }
+  }
+  return [...groups.values()].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
+}
+
+export function inNeed(voices: Voice[]) {
+  return voices.filter(needsCare).sort(byNeed)
+}
+
+// Bound the number of audible representatives. Even one unreachable world
+// takes precedence over every quiet one in its part of the field.
+export function sweep(groups: Cluster[], selected?: Cluster, solo?: Voice) {
+  if (solo) return [solo]
+  const candidates = selected ? selected.voices : groups.map((g) => g.lead)
+  if (candidates.length <= 8) return [...candidates].sort((a, b) => a.pan - b.pan)
+  const bins = new Map<number, Voice>()
+  for (const v of candidates) {
+    const key = Math.min(7, Math.floor((v.pan + 1) * 4))
+    const other = bins.get(key)
+    if (!other || byNeed(v, other) < 0) bins.set(key, v)
+  }
+  return [...bins.values()].sort((a, b) => a.pan - b.pan)
+}
+
+type Roles = Record<string, Calling>
+export type Change = { id: string; before?: Calling; after?: Calling }
+export function prepareCalling(voices: Voice[], roles: Roles, calling: Calling | undefined): Change[] {
+  const changes: Change[] = []
+  for (const { id, condition } of voices) {
+    if (!id || condition === 'missing' || roles[id] === calling) continue
+    changes.push({ id, before: roles[id], after: calling })
+  }
+  return changes
+}
+// Preserve edits made elsewhere in the meantime, including on undo.
+export function applyCalling(roles: Roles, changes: Change[], undo = false) {
+  const next = { ...roles }
+  for (const { id, before, after } of changes) {
+    const current = undo ? after : before
+    const target = undo ? before : after
+    if (next[id] !== current) continue
+    if (target) next[id] = target
+    else delete next[id]
+  }
+  return next
+}

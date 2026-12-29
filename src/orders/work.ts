@@ -7,6 +7,9 @@ export type Job =
 export interface Progress {
   signal?: AbortSignal
   onProgress?: (attempts: number) => void
+  // Bounded automatic orders can expire while the browser is suspended.
+  // Check synchronously before signing and at the final send boundary.
+  stillAuthorized?: () => boolean
 }
 type Work = { challenge: string; limit: string }
 

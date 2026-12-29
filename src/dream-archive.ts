@@ -8,9 +8,12 @@ const primary = (id: string) => 'echo.dream.v1.' + id
 const archive = (id: string) => 'echo.dream.archive.v1.' + id
 export const nightLimit = 14
 const maximumCharacters = 800_000
-type Owner = Pick<Mind, 'identities' | 'preview'>
+export type Owner = Pick<Mind, 'identities' | 'preview'>
 
 export function dreamScope(m: Owner) {
+  // A tab can briefly retain linked hands while another has signed out.
+  // Do not open either library until the two signals agree.
+  if (m.preview && m.identities.length) return ''
   return m.identities[0]?.playerId || (m.preview ? 'public' : '')
 }
 
@@ -18,11 +21,14 @@ export function isNightKey(id: string, key: string | null) {
   return key === null || key === primary(id) || key === archive(id)
 }
 
+const damaged = Symbol('Unreadable checkpoint')
 function get(key: string) {
   try {
-    return JSON.parse(localStorage.getItem(key) || 'null') as unknown
+    const raw = localStorage.getItem(key)
+    if (raw === null) return null
+    return (JSON.parse(raw) as unknown) ?? damaged
   } catch {
-    return null
+    return damaged
   }
 }
 function restore(value: unknown, id: string) {
@@ -35,8 +41,7 @@ function restore(value: unknown, id: string) {
 function linked(log: DreamLog, m: Owner) {
   return log.public || log.hands.every((h) => m.identities.some((i) => i.playerId === h.playerId))
 }
-function history(id: string) {
-  const raw = get(archive(id))
+function history(id: string, raw: unknown = get(archive(id))) {
   if (!Array.isArray(raw)) return []
   const valid: DreamLog[] = []
   for (const value of raw.slice(0, nightLimit - 1)) {
@@ -52,14 +57,43 @@ function unique(logs: DreamLog[]) {
     .slice(0, nightLimit)
 }
 
+// A reconnect can restore the same identities in a different order. Look
+// only under the identities actually present, and keep the full-roster test
+// for each watch. A stored key is never a substitute for a linked hand.
+export function dreamRoots(m: Owner) {
+  if (!dreamScope(m)) return []
+  return m.identities.length ? [...new Set(m.identities.map((i) => i.playerId))] : m.preview ? ['public'] : []
+}
+export function nightLibrary(m: Owner) {
+  const closed: DreamLog[] = []
+  const active: { id: string; record: DreamLog }[] = []
+  const roots: string[] = []
+  let incomplete = false,
+    unreadable = false
+  for (const id of dreamRoots(m)) {
+    const raw = get(primary(id)),
+      past = get(archive(id))
+    if (raw === null && past === null && id !== dreamScope(m)) continue
+    roots.push(id)
+    const current = restore(raw, id)
+    const records = history(id, past)
+    if ((raw !== null && !current) || (past !== null && (!Array.isArray(past) || past.length !== records.length)))
+      unreadable = true
+    if (current) records.push(current)
+    for (const record of records) {
+      if (!linked(record, m)) {
+        incomplete = true
+        continue
+      }
+      if (record.ended !== undefined) closed.push(record)
+      else active.push({ id, record })
+    }
+  }
+  return { nights: unique(closed), active, roots, incomplete, unreadable }
+}
 /** Completed readings only, newest first. An active checkpoint is never a finished night. */
 export function readNights(m: Owner): DreamLog[] {
-  const id = dreamScope(m)
-  if (!id) return []
-  const current = restore(get(primary(id)), id)
-  const records = history(id)
-  if (current?.ended !== undefined) records.push(current)
-  return unique(records).filter((log) => linked(log, m))
+  return nightLibrary(m).nights
 }
 
 export function unfinishedNight(m: Owner) {
@@ -102,10 +136,17 @@ export function saveNight(id: string, log: DreamLog, rotate = false): boolean {
     return false
   try {
     if (rotate) {
-      const prior = restore(get(primary(id)), id)
+      const priorRaw = get(primary(id))
+      const prior = restore(priorRaw, id)
+      // A malformed or newer recording must survive a failed recovery.
+      // Keep a new watch in memory if no safe rotation is possible.
+      if (priorRaw !== null && !prior) return false
       if (prior && prior.started !== log.started) {
         const closed = prior.ended === undefined ? endDream(prior, prior.last, true) : prior
-        if (!writeHistory(id, unique([...history(id), closed]))) return false
+        const raw = get(archive(id))
+        const old = history(id, raw)
+        if (raw !== null && (!Array.isArray(raw) || raw.length !== old.length)) return false
+        if (!writeHistory(id, unique([...old, closed]))) return false
       }
     }
     localStorage.setItem(primary(id), JSON.stringify(log))
@@ -117,16 +158,37 @@ export function saveNight(id: string, log: DreamLog, rotate = false): boolean {
 
 // The caller holds the writer lock. In a profile with some identities
 // disconnected, only erase nights whose entire roster is still visible.
-export function forgetNights(m: Owner, started?: number): boolean {
-  const id = dreamScope(m)
-  if (!id) return false
-  const remove = (log: DreamLog) => linked(log, m) && (started === undefined || log.started === started)
+export function forgetNights(
+  m: Owner,
+  started?: number,
+  roots = nightLibrary(m).roots,
+  visible?: Set<number>,
+): boolean {
+  if (!dreamScope(m)) return false
+  const eligible = new Set(dreamRoots(m))
+  const remove = (log: DreamLog) =>
+    (!visible || visible.has(log.started)) && linked(log, m) && (started === undefined || log.started === started)
   try {
-    const current = restore(get(primary(id)), id)
-    const old = history(id)
-    const keep = old.filter((log) => !remove(log))
-    if (old.length !== keep.length && !writeHistory(id, keep)) return false
-    if (current && remove(current)) localStorage.removeItem(primary(id))
+    const changes = new Map<string, string | null>()
+    for (const id of roots) {
+      if (!eligible.has(id)) return false
+      const current = get(primary(id))
+      const raw = get(archive(id))
+      // Preserve original fields on nights that stay, including unreadable
+      // or newer versions. Deleting one watch must never compact another.
+      if (Array.isArray(raw)) {
+        const keep = raw.filter((entry, i) => {
+          const log = i < nightLimit - 1 && restore(entry, id)
+          return !log || log.ended === undefined || !remove(log)
+        })
+        if (keep.length !== raw.length) changes.set(archive(id), keep.length ? JSON.stringify(keep) : null)
+      }
+      const log = restore(current, id)
+      if (log && remove(log)) changes.set(primary(id), null)
+    }
+    for (const [key, value] of changes)
+      if (value === null) localStorage.removeItem(key)
+      else localStorage.setItem(key, value)
     return true
   } catch {
     return false

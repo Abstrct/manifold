@@ -116,10 +116,12 @@ function scenario() {
     },
     './orders': {
       followUnresolved: async () => now.unresolved,
-      submitOrderFor: async (id, order, { signal }) => {
+      submitOrderFor: async (id, order, { signal, stillAuthorized }) => {
         assert.equal(id, home.id)
         assert.equal(signal.aborted, false)
         assert.deepEqual([...held], ['echo.fleet.9-1', 'echo.world.2-2', 'echo.duty.1-1'])
+        if (now.beforeSend) now.beforeSend(order)
+        if (stillAuthorized && !stillAuthorized()) throw Error('Stopped before departure.')
         sent.push(order)
         if (order.kind === 'move' || order.kind === 'completeRaid') {
           const away = order.planetId === world.id && order.kind === 'move'
@@ -435,4 +437,102 @@ test('an uncertain finish produces no automatic recall, retry or victory', async
   )
   assert.equal(s.now.reports, 0)
   assert.ok(!s.events.some(([label]) => label === 'Raid won'))
+})
+
+test('a challenged world is bound to its observed owner, guild, ore minimum and protected spare power', async () => {
+  const sight = { owner: '1-2', guild: '0-2', minimum: 1, reserve: 400 }
+  for (const override of [
+    { owner: '1-9' },
+    { guild: '0-4' },
+    { minimum: 2 },
+    { reserve: 6700 },
+    { reserve: -1 },
+    { minimum: NaN },
+  ]) {
+    const s = scenario()
+    s.req.sight = { ...sight, ...override }
+    await assert.rejects(s.sortie(s.req), /sighting changed|promised reserve/)
+    assert.equal(s.sent.length, 0)
+  }
+  const s = scenario()
+  s.req.sight = sight
+  await s.sortie(s.req)
+  assert.equal(s.sent.filter((v) => v.kind === 'attack').length, 3)
+})
+test('a late ally mark or a newly pledged reserve interrupts an unsent challenge', async () => {
+  for (const changed of ['ally', 'reserve']) {
+    const s = scenario()
+    s.req.sight = { owner: '1-2', guild: '0-2', minimum: 1, reserve: 400 }
+    s.now.beforeSend = () => {
+      if (changed === 'ally') s.req.memories.push({ label: 'World · Ally', playerId: '1-2' })
+      else s.now.pledge = 6400
+    }
+    await assert.rejects(s.sortie(s.req), /Stopped before departure/)
+    assert.deepEqual(s.sent, [])
+  }
+})
+
+function duelScene() {
+  const s = scenario()
+  s.now.rival.ore = 0
+  s.now.outcome = { ore: 0 }
+  s.req.duel = {
+    host: '1-2',
+    guest: '1-1',
+    guild: '0-2',
+    ship: '5-9',
+    fleet: '9-2',
+    world: '2-2',
+    current: () => true,
+  }
+  return s
+}
+test('an accepted duel can return with no ore and stays separate from raid yields', async () => {
+  const s = duelScene()
+  await s.sortie(s.req)
+  assert.deepEqual(
+    s.sent.map((o) => o.kind),
+    ['move', 'attack', 'attack', 'attack', 'completeRaid'],
+  )
+  assert.equal(s.events.at(-1)[0], 'Duel returned')
+  const regular = scenario()
+  regular.now.rival.ore = 0
+  await assert.rejects(regular.sortie(regular.req))
+  assert.deepEqual(regular.sent, [])
+})
+test('only an empty world and the invited pair may take part, with real changes able to close it', async () => {
+  for (const override of [
+    { host: '1-3' },
+    { guild: '0-1' },
+    { guest: '1-4' },
+    { ship: '5-99' },
+    { fleet: '9-8' },
+    { world: '2-8' },
+    { current: () => false },
+  ]) {
+    const s = duelScene()
+    Object.assign(s.req.duel, override)
+    await assert.rejects(s.sortie(s.req))
+    assert.equal(s.sent.length, 0)
+  }
+  for (const edit of [
+    (s) => (s.now.rival.ore = 1),
+    (s) => (s.now.rival.mine.online = true),
+    (s) => s.now.rival.structs.push({ type: 14, id: '5-55' }),
+  ]) {
+    const s = duelScene()
+    edit(s)
+    await assert.rejects(s.sortie(s.req))
+    assert.equal(s.sent.length, 0)
+  }
+  const s = duelScene()
+  s.now.onSend = (o) => {
+    if (o.kind === 'attack') s.now.rival.ore = 1
+  }
+  await assert.rejects(s.sortie(s.req))
+  assert.deepEqual(
+    s.sent.map((o) => o.kind),
+    ['move', 'attack', 'move'],
+  )
+  assert.equal(s.sent.at(-1).planetId, '2-1')
 })

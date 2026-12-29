@@ -1,11 +1,41 @@
 import type { Mix } from './hearing'
 import { bearing, sampleRate, taps } from './sonify'
 
+export type Emphasis = 0 | 1 | 2 | 3
+export type NightMix = { seconds: number; depth: number; rest: number; work: number }
+export const usualNight: NightMix = { seconds: 8.4, depth: 0.18, rest: 1, work: 1 }
+export function tuneNight(from: unknown): NightMix {
+  const raw = from && typeof from === 'object' ? (from as Partial<NightMix>) : {}
+  function range(key: keyof NightMix, min: number, max: number) {
+    const value = raw[key]
+    return value !== undefined && Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : usualNight[key]
+  }
+  return {
+    seconds: range('seconds', 5, 15),
+    depth: range('depth', 0, 0.35),
+    rest: range('rest', 0.1, 1),
+    work: range('work', 0.1, 1),
+  }
+}
+
 export type DreamVoice = {
   slot: number
-  state: 'mine' | 'refine' | 'build' | 'rest' | 'ready' | 'blocked' | 'lost' | 'visitor' | 'credit'
+  state:
+    | 'mine'
+    | 'refine'
+    | 'build'
+    | 'rest'
+    | 'ready'
+    | 'blocked'
+    | 'lost'
+    | 'visitor'
+    | 'credit'
+    | 'impact'
+    | 'interruption'
   load: number
   capacity: number
+  // Only attached while listening. Tuning never enters the stored watch.
+  tuning?: NightMix
 }
 type State = DreamVoice['state']
 const tau = 2 * Math.PI
@@ -25,9 +55,11 @@ const timbre: Record<State, { hz: number; air: number; level: number }> = {
   lost: { hz: 62, air: 1, level: 0 },
   visitor: { hz: 186, air: 0.48, level: 0.5 },
   credit: { hz: 165, air: 0.66, level: 0.45 },
+  impact: { hz: 222, air: 0.86, level: 0.35 },
+  interruption: { hz: 94, air: 0.71, level: 0.34 },
 }
 
-export function dreamPCM(state: State, mark = 0) {
+export function dreamPCM(state: State, mark = 0, emphasis?: Emphasis) {
   const { hz, air } = timbre[state]
   const length = Math.round((mark ? 1.65 : period) * sampleRate)
   const overlap = mark ? 0 : Math.round(0.35 * sampleRate)
@@ -62,11 +94,19 @@ export function dreamPCM(state: State, mark = 0) {
         gate *= 0.15 + 0.85 * swell(0.98 * t) ** 3
         break
       case 'lost':
-        gate *= Math.max(0, 1 - t)
+        gate *= Math.max(0, 1 - t / (emphasis ? 1.6 : 1))
         break
       case 'visitor':
         gate = 0.31 + 0.69 * swell(1.54 * t + 0.6 * breath)
         speed -= 0.42 * breath
+        break
+      case 'impact':
+        speed *= 1.2 - 0.66 * turn
+        gate *= 0.48 + 0.52 * swell(t * 19)
+        break
+      case 'interruption':
+        speed *= 0.74 + 0.48 * swell(turn * 2)
+        gate *= 0.25 + 0.75 * swell(t * 3)
         break
       case 'credit':
         gate *= 0.48 + 0.52 * swell(2 * turn)
@@ -76,6 +116,15 @@ export function dreamPCM(state: State, mark = 0) {
       // Keep the daytime one/two/three mark, stretched into rounded puffs.
       const pulse = t / 0.17
       gate = pulse < mark ? 0.74 * swell(pulse) : gate * Math.min(1, pulse - mark, (1.65 - t) / 0.45)
+      // The first short puffs always identify the hand. Only a morning
+      // gesture can ask for the longer, separated returns that follow.
+      if (emphasis && pulse >= mark) {
+        const returnAt = ((t - 0.65) / 0.9) * emphasis
+        const rounded = returnAt <= 0 || returnAt >= emphasis ? 0 : swell(returnAt)
+        gate = (0.43 + 0.4 * gate) * rounded
+        if (state === 'interruption') gate *= 0.3 + 0.7 * swell(t * 13)
+        if (state === 'impact') gate *= 0.52 + 0.48 * swell(t * 35)
+      }
     }
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
     const noise = seed / 2147483648 - 1
@@ -95,6 +144,17 @@ export function dreamPCM(state: State, mark = 0) {
   return pcm.subarray(0, length)
 }
 
+export function memoryTouch(slot: number, emphasis: Emphasis) {
+  const count = taps(slot)
+  const pattern = Array.from({ length: count }, () => [22, 148]).flat()
+  if (emphasis) {
+    pattern[pattern.length - 1] += 650 - 170 * count
+    for (let i = 0; i < emphasis; i++) pattern.push(132, Math.round(900 / emphasis) - 132)
+  }
+  pattern.pop()
+  return pattern
+}
+
 type Strand = {
   slot: number
   state: State
@@ -112,7 +172,7 @@ export class NightField {
   private loops = new Map<number, Strand>()
   private buffers = new Map<string, AudioBuffer>()
   private memory?: Strand
-  private breath?: { oscillator: OscillatorNode; depth: GainNode }
+  private breath?: { oscillator: OscillatorNode; depth: GainNode; seconds: number; amount: number }
   private field: GainNode
 
   constructor(
@@ -123,12 +183,12 @@ export class NightField {
     this.field.connect(master)
   }
 
-  private strand(slot: number, state: State, mix: Mix, mark = 0): Strand {
+  private strand(slot: number, state: State, mix: Mix, mark = 0, emphasis?: Emphasis): Strand {
     const ctx = this.ctx
-    const key = state + '/' + mark
+    const key = state + '/' + mark + '/' + (emphasis || 0)
     let buffer = this.buffers.get(key)
     if (!buffer) {
-      const pcm = dreamPCM(state, mark)
+      const pcm = dreamPCM(state, mark, emphasis)
       buffer = ctx.createBuffer(1, pcm.length, sampleRate)
       buffer.getChannelData(0).set(pcm)
       this.buffers.set(key, buffer)
@@ -179,19 +239,31 @@ export class NightField {
       this.breath = undefined
       return
     }
+    const tuning = tuneNight(hands[0]?.tuning)
     if (!this.breath) {
       const oscillator = ctx.createOscillator(),
         depth = ctx.createGain()
-      oscillator.frequency.value = 1 / 8.4
+      oscillator.frequency.value = 1 / tuning.seconds
       depth.gain.value = 0
-      depth.gain.setTargetAtTime(0.18, now, 0.4)
       oscillator.connect(depth).connect(this.field.gain)
       oscillator.onended = () => {
         oscillator.disconnect()
         depth.disconnect()
       }
       oscillator.start()
-      this.breath = { oscillator, depth }
+      this.breath = { oscillator, depth, seconds: tuning.seconds, amount: -1 }
+    }
+    const breath = this.breath
+    if (breath.seconds !== tuning.seconds) {
+      breath.oscillator.frequency.setTargetAtTime(1 / tuning.seconds, now, 1.15)
+      breath.seconds = tuning.seconds
+    }
+    if (breath.amount !== tuning.depth) {
+      // Center and depth travel together. A deeper breath only lowers
+      // the trough. Its crest can never amplify a motor above unity.
+      this.field.gain.setTargetAtTime(1 - tuning.depth, now, 0.9)
+      breath.depth.gain.setTargetAtTime(tuning.depth, now, 0.9)
+      breath.amount = tuning.depth
     }
     // Don't boost the remaining motors when another hand disappears.
     const scale = mix.ambience / Math.sqrt(Math.max(4, hands.length))
@@ -199,7 +271,8 @@ export class NightField {
       let voice = this.loops.get(slot)
       const pressure = capacity > 0 && Number.isFinite(load) ? Math.min(1, Math.max(0, load / capacity)) : 0
       const rate = (0.88 + ((slot * 0.13197) % 0.18) + pressure * 0.09) * mix.warmth
-      const level = timbre[state].level * (0.78 + pressure * 0.22) * scale
+      const group = state === 'rest' || state === 'ready' ? tuning.rest : tuning.work
+      const level = timbre[state].level * (0.78 + pressure * 0.22) * scale * group
       if (!voice) {
         voice = this.strand(slot, state, mix)
         voice.source.playbackRate.value = rate
@@ -223,9 +296,11 @@ export class NightField {
     this.memory = undefined
   }
 
-  recall(slot: number, state: State, mix: Mix) {
+  recall(slot: number, state: State, mix: Mix, emphasis?: Emphasis) {
     this.stopRecall()
-    const voice = this.strand(slot, state, mix, taps(slot))
+    const voice = this.strand(slot, state, mix, taps(slot), emphasis)
+    if (emphasis !== undefined && mix.haptics && mix.active && mix.level > 0)
+      navigator.vibrate?.(memoryTouch(slot, emphasis).map((ms) => Math.round(ms / mix.pitch)))
     voice.gain.gain.value = 0.54
     voice.source.playbackRate.value = mix.pitch
     voice.source.start()

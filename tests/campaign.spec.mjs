@@ -131,8 +131,9 @@ test('standing raid orders stay scoped to each opt-in fleet', async (t) => {
       return { action: planned[p.id].shift() || 'unknown', ore: p === a ? 10 : 0, reason: 'A report' }
     },
   })
-  const execute = async (order, _name, id, signal) => {
+  const execute = async (order, _name, id, signal, stillAuthorized) => {
     assert(!signal.aborted)
+    assert(stillAuthorized())
     orders.push({ id, ...order })
     if (status === 'confirmed') move(mind.state.bodies[id], order.kind === 'move' ? order.planetId : undefined)
     return { status }
@@ -251,6 +252,36 @@ test('standing raid orders stay scoped to each opt-in fleet', async (t) => {
 
   scene.storage.clear()
   scene.check = (_, target) => target
+  // Advancing the wall clock without delivering a timer must still
+  // invalidate an outbound order already inside the activity runner.
+  for (const reason of ['watch', 'clock']) {
+    const gate = Promise.withResolvers()
+    let permit,
+      signal,
+      allowed = true
+    const pilot = new CampaignController(
+      { ...mind, notify() {} },
+      async (_order, _name, _id, abort, stillAuthorized) => {
+        permit = stillAuthorized
+        signal = abort
+        await gate.promise
+        return { status: 'rejected' }
+      },
+      () => {},
+    )
+    pilot.view().start(one, { tag: 'watch', until: now + 60000, reserve: 0, permits: () => allowed })
+    await flush()
+    assert.equal(permit(), true)
+    if (reason === 'watch') allowed = false
+    else now += 60000
+    assert.equal(signal.aborted, false)
+    assert.equal(permit(), false)
+    gate.resolve()
+    await flush()
+    pilot.close()
+    await flush()
+    scene.storage.clear()
+  }
   for (const failure of ['rejected', 'pending', 'busy', 'unknown']) {
     const pilot = create()
     status = failure === 'unknown' ? 'confirmed' : failure

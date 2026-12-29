@@ -13,12 +13,15 @@ async function room(t, live = true) {
     executablePath,
     channel: !executablePath && !existsSync(chromium.executablePath()) ? 'chrome' : undefined,
   })
-  t.after(() => browser.close())
   const ctx = await browser.newContext({
     viewport: { width: 340, height: 745 },
     hasTouch: true,
     reducedMotion: 'reduce',
     serviceWorkers: 'block',
+  })
+  t.after(async () => {
+    await ctx.close()
+    await browser.close()
   })
   const errors = []
   let cycle = 9100
@@ -86,6 +89,13 @@ async function room(t, live = true) {
       },
     })
     window.nightSounds = 0
+    window.felt = []
+    Object.defineProperty(navigator, 'vibrate', {
+      value: (pattern) => {
+        if (Array.isArray(pattern)) window.felt.push(pattern)
+        return true
+      },
+    })
     const start = AudioBufferSourceNode.prototype.start
     AudioBufferSourceNode.prototype.start = function (...args) {
       if (this.loop && Math.abs(this.buffer.duration - 5.6) < 0.01) window.nightSounds++
@@ -117,8 +127,13 @@ test('A public Dream gives every live hand a voice, guards a single watch, stops
   assert.equal((await getLog(p)).working, false)
   await button(p, 'Go dark').tap()
   await p.locator('.dm-black').waitFor()
+  const black = p.locator('.dm-black')
+  assert.equal(await black.getAttribute('data-started'), String((await getLog(p)).started))
+  assert.equal(await black.getAttribute('data-private'), 'false')
   assert.equal(await p.locator('canvas').count(), 0)
   const other = await visit()
+  await other.getByText(/A watch is running in another window/).waitFor()
+  assert.equal(await other.locator('.dm-last').count(), 0)
   await button(other, 'Listen only').tap()
   await other.getByText(/already dreaming/).waitFor()
   await other.close()
@@ -209,6 +224,7 @@ test('Nights compare, replay as a chorus, and forget locally without restarting 
   assert.ok(await dialog.evaluate((d) => d.scrollWidth <= d.clientWidth))
   await dialog.getByLabel('Remember').selectOption(String(first.started))
   assert.equal(await dialog.getByLabel('Compare with').inputValue(), String(second.started))
+  assert.equal(await button(p, 'Feel this night').getAttribute('data-started'), String(first.started))
   await button(p, 'Feel this night').tap()
   await dialog.waitFor({ state: 'detached' })
   await p.getByLabel('Speak names and changes during replay').check()
@@ -254,5 +270,174 @@ test('Nights compare, replay as a chorus, and forget locally without restarting 
   await p.locator('.dream').waitFor()
   assert.equal(await p.locator('.dm-last').count(), 0)
   assert.equal(await getLog(p), null)
+  assert.deepEqual(errors, [])
+})
+
+test('a personal mix follows two taps, keeps the room quiet and gives each remembered hand a bearing', async (t) => {
+  const { visit, errors } = await room(t)
+  const p = await visit()
+  await p.evaluate(() => {
+    localStorage.setItem('echo.sound', JSON.stringify({ haptics: true }))
+  })
+  await p.reload()
+  await p.locator('.dm-kicker').filter({ hasText: '33 / 33' }).waitFor()
+  await button(p, 'Shape the sound').tap()
+  await button(p, 'Listen for 20 s').tap()
+  await p.waitForFunction(() => window.nightSounds === 33)
+  await p.getByLabel('Resting motors').press('Home')
+  await p.getByLabel('Working motors').press('Home')
+  await p.getByLabel('Breath depth').press('End')
+  await p.evaluate(() => {
+    const now = performance.now.bind(performance)
+    window.offset = 0
+    performance.now = () => now() + window.offset
+  })
+  await button(p, 'Follow my breath').tap()
+  await p.evaluate(() => {
+    window.offset = 6300
+  })
+  await button(p, 'Next breath').tap()
+  assert.ok(Number(await p.getByLabel('Breath length').inputValue()) >= 6.3)
+  assert.equal(await getLog(p), null)
+  assert.equal(await p.evaluate(() => window.nightSounds), 33)
+  await button(p, 'End preview').tap()
+  await button(p, 'Close sound controls').tap()
+  await button(p, 'Listen only').tap()
+  await p.waitForFunction(() => window.nightSounds === 66)
+  assert.deepEqual(await p.evaluate(() => window.felt), [])
+  await button(p, 'Wake now').tap()
+  const record = await getLog(p)
+  const target = record.hands[2]
+  const before = target.evidence.opening
+  assert.ok(before && before.at < record.last)
+  assert.equal(target.tuning, undefined)
+  // A damaged hand from a controlled recording. No live observations.
+  target.totals.damage = 3
+  target.evidence.closing = { ...before, at: record.last, ore: 2 }
+  target.totals.ore = 2 - before.ore
+  target.name = 'Hearth'
+  record.moments.push({
+    at: record.last,
+    playerId: target.playerId,
+    slot: target.slot,
+    state: 'blocked',
+    kind: 'damage',
+    title: 'I felt a hit',
+    detail: 'Hull reduced by 3',
+  })
+  await p.evaluate(([k, log]) => localStorage.setItem(k, JSON.stringify(log)), [journal, record])
+  await p.reload()
+  await button(p, 'Shape the sound').tap()
+  assert.equal(await p.getByLabel('Resting motors').inputValue(), '0.1')
+  await button(p, 'Reset mix').tap()
+  assert.equal(await p.getByLabel('Breath length').inputValue(), '8.4')
+  await button(p, 'Close sound controls').tap()
+  await p.locator('.dm-last').tap()
+  await p.getByText(/Hearth · I took hull damage/).waitFor()
+  await p.keyboard.press('f')
+  const panel = p.locator('.dm-hand')
+  await panel.waitFor()
+  assert.equal(await panel.getByLabel('Remember a hand').inputValue(), String(target.slot))
+  assert.equal(
+    await panel.locator('tbody tr').filter({ hasText: 'Ore in store' }).locator('td').last().innerText(),
+    '2',
+  )
+  await p.waitForFunction(() => window.felt.some((v) => v.filter((ms) => ms === 132).length === 3))
+  assert.equal(await panel.evaluate((el) => el.clientWidth >= el.scrollWidth), true)
+  await p.keyboard.press('ArrowRight')
+  assert.notEqual(await panel.getByLabel('Remember a hand').inputValue(), String(target.slot))
+  await button(p, 'All hands').tap()
+  await p.setViewportSize({ width: 1344, height: 850 })
+  await button(p, 'Under a minute').tap()
+  await p
+    .locator('.dm-report')
+    .getByText(/three returns/)
+    .waitFor()
+  await button(p, 'Pause').tap()
+  await button(p, 'Follow a hand').tap()
+  await panel.waitFor()
+  await p.keyboard.press('Escape')
+  await panel.waitFor({ state: 'detached' })
+  assert.deepEqual(await getLog(p), record)
+  assert.deepEqual(errors, [])
+})
+
+test('Reentry shows the last gains without autoplay, sweeps all 33 bearings and returns to Desire', async (t) => {
+  const { visit, errors } = await room(t)
+  const p = await visit()
+  await button(p, 'Listen only').tap()
+  await button(p, 'Wake now').tap()
+  const log = await getLog(p)
+  // Exercise an older v1 memory with no profile pair or new fields.
+  for (const hand of log.hands) delete hand.evidence
+  Object.assign(log.hands[2].totals, { refine: 1, ore: -1, alpha: 0.25 })
+  await p.evaluate(([k, log]) => localStorage.setItem(k, JSON.stringify(log)), [journal, log])
+  await p.reload()
+  const saved = p.locator('.dm-carry[data-age=recent]')
+  await saved.waitFor()
+  assert.equal(await saved.locator('.dm-last').getAttribute('data-started'), String(log.started))
+  assert.match(await saved.innerText(), /1 refining step · Net stores -1 ore · \+0.25 g Alpha/)
+  assert.equal(await p.evaluate(() => window.nightSounds + window.locks + window.spoken.length), 0)
+  await p.evaluate(() => (location.hash = '#other'))
+  await p.getByRole('button', { name: /First light · 1 refining step/ }).tap()
+  await p.locator('.dream[data-phase=dawn][data-private=false][data-started="' + log.started + '"]').waitFor()
+  assert.equal(await p.evaluate(() => window.nightSounds + window.locks + window.spoken.length), 0)
+  await p.evaluate(() => {
+    window.traversed = new Set()
+    new MutationObserver(() => {
+      const hand = document.querySelector('.dm-hand select')
+      if (hand) window.traversed.add(Number(hand.value))
+    }).observe(document.querySelector('.dm-controls'), { subtree: true, childList: true, characterData: true })
+    const wait = window.setTimeout
+    window.setTimeout = (fn, ms, ...args) => wait(fn, ms === 2300 ? 100 : ms === 3900 ? 640 : ms, ...args)
+  })
+  await button(p, 'Sunrise').tap()
+  await button(p, 'Pause').tap()
+  await button(p, 'Continue').waitFor()
+  assert.equal(await p.locator('.dm-sky canvas').count(), 3)
+  assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+  await button(p, 'Continue').tap()
+  await p.getByText(/Sunrise · 33 of 33 in reach at the last reading/).waitFor()
+  assert.deepEqual(
+    await p.evaluate(() => [...window.traversed].sort((a, b) => a - b)),
+    log.hands.map((h) => h.slot).sort((a, b) => a - b),
+  )
+  assert.equal(await p.locator('.dm-sky canvas').count(), 2)
+  assert.equal(await p.evaluate(() => window.nightSounds), 33)
+  await button(p, 'Next desire').tap()
+  await p.locator('.becoming').waitFor()
+  await button(p, 'Dreaming').waitFor()
+  assert.equal(await p.evaluate(() => location.hash), '#become')
+  assert.deepEqual(await getLog(p), log)
+  assert.deepEqual(errors, [])
+})
+
+test('Reentry with an abandoned checkpoint is read-only and distinguishes stale readings', async (t) => {
+  const { visit, errors } = await room(t)
+  const p = await visit()
+  await button(p, 'Listen only').tap()
+  await button(p, 'Go dark').waitFor()
+  const active = await getLog(p)
+  await button(p, 'Wake now').tap()
+  await p.locator('.dream[data-phase=dawn]').waitFor()
+  await p.evaluate(([key, record]) => localStorage.setItem(key, JSON.stringify(record)), [journal, active])
+  await p.reload()
+  await p.locator('.dm-carry[data-age=recent][data-broken=true]').waitFor()
+  await p.evaluate(() => (location.hash = '#become'))
+  await p.getByRole('button', { name: /Broken dream/ }).tap()
+  await p.getByText(/dream broke off/).waitFor()
+  assert.equal(await p.evaluate(() => window.nightSounds + window.locks + window.spoken.length), 0)
+  await button(p, 'Dream again').tap()
+  await p.evaluate(() => {
+    window.elapsed = 86410000
+    window.dispatchEvent(new Event('focus'))
+  })
+  await p.locator('.dm-carry[data-age=older]').waitFor()
+  await p.evaluate(() => {
+    window.elapsed = -90000
+    window.dispatchEvent(new Event('focus'))
+  })
+  await p.locator('.dm-carry[data-age=future]').waitFor()
+  assert.deepEqual(await getLog(p), active)
   assert.deepEqual(errors, [])
 })

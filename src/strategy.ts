@@ -1,6 +1,7 @@
 import { scoutPlanet, type NetworkEvent, type Player } from './network'
 import { guildRead, type Identity } from './orders'
 import { lcd } from './orders/protocol'
+import type { DuelPact } from './duel'
 
 export interface RaidPolicy {
   risk: number
@@ -542,9 +543,10 @@ export async function inspectRaid(
   target: RaidTarget,
   startHeight: number,
   ctx?: RaidContext,
+  duel?: DuelPact,
 ): Promise<RaidStep> {
   try {
-    return await checkExpedition(p, target, startHeight, ctx)
+    return await checkExpedition(p, target, startHeight, ctx, duel)
   } catch {
     // A missed observation may be retried. It never authorizes another order.
     return step('unknown', 'I lost the signal from this expedition.')
@@ -556,6 +558,7 @@ async function checkExpedition(
   target: RaidTarget,
   startHeight: number,
   ctx?: RaidContext,
+  duel?: DuelPact,
 ): Promise<RaidStep> {
   const unknown = step('unknown', 'I can’t verify this expedition yet.')
   if (
@@ -653,6 +656,20 @@ async function checkExpedition(
     (ctx && protectedWorld(p, { ...target, guildId: rival.guildId }, ctx))
   )
     return step('recall', 'I recognize a friendly signal.')
+  if (duel) {
+    if (
+      ctx ||
+      !duel.current() ||
+      p.id !== duel.guest ||
+      world.id !== duel.world ||
+      duel.host !== rival.id ||
+      duel.guild !== rival.guildId ||
+      rival.fleetId !== duel.fleet ||
+      !([0, '0'] as unknown[]).includes(gridAttributes.ore)
+    )
+      return step('recall', 'The duel ended.')
+    return step('finish', 'I hold the empty world.')
+  }
   if (!(Number(gridAttributes.ore) >= (ctx?.policy.minOre ?? 1)))
     return step('recall', 'The store is below my threshold.')
   return step('finish', 'I hold the opening.')

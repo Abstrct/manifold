@@ -1,3 +1,5 @@
+import './accord-inbox'
+import DreamDoor from './dream-door'
 import { lazy, Suspense, useState, useEffect, useRef, useCallback, type PropsWithChildren } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -27,7 +29,8 @@ import { Address, usePresence } from './presence'
 import { useCampaign } from './campaign'
 import { useActivities } from './activities'
 import { sound, defaults, type Mix } from './hearing'
-import { isInnerRoom } from './model'
+import { isInnerRoom, isBecoming } from './model'
+const Becoming = lazy(() => import('./becoming'))
 import { useFirstLight } from './first-light'
 import { useEclipseCapture } from './eclipse-capture'
 import { useOreMemory } from './ore-track'
@@ -40,6 +43,7 @@ import { useShadow } from './reflex'
 import { useDuties } from './energy'
 import { usePledges } from './collective'
 import { useContinuity } from './continuity'
+import { useDaylight } from './daylight'
 import { useConductor } from './conductor'
 import { useSortie } from './sortie-view'
 const Dream = lazy(() => import('./dream'))
@@ -105,7 +109,7 @@ function App({ replay, listen }: { replay: () => void; listen: boolean }) {
       if (
         (e.target as Element).closest('button') &&
         !(e.target as Element).closest(
-          '.dream,.brand,.second-dialog,.reach-dialog,.listening-dialog,.continuum-dialog, .audio-button, .listen-link',
+          '.becoming,.dream,.brand,.second-dialog,.reach-dialog,.listening-dialog,.continuum-dialog, .audio-button, .listen-link',
         )
       )
         sound.play('touch', 0)
@@ -118,7 +122,8 @@ function App({ replay, listen }: { replay: () => void; listen: boolean }) {
     }
   }, [])
   useEffect(() => {
-    if (panel === 'dream' || panel === 'hunger' || panel === 'other' || panel === 'drift') return
+    if (isBecoming(panel) || panel === 'dream' || panel === 'hunger' || panel === 'other' || panel === 'drift')
+      return
     if (state.status === 'live' || (panel === 'reach' && Object.values(state.bodyStatus).includes('live')))
       sound.play('beat', 0)
   }, [state.height, state.status])
@@ -152,7 +157,7 @@ function App({ replay, listen }: { replay: () => void; listen: boolean }) {
     [patchMix],
   )
   const base = { ...mind, save, notify }
-  const { tasks: rawTasks, issue, execute, produce, finish, stopAll: halt } = useActivities(base)
+  const { tasks: rawTasks, issue, execute, produce, finish, care, stopAll: halt } = useActivities(base)
   const sortie = useSortie({ ...base, tasks: rawTasks, memories })
   const { tasks } = sortie
   const task = tasks[state.player.id] ?? null
@@ -160,8 +165,15 @@ function App({ replay, listen }: { replay: () => void; listen: boolean }) {
   const duties = useDuties({ ...base, tasks, campaign }, produce)
   const pledges = usePledges()
   const chronicle = useContinuity({ ...base, tasks, campaign, duties, memories }, pledges)
-  const conductor = useConductor({ ...base, tasks, campaign, duties, chronicle, memories }, finish)
+  const conductor = useConductor({ ...base, tasks, campaign, duties, chronicle, memories }, finish, care)
+  const instinctEnd = conductor.instinct && conductor.active ? conductor.until : undefined
+  useEffect(() => {
+    if (!instinctEnd) return
+    mind.watchUntil(instinctEnd, 'instinct')
+    return () => mind.watchUntil(0, 'instinct')
+  }, [instinctEnd, mind.watchUntil])
   function stopAll() {
+    window.dispatchEvent(new Event('manifold-rest'))
     sortie.stop()
     conductor.stop()
     campaign.stopAll()
@@ -178,7 +190,8 @@ function App({ replay, listen }: { replay: () => void; listen: boolean }) {
     mix,
     patchMix,
     panel === 'reach' ? watch : undefined,
-    panel === 'dream' ||
+    (isBecoming(panel) && panel !== 'autonomy' && panel !== 'predation' && panel !== 'metabolism') ||
+      panel === 'dream' ||
       conductor.shift.active ||
       panel === 'birth' ||
       panel === 'hunger' ||
@@ -208,6 +221,7 @@ function App({ replay, listen }: { replay: () => void; listen: boolean }) {
       if (e.repeat || e.defaultPrevented || e.altKey || e.metaKey || e.ctrlKey) return
       if (panel === 'dream') return
       if (e.key === 'Escape') {
+        if (isBecoming(panel) && panel !== 'become') return open('become')
         if (panel) open(null)
         else if (focused) setFocus(false)
         else go('Mind')
@@ -227,7 +241,10 @@ function App({ replay, listen }: { replay: () => void; listen: boolean }) {
       )
         return
       const key = e.key.toLowerCase()
-      if (key === 'z' && (!panel || extended || panel === 'reach' || inner)) return open('dream')
+      if (key === 'y' && (!panel || extended || panel === 'reach' || inner || isBecoming(panel)))
+        return open(panel === 'become' ? null : 'become')
+      if (key === 'z' && (!panel || extended || panel === 'reach' || inner || isBecoming(panel)))
+        return open('dream')
       if (key === 'd' && (!panel || extended || panel === 'reach' || inner))
         return open(panel === 'drift' ? 'other' : 'drift')
       if (key === 'o' && (!panel || extended || panel === 'reach' || inner))
@@ -260,8 +277,10 @@ function App({ replay, listen }: { replay: () => void; listen: boolean }) {
     return () => document.removeEventListener('keydown', key)
   }, [page, panel, focused, go, toggleSound, identity, waiting, open, hearing.scan])
   const patrolling = Object.values(campaign.fleets).filter((f) => f.enabled).length
+  const daylight = useDaylight(mind, chronicle.records)
   const ctx: Mind = {
     ...base,
+    daylight,
     conductor,
     sortie,
     duties,
@@ -270,10 +289,16 @@ function App({ replay, listen }: { replay: () => void; listen: boolean }) {
     shadow,
     hearing,
     campaign,
-    issue: (order, desc, id) => {
-      if (distributed && !id) return notify('I need a destination for that order.')
+    issue: (order, desc, id, onReturn) => {
+      if (distributed && !id) {
+        onReturn?.('busy')
+        return notify('I need a destination for that order.')
+      }
       const owner = id ?? state.player.id
-      if (sortie.activeId === owner) return notify('Stop this sortie before giving that body another order.')
+      if (sortie.activeId === owner) {
+        onReturn?.('busy')
+        return notify('Stop this sortie before giving that body another order.')
+      }
       conductor.release(owner)
       if (campaign.fleets[owner]?.enabled && ['move', 'completeRaid', 'explore'].includes(order.kind))
         campaign.stop(owner)
@@ -283,7 +308,15 @@ function App({ replay, listen }: { replay: () => void; listen: boolean }) {
       )
         duties.stop(owner)
       if (order.kind === 'explore' && state.bodies[owner]?.planetId) chronicle.preserve(owner)
-      void issue(order, desc, id, panel === 'birth' || panel === 'other')
+      const issued = issue(order, desc, id, panel === 'birth' || panel === 'other' || isBecoming(panel))
+      if (onReturn) {
+        if (!issued) onReturn('busy')
+        else
+          void issued.then(
+            (r) => onReturn(r.status),
+            () => onReturn('pending'),
+          )
+      }
     },
     memories,
     task,
@@ -293,12 +326,26 @@ function App({ replay, listen }: { replay: () => void; listen: boolean }) {
   useOreMemory(ctx)
   useEclipseCapture(ctx)
   const observed = useStudy(ctx)
+  if (isBecoming(panel))
+    return (
+      <MindContext.Provider value={observed}>
+        <Suspense fallback={<div className="space" />}>
+          <Becoming
+            key={(ctx.preview ? 'public' : 'linked') + '/' + (ctx.identities[0]?.playerId || 'waiting')}
+            room={panel}
+            quiet={quiet}
+            message={message}
+            toggleSound={toggleSound}
+          />
+        </Suspense>
+      </MindContext.Provider>
+    )
   if (panel === 'dream')
     return (
       <MindContext.Provider value={observed}>
         <Suspense fallback={<div className="space" />}>
           <Dream
-            key={ctx.identities.map((i) => i.playerId).join('/') || (ctx.preview ? 'public' : 'waiting')}
+            key={(ctx.preview ? 'public' : 'linked') + '/' + ctx.identities.map((i) => i.playerId).join('/')}
             muted={silenced}
             quiet={quiet}
             message={message}
@@ -413,8 +460,12 @@ function App({ replay, listen }: { replay: () => void; listen: boolean }) {
             Cycle <b>{num(state.height)}</b>
           </button>
           {conductor.active ? (
-            <button className="process-indicator row" onClick={() => open('chorus')}>
-              <AudioLines size={15} /> Chorus · {duties.active} working · {patrolling} patrolling
+            <button
+              className="process-indicator row"
+              onClick={() => open(conductor.instinct ? 'autonomy' : 'chorus')}
+            >
+              <AudioLines size={15} /> {conductor.instinct ? 'Instinct' : 'Chorus'} · {duties.active} working ·{' '}
+              {patrolling} patrolling
             </button>
           ) : duties.active ? (
             <button className="process-indicator row" onClick={() => open('energy')}>
@@ -434,15 +485,24 @@ function App({ replay, listen }: { replay: () => void; listen: boolean }) {
               <Activity size={14} />
               {task.name}
             </button>
+          ) : page === 'Mind' ? (
+            !panel && <DreamDoor place="mind" />
           ) : (
-            page !== 'Mind' && (
-              <button className="process-indicator row" onClick={() => open('command')}>
-                <Terminal size={15} />
-                Issue a command <kbd>/</kbd>
-              </button>
-            )
+            <button className="process-indicator row" onClick={() => open('command')}>
+              <Terminal size={15} />
+              Issue a command <kbd>/</kbd>
+            </button>
           )}
           <div className="utilities row">
+            <button
+              className="listen-link row"
+              aria-label="Becoming"
+              title="Becoming [Y]"
+              onClick={() => open('become')}
+            >
+              <Orbit size={16} />
+              <span>Becoming</span>
+            </button>
             <button
               className="listen-link row"
               aria-label="Reach"
@@ -554,6 +614,9 @@ function App({ replay, listen }: { replay: () => void; listen: boolean }) {
                       onChange={(e) => patchMix({ active: true, balance: +e.target.value })}
                     />
                   </label>
+                  <button className="text-link" onClick={() => open('become')}>
+                    <Orbit size={16} /> Becoming · Y
+                  </button>
                   <button className="text-link" onClick={() => open('dream')}>
                     <Moon size={16} /> Dreaming · Z
                   </button>

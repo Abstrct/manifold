@@ -1,3 +1,4 @@
+import { append, type Encounter, type Report } from './battle'
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { Task } from './activities'
 import { canPatrol } from './campaign'
@@ -5,7 +6,7 @@ import { dutyFor, readPledges, reserveFor } from './collective'
 import { place, useMind, type Mind } from './model'
 import type { Player } from './network'
 import { orderError } from './orders/errors'
-import { sortie, SortieHold } from './sortie'
+import { sortie, SortieHold, type Sortie } from './sortie'
 import './sortie.css'
 
 type Source = Pick<
@@ -63,6 +64,7 @@ export function useSortie(mind: Source) {
   const latest = useRef(mind)
   const running = useRef<Flight | null>(null)
   const [flight, display] = useState<Flight | null>(null)
+  const [tape, record] = useState<Encounter>()
   const [status, show] = useState('')
   useLayoutEffect(() => {
     latest.current = mind
@@ -86,7 +88,7 @@ export function useSortie(mind: Source) {
   function stop() {
     running.current?.task.cancel?.()
   }
-  function start(actor: Player, planet: string) {
+  function start(actor: Player, planet: string, sight?: Sortie['sight'], duel?: Sortie['duel']) {
     const m = latest.current,
       id = actor.id,
       p = m.state.bodies[id]
@@ -110,6 +112,13 @@ export function useSortie(mind: Source) {
     display(f)
     const stamp = Date.now()
     let sequence = 0
+    const session: Encounter = { started: stamp, id, world: planet, invited: !!duel, beats: [] }
+    record(session)
+    function observe(step: Report) {
+      if (running.current !== f) return
+      const at = Date.now()
+      record((t) => (t && t.started === stamp ? append(t, step, at) : t))
+    }
     show(place(p) + ' · Checking the approach to ' + planet + '.')
     function report(label: string, detail: string, height: number) {
       if (running.current !== f) return
@@ -134,6 +143,8 @@ export function useSortie(mind: Source) {
     void sortie({
       actor: p,
       planet,
+      sight: sight && { ...sight },
+      duel,
       signal: controller.signal,
       get linked() {
         return latest.current.identities
@@ -141,9 +152,11 @@ export function useSortie(mind: Source) {
       get memories() {
         return latest.current.memories
       },
+      observe,
       notify: report,
     })
       .catch((error: unknown) => {
+        observe({ phase: 'stall' })
         const message = controller.signal.aborted
           ? 'Sortie stopped. Check any fleet still away.'
           : error instanceof SortieHold
@@ -161,7 +174,8 @@ export function useSortie(mind: Source) {
   }
   const activeId = flight?.task.owner.id
   const tasks = flight ? { ...mind.tasks, [flight.task.owner.id]: flight.task } : mind.tasks
-  return { tasks, activeId, planet: flight?.planet, status, start, stop }
+  const visible = !mind.preview && mind.identities.some((i) => i.playerId === tape?.id)
+  return { tasks, activeId, tape: visible ? tape : undefined, planet: flight?.planet, status, start, stop }
 }
 
 export function SortieView() {

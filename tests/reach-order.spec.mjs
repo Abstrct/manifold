@@ -175,7 +175,8 @@ function fixture(count = 1) {
   }
   const duties = new modules['./energy'].EnergyDuties(
     m,
-    async (order, _label, id) => {
+    async (order, _label, id, _signal, stillAuthorized) => {
+      if (!stillAuthorized()) throw Error('Duty no longer authorized.')
       sent.push([id, order.kind, order.structId])
       const b = m.state.bodies[id]
       if (order.kind === 'activate') activate(b, order.structId === b.structs[0].id ? 'mine' : 'refine')
@@ -459,6 +460,71 @@ test('an earlier permitted payout that leaves exactly one ore still gets its cre
 })
 
 const instinctPlan = { first: 'mine', frames: 0, rest: false, minutes: 30, reserve: 25, workers: 2, patrols: 0 }
+test('a late activation or cut must still belong to a live watch at the send boundary', async () => {
+  for (const booked of [false, true]) {
+    for (const cause of ['gap', 'expiry', 'disconnect', 'release', 'power', 'chain', 'stop']) {
+      const { m, p, duties } = fixture()
+      if (booked) activate(p)
+      const gate = Promise.withResolvers()
+      let permit, signal
+      duties.sync(
+        m,
+        async (_order, _label, _id, abort, stillAuthorized) => {
+          permit = stillAuthorized
+          signal = abort
+          m.tasks[p.id] = { name: 'Own activity' }
+          await gate.promise
+          return { status: 'rejected' }
+        },
+        [],
+      )
+      await m.conductor.startInstinct({ ...instinctPlan, minutes: cause === 'expiry' ? 1 : 30 })
+      await flush()
+      assert.ok(permit(), cause)
+      if (cause === 'release') m.conductor.release(p.id)
+      if (cause === 'stop') m.conductor.stop()
+      if (cause === 'disconnect') m.identities = []
+      if (cause === 'power') p.capacity--
+      if (cause === 'chain') m.state.chainId = 'other'
+      if (cause === 'gap' || cause === 'expiry') {
+        now += cause === 'gap' ? 90_001 : 60_000
+        p.observedAt = now
+        m.state.time = new Date(now).toISOString()
+        assert.equal(signal.aborted, false)
+      }
+      assert.equal(permit(), false, cause)
+      gate.resolve()
+      await flush()
+      m.conductor.stop()
+    }
+  }
+})
+
+test('an in-flight reach order can see its own job and still honors a withdrawal', async () => {
+  const { m, p, duties } = fixture()
+  activate(p)
+  const gate = Promise.withResolvers()
+  let permit
+  duties.sync(
+    m,
+    async (_order, _label, _id, _abort, stillAuthorized) => {
+      permit = stillAuthorized
+      m.tasks[p.id] = { name: 'Extracting ore' }
+      await gate.promise
+      return { status: 'rejected' }
+    },
+    [],
+  )
+  const press = captureReach(m, 'Extract', true)
+  assert.deepEqual(commitReach(m, press, 'Extract', true).started, [p.id])
+  await flush()
+  assert.equal(permit(), true)
+  m.duties.stop(p.id)
+  assert.equal(permit(), false)
+  gate.resolve()
+  await flush()
+})
+
 test('Instinct takes two roles through activation, verification and one actual duty credit each', async () => {
   const { m, bodies, sent, duties } = fixture(2)
   bodies[1].ore = 2

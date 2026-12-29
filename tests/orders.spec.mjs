@@ -217,7 +217,37 @@ test('guest recovery, replicants, authenticated reads and verified order settlem
   assert.equal(first.address, rejected)
   assert.equal(first.playerId, '1-1')
   assert.deepEqual(await page.evaluate(() => api.guildRead('/work/player/1-1')), [])
-  const second = await page.evaluate(() => api.joinGuest('Replicant', '0-1', true))
+  const count = signups
+  for (const how of ['withdraw', 'changed', 'taken']) {
+    await assert.rejects(
+      page.evaluate(async (how) => {
+        const abort = new AbortController()
+        let available = true
+        await api.joinGuest(how === 'taken' ? 'Specimen' : 'No-answer', '0-5', true, ['1-1'], {
+          signal: abort.signal,
+          current: () => available,
+          check: async () => {
+            if (how === 'withdraw') abort.abort()
+            else available = false
+          },
+        })
+      }, how),
+      /abort|interrupted|inventory changed/i,
+    )
+    assert.equal(signups, count)
+    assert.equal((await page.evaluate(() => api.listGuests())).length, 1)
+  }
+  const [second, extra] = await page.evaluate(async () => {
+    const invite = (name) =>
+      api.joinGuest(name, '0-1', true, ['1-1'], {
+        signal: new AbortController().signal,
+        current: () => true,
+        check: async () => {},
+      })
+    return Promise.all([invite('Replicant'), invite('Twice').catch((e) => e.message)])
+  })
+  assert.match(extra, /inventory changed/)
+  assert.equal(signups, count + 1)
   assert.equal(second.playerId, '1-2')
   await load()
   assert.deepEqual(await page.evaluate((a) => api.connectWallet('guest', a), first.address), first)
@@ -300,6 +330,37 @@ test('guest recovery, replicants, authenticated reads and verified order settlem
   await assert.rejects(finish(first.playerId, '5-4'), /Connection closed/)
   await page.evaluate((a) => api.connectWallet('guest', a), first.address)
   await assert.rejects(finish(second.playerId, '5-5'), /Connection closed/)
+  assert.equal(sends, 4)
+
+  // Park an automatic activation at the last-ore lock. Advance only
+  // its wall clock, so a delayed abort timer cannot protect this send.
+  await page.evaluate((key) => new Promise((acquired) => {
+    window.gate = navigator.locks.request(key, async () => {
+      await new Promise((release) => {
+        window.unlock = release
+        acquired()
+      })
+    })
+  }), vowKey)
+  const automatic = page.evaluate(async (id) => {
+    window.pulse = 0
+    try {
+      await api.submitOrderFor(id, { kind: 'activate', structId: '5-14' }, {
+        stillAuthorized: () => window.pulse <= 90000,
+      })
+      return 'sent'
+    } catch (error) {
+      return error.message
+    }
+  }, first.playerId)
+  await page.waitForFunction(async (key) => (await navigator.locks.query()).pending.some((l) => l.name === key), vowKey)
+  await page.evaluate(async () => {
+    window.pulse = 90001
+    window.unlock()
+    await window.gate
+  })
+  assert.match(await automatic, /order expired/i)
+  assert.equal(await page.evaluate((a) => localStorage.getItem('structs.echo.pending.' + a), first.address), null)
   assert.equal(sends, 4)
 
   // Even a signed, fully prepared activation must respect a new promise

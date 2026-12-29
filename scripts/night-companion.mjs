@@ -2,8 +2,17 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { acquire, lease, NightError, readReport, signalNight, ticketPattern } from './night-state.mjs'
+import {
+  acquire,
+  lease,
+  NightError,
+  ownerNotice,
+  readReport,
+  signalNight,
+  ticketPattern,
+} from './night-state.mjs'
 import { keepAwake, launchNight, requireProfile, snapshot } from './night-browser.mjs'
+import { revealMorning, waitForMorning } from './night-wake.mjs'
 
 const names = 'node scripts/night-companion.mjs'
 const choices = [1, 4, 6, 8, 10, 12]
@@ -11,6 +20,7 @@ const help = [
   'Keep Dreaming uses this Mac’s private Chorus profile for one silent watch.',
   names + ' [--hours 1|4|6|8|10|12] [--field]    Default 8 hours',
   names + ' --status',
+  names + ' --wake    Wake the current companion and open its linked morning',
   names + ' --stop <watch-id>',
   names + ' --clear-stale <watch-id>',
   'Keep the lid up. Press Control+C to wake early. No restart on interruption.',
@@ -26,7 +36,7 @@ export function parse(args) {
     return { ...plan, field: true }
   }
   const [flag, value] = args
-  if (args.length === 1 && ['--status', '--help'].includes(flag)) return { mode: flag.slice(2) }
+  if (args.length === 1 && ['--status', '--help', '--wake'].includes(flag)) return { mode: flag.slice(2) }
   if (args.length === 2 && flag === '--hours' && choices.map(String).includes(value))
     return { mode: 'watch', minutes: Number(value) * 60 }
   if (args.length === 2 && ['--stop', '--clear-stale'].includes(flag) && ticketPattern.test(value))
@@ -53,7 +63,7 @@ export function checkpoint(arg) {
     if (log.started < since) continue
     if (
       result ||
-      !log.working ||
+      log.working !== true ||
       !valid(log.last) ||
       !valid(log.until) ||
       log.last < log.started ||
@@ -84,8 +94,16 @@ export function checkpoint(arg) {
       discarded: log.discarded,
     }
     if (arg?.field) result.field = []
+    const linked = new Set()
     for (const hand of log.hands) {
-      if (typeof hand?.live !== 'boolean') return { invalid: true }
+      if (
+        typeof hand?.live !== 'boolean' ||
+        typeof hand.playerId !== 'string' ||
+        !/^1-[1-9]\d{0,19}$/.test(hand.playerId) ||
+        linked.has(hand.playerId)
+      )
+        return { invalid: true }
+      linked.add(hand.playerId)
       result.live += Number(hand.live)
       for (const k of ['mine', 'refine', 'builds', 'gaps']) {
         if (!valid(hand.totals?.[k])) return { invalid: true }
@@ -118,6 +136,7 @@ export function checkpoint(arg) {
         })
       }
     }
+    if (!linked.has(key.slice('echo.dream.v1.'.length))) return { invalid: true }
   }
   return result
 }
@@ -135,13 +154,15 @@ async function read(page, since = 0) {
 }
 
 export function dreamPage(page, field = false) {
-  const button = (name) => page.getByRole('button', { name, exact: true })
-  const work = button('Work & dream')
-  const duration = page.getByLabel('Dream duration', { exact: true })
+  const linked = page.locator('.dream[data-private="true"]')
+  const button = (name) => linked.getByRole('button', { name, exact: true })
+  const room = page.locator('.dream[data-private="true"][data-phase="evening"]')
+  const work = room.getByRole('button', { name: 'Work & dream', exact: true })
+  const duration = room.getByLabel('Dream duration', { exact: true })
   return {
     async ready() {
       if (!(await work.isVisible()) || !(await work.isEnabled())) return false
-      const field = await page.locator('.dream[data-phase=evening] .dm-kicker').textContent()
+      const field = await room.locator('.dm-kicker').textContent()
       const counts = /^(\d+)\s*\/\s*(\d+) in reach\s*·\s*My hands$/.exec(field?.trim() || '')
       return counts && Number(counts[1]) === Number(counts[2]) && Number(counts[2]) <= 128
         ? Number(counts[2])
@@ -156,11 +177,11 @@ export function dreamPage(page, field = false) {
       await button('Go dark').click({ timeout: 8000 })
     },
     async wake() {
-      const reveal = button('Reveal Dreaming')
+      const reveal = page.locator('.dm-black[data-private="true"][aria-label="Reveal Dreaming"]')
       if (await reveal.isVisible()) await reveal.click()
       if (await button('Cancel').isVisible()) await button('Cancel').click()
       if (await button('Wake now').isVisible()) await button('Wake now').click()
-      await page.locator('.dream[data-phase=dawn]').waitFor({ timeout: 6000 })
+      await page.locator('.dream[data-private="true"][data-phase="dawn"]').waitFor({ timeout: 6000 })
     },
     read: (since) => read(page, field && since ? { since, field: true } : since),
   }
@@ -184,7 +205,9 @@ export async function runWatch(ui, { minutes, stopped, report, now = Date.now, p
   for (;;) {
     if (await stopped()) return report('stopped')
     if (pulse() >= startLimit)
-      throw new NightError('I could not reach every linked hand. Open the regular launcher to check them.')
+      throw new NightError(
+        'I could not reach every linked hand. Open Dream with Manifold.command and check for My hands. A public chorus cannot work. Older local builds need npm run build.',
+      )
     const count = await ui.ready()
     if (count && count === hands) break
     hands = count
@@ -196,6 +219,7 @@ export async function runWatch(ui, { minutes, stopped, report, now = Date.now, p
   if ((await ui.ready()) !== hands) throw new NightError('The linked hands changed. No watch started.')
   if (await stopped()) return report('stopped')
   await hold()
+  if ((await ui.ready()) !== hands) throw new NightError('The linked hands changed. No watch started.')
   if (await stopped()) return report('stopped')
   const since = pulse()
   let last,
@@ -255,7 +279,7 @@ function summary(state, report) {
   if (!report?.started) return state
   return [
     state,
-    report.live + ' / ' + report.hands + ' in reach',
+    report.live + ' / ' + report.hands + ' linked hands in reach',
     report.mine + ' extraction and ' + report.refine + ' refining credits',
     report.builds + ' frame completions',
     report.gaps + ' hand gaps',
@@ -268,6 +292,7 @@ function summary(state, report) {
 
 async function showStatus(dir) {
   const active = await lease(dir)
+  if (active?.role === 'launcher') return console.log(ownerNotice(active))
   const prior = await readReport(dir)
   if (prior && (!active || prior.ticket === active.ticket)) {
     const stalled =
@@ -278,6 +303,37 @@ async function showStatus(dir) {
     )
   } else console.log(active ? 'Starting the watch.' : 'No night companion report on this Mac.')
   if (active) console.log(names + (active.alive ? ' --stop ' : ' --clear-stale ') + active.ticket)
+  if (active?.alive || (!active && prior?.started))
+    console.log('Open Wake Manifold.command to return to the linked recording.')
+}
+
+async function wake(dir, profile) {
+  const record = await waitForMorning(dir, {
+    onWake: () => console.log('Wake requested. Waiting for the last reading and Chrome to close.'),
+  })
+  const broken = record.state === 'interrupted' || record.state === 'dreaming'
+  console.log(
+    new Date(record.started).toLocaleString(),
+    summary(broken ? 'last checkpoint' : record.state, record),
+  )
+  if (broken) console.log('Only recorded intervals can be recovered. Some time may be missing.')
+  await requireProfile(profile)
+  const { openManifold } = await import('./open-echo.mjs')
+  const opened = await openManifold(undefined, 'dream')
+  if (!opened) return
+  const { ctx, page } = opened
+  if (page.isClosed()) return
+  const closed = new Promise((resolve) => ctx.once('close', resolve))
+  try {
+    const { muted } = await revealMorning(page, record.started)
+    if (muted) console.log('Sound is off. Press M in Manifold to enable it.')
+    console.log('Press B for the short memory, R for a passage through every hand, or choose Feel the night.')
+  } catch (error) {
+    console.log(
+      error instanceof NightError ? error.message : 'Open Nights in memory and choose the matching start time.',
+    )
+  }
+  await closed
 }
 
 export async function main(args) {
@@ -288,6 +344,7 @@ export async function main(args) {
   const profile = join(root, 'Chorus')
   const dir = join(root, 'Night')
   if (command.mode === 'status') return showStatus(dir)
+  if (command.mode === 'wake') return wake(dir, profile)
   if (command.ticket) {
     const stale = command.mode === 'clear-stale'
     await signalNight(dir, command.ticket, stale)
@@ -298,7 +355,8 @@ export async function main(args) {
     )
   }
   const { minutes } = command
-  if (await lease(dir)) throw new NightError('A companion is running or needs recovery. Check --status.')
+  const notice = ownerNotice(await lease(dir))
+  if (notice) throw new NightError(notice)
   await requireProfile(profile)
   const lock = await acquire(dir)
   const stop = new AbortController()
@@ -309,11 +367,13 @@ export async function main(args) {
     release,
     broken = false,
     phase = '',
+    recorded = false,
     logAt = 0
   const report = async (state, record) => {
     const changed = phase !== state
     await lock.report(state, record)
     phase = state
+    recorded = !!record?.started
     if (changed || Date.now() - logAt >= 300_000) {
       logAt = Date.now()
       console.log(summary(state, record))
@@ -329,7 +389,8 @@ export async function main(args) {
         minutes / 60 +
         ' hour watch · up to two workers on 33 hands · production and existing frames only.',
     )
-    console.log('Keep the lid up. Control+C wakes early. This terminal shows totals only.')
+    console.log('Keep the lid up. Control+C stops here. Wake Manifold.command stops and opens the linked memory.')
+    console.log('This watch uses the local linked Chorus. Public hands can never start work.')
     if (command.field)
       console.log('Tactile field enabled. This Mac keeps one anonymous reading per hand until the next watch.')
     console.log('Stop this instance with ' + names + ' --stop ' + lock.ticket)
@@ -352,8 +413,6 @@ export async function main(args) {
         })
       },
     })
-    if (phase === 'dawn' || phase === 'stopped')
-      console.log('Open Dream with Manifold and choose Last dream to feel a saved night.')
   } catch (err) {
     if (phase !== 'interrupted')
       await report(phase === 'dreaming' ? 'interrupted' : 'unavailable').catch(() => {})
@@ -367,6 +426,9 @@ export async function main(args) {
       for (const sig of signals) process.off(sig, cancel)
     }
   }
+  if (recorded && (phase === 'dawn' || phase === 'stopped'))
+    console.log('Chorus is closed. Open Wake Manifold.command to feel a saved night.')
+  else if (phase === 'stopped') console.log('Stopped before any work started.')
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {

@@ -20,6 +20,8 @@ function stamp(at: number) {
 }
 const tones = {
   blocked: '#ff916f',
+  impact: '#f07d7a',
+  interruption: '#f99d65',
   visitor: '#fd9dce',
   lost: '#8188b2',
   credit: '#ffdf9c',
@@ -180,7 +182,12 @@ export function DreamNights({ nights, initial, dismiss, review, forget, pending,
           ))}
         </div>
         <div className="dm-actions">
-          <button className="dm-primary" disabled={pending} onClick={() => review(first)}>
+          <button
+            className="dm-primary"
+            data-started={first.started}
+            disabled={pending}
+            onClick={() => review(first)}
+          >
             <AudioLines />
             Feel this night
           </button>

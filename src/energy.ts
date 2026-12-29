@@ -3,7 +3,7 @@ import { readPlayer, type Player } from './network'
 import { CHAIN, lcd } from './orders/protocol'
 import type { Mind } from './model'
 import type { Order } from './orders'
-import { reserveFor, usePledges, type Pledge } from './collective'
+import { readPledges, reserveFor, usePledges, type Pledge } from './collective'
 import { rig, type Rig } from './energy-path'
 import { extractionHold, readVow, vowHeld } from './last-ore'
 
@@ -16,6 +16,7 @@ type Execute = (
   description: string,
   id: string,
   signal: AbortSignal,
+  stillAuthorized: () => boolean,
 ) => Promise<{ status: 'confirmed' | 'busy' | 'rejected' | 'pending'; height?: number; message?: string }>
 export type Rule = { mode: Rig | 'both'; first: Rig | 'nearest'; reserve: number; windows: number }
 export const defaultRule: Rule = { mode: 'both', first: 'nearest', reserve: 0, windows: 1 }
@@ -27,7 +28,7 @@ export type DutyScope = {
   // Two extra reads per bounded turn, never a repeated command.
   recoverReads?: boolean
   // A short gesture can narrow a duty, never broaden its permissions.
-  permits?: (m: Source, p: Player, booking?: string) => boolean
+  permits?: (m: Source, p: Player, booking?: string, sending?: boolean, key?: Rig) => boolean
 }
 export type Duty = Rule & {
   id: string
@@ -169,6 +170,7 @@ function fresh(m: Source, id: string) {
     age >= -5000 &&
     age <= 20_000 &&
     p.observedAt &&
+    p.observedAt <= Date.now() &&
     Date.now() - p.observedAt <= 110_000
     ? p
     : undefined
@@ -415,6 +417,17 @@ export class EnergyDuties {
     if (!this.permitted(s, actor)) return
     if (this.occupied(id)) return this.hold(s, 'Waiting for another order.')
     const kind = assess(actor, slot, reading, this.reserve(s))
+    // An independent read can see our new booking before the local
+    // profile catches up. Wait without spending the production attempt.
+    if (
+      kind &&
+      (actor[slot.key].online !== latest[slot.key].online ||
+        actor[slot.key].attempt !== latest[slot.key].attempt ||
+        rig(latest, slot.key)?.online !== actor[slot.key].online)
+    ) {
+      this.mind.refresh(id)
+      return this.hold(s, 'Checking the booking before I work.', 6000)
+    }
     if (
       !kind ||
       actor.id !== id ||
@@ -443,12 +456,49 @@ export class EnergyDuties {
       description + ' · ' + actor.height + ' · ' + (actor.capacity - actor.load).toFixed(1) + ' W available',
       slot.id,
     )
+    const cutoff = Math.min(until, actor.deadline! * 1000 - 5000)
     const timeout = setTimeout(
       () => this.end(s, 'Window closing. Check the rig before resuming.'),
-      Math.max(0, Math.min(until, actor.deadline! * 1000 - 5000) - Date.now()),
+      Math.max(0, cutoff - Date.now()),
     )
     try {
-      const receipt = await this.produce({ kind, structId: slot.id }, description, id, s.abort.signal)
+      // Revisit the captured session and booking after hashing or signing,
+      // even if the timer or the next scheduler pulse has not run yet.
+      const stillAuthorized = () => {
+        const current = fresh(this.mind, id)
+        const unit = current && rig(current, slot.key)
+        return (
+          this.sessions.get(id) === s &&
+          !s.abort.signal.aborted &&
+          Date.now() < cutoff &&
+          !!current &&
+          current.planetId === actor.planetId &&
+          current.deadline === actor.deadline &&
+          !current.visitor &&
+          !this.mind.campaign.fleets[id]?.enabled &&
+          this.mind.identities.some((who) => who.playerId === id && who.address === s.address) &&
+          unit?.id === slot.id &&
+          unit.built &&
+          unit.online === (kind !== 'activate') &&
+          current[slot.key].online === unit.online &&
+          !current[slot.key].solvedToday &&
+          current[slot.key].attempt === actor[slot.key].attempt &&
+          current.powerVerified === true &&
+          // A pledge made in another window can precede the next UI
+          // update. Neither view can lower the reserve at the send boundary.
+          current.capacity - current.load >=
+            Math.max(this.reserve(s), s.plan.reserve + reserveFor(readPledges(), id)) +
+              (kind === 'activate' ? 500 : 0) &&
+          (!s.permits || s.permits(this.mind, current, s.booking, true, slot.key))
+        )
+      }
+      const receipt = await this.produce(
+        { kind, structId: slot.id },
+        description,
+        id,
+        s.abort.signal,
+        stillAuthorized,
+      )
       if (!this.scope(s)) return
       // A promise can land after the independent reads, even during work.
       // Narrow an existing two-rig duty without retrying the withheld cut.

@@ -1,0 +1,128 @@
+.ch-line {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 28px clamp(8px, 2vw, 36px);
+  border-top: 1px solid var(--pr-rule);
+  background: linear-gradient(115deg, #653d2e30, #583b680c);
+  gap: 5vw;
+}
+.ch-line > div {
+  min-width: 0;
+  align-self: center;
+}
+.ch-line h3 {
+  font: 500 clamp(24px, 2.3vw, 37px)/1.13 var(--head);
+  letter-spacing: -0.03em;
+  margin: 16px 0 12px;
+}
+.ch-line .be-brow,
+.ch-line small {
+  color: var(--pr-gold);
+}
+.ch-line small,
+.ch-line label {
+  display: block;
+  margin-top: 13px;
+  font: 12px/1.5 var(--mono);
+}
+.ch-line select {
+  display: block;
+  background: #141922;
+  color: var(--be-ink);
+  padding: 11px;
+  font: 15px var(--head);
+  max-width: 100%;
+  width: 100%;
+  margin: 6px 0;
+  border: 1px solid var(--pr-rule);
+  border-radius: 6px;
+}
+.ch-line .be-button {
+  color: #ffcf9f;
+  margin-top: 14px;
+  border-color: #efb58a77;
+}
+@media (max-width: 710px) {
+  .ch-line {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: 14px;
+    gap: 24px;
+  }
+}
+.du-battle {
+  padding: 14px clamp(8px, 2vw, 36px) 22px;
+  border-block: 1px solid var(--pr-rule);
+  margin-bottom: 19px;
+}
+.du-battle summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  font: 500 18px var(--head);
+  cursor: pointer;
+  color: var(--be-ink);
+}
+.du-battle summary svg {
+  color: var(--pr-gold);
+  flex: none;
+}
+.du-battle summary span {
+  font: 12px var(--mono);
+  color: var(--be-hot);
+}
+.du-battle summary::after {
+  content: '+';
+  margin-left: auto;
+  color: var(--be-teal);
+}
+.du-battle[open] summary::after {
+  content: '−';
+}
+.du-battle .be-small {
+  max-width: 82ch;
+  margin: 8px 0;
+}
+.du-sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 6vw;
+  border-top: 1px solid var(--be-line);
+  margin-top: 24px;
+  padding-top: 24px;
+}
+.du-sides h4 {
+  margin: 0;
+  font: 500 clamp(22px, 2.2vw, 33px)/1.15 var(--head);
+  letter-spacing: -0.03em;
+}
+.du-sides label {
+  display: block;
+  color: var(--be-dim);
+  font: 14px/1.6 var(--head);
+  margin: 15px 0;
+}
+.du-sides input {
+  display: block;
+  background: #0d1620;
+  color: var(--be-teal);
+  font: 14px var(--mono);
+  width: 100%;
+  padding: 11px 14px;
+  line-height: 1.5;
+  border-radius: 7px;
+  border: 1px solid var(--be-line);
+  margin-top: 5px;
+}
+.du-report {
+  color: var(--be-hot);
+  font: 14px/1.5 var(--mono);
+}
+@media (max-width: 650px) {
+  .du-sides {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .du-battle summary span {
+    display: none;
+  }
+}

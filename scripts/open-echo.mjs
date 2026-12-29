@@ -4,14 +4,20 @@ import { readdir, readFile, readlink, stat } from 'node:fs/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { join } from 'node:path'
 import { execFileSync, spawn } from 'node:child_process'
+import { duringLaunch, lease, NightError, ownerNotice } from './night-state.mjs'
 
 // Reopen the existing local installation. An arbitrary service listening on
 // the same port must never supply the code that controls these guest players.
 const root = join(homedir(), 'Library', 'Application Support', 'Structs Echo')
+const night = join(root, 'Night')
 const origin = 'http://127.0.0.1:5173'
 const dir = fileURLToPath(new URL('../dist/', import.meta.url))
 export async function openManifold(beforeLoad, room = 'awaken', peer = false, headless = peer) {
   const profile = join(root, peer ? 'Iris' : 'Chorus')
+  if (!peer) {
+    const notice = ownerNotice(await lease(night))
+    if (notice) return console.log(notice)
+  }
   const exists = await stat(join(profile, 'Default')).catch(() => null)
   if (!exists?.isDirectory())
     throw Error(
@@ -29,6 +35,8 @@ export async function openManifold(beforeLoad, room = 'awaken', peer = false, he
     } catch {}
     if (running) {
       if (peer) throw Error('Iris is already awake.')
+      const notice = ownerNotice(await lease(night))
+      if (notice) return console.log(notice)
       console.log(
         'Chorus is already open. Choose the existing Manifold window in Chrome. Press Z for Dreaming in the latest build.',
       )
@@ -54,13 +62,21 @@ export async function openManifold(beforeLoad, room = 'awaken', peer = false, he
     if ((await stat(file)).isFile()) assets.set('/' + name, await readFile(file))
   }
   if (!assets.has('/index.html')) throw Error('Build Manifold first with npm run build.')
-  const ctx = await chromium.launchPersistentContext(profile, {
-    channel: 'chrome',
-    headless,
-    viewport: headless ? { width: 1440, height: 900 } : null,
-    serviceWorkers: 'block',
-    args: ['--window-size=1510,1000', '--no-first-run'],
-  })
+  const launch = () =>
+    chromium.launchPersistentContext(profile, {
+      channel: 'chrome',
+      headless,
+      viewport: headless ? { width: 1440, height: 900 } : null,
+      serviceWorkers: 'block',
+      args: ['--window-size=1510,1000', '--no-first-run'],
+    })
+  const ctx = peer
+    ? await launch()
+    : await duringLaunch(night, launch).catch(async (error) => {
+        if (!(error instanceof NightError)) throw error
+        console.log(ownerNotice(await lease(night)) || error.message)
+      })
+  if (!ctx) return
   try {
     await ctx.route(origin + '/**', (route) => {
       const path = new URL(route.request().url()).pathname

@@ -6,6 +6,8 @@ import { listGuests, disconnectWallet, reconnectBodies, type Identity } from './
 import {
   type Mind,
   type Overlay,
+  becomingRooms,
+  isBecoming,
   innerRooms,
   isInnerRoom,
   type Page,
@@ -24,12 +26,14 @@ import chorusIds from './chorus.json'
 
 export type Request = { panel: Overlay; source?: string }
 const observingChorus = () =>
+  isBecoming(location.hash.slice(1)) ||
   isInnerRoom(location.hash.slice(1)) ||
   location.hash === '#live' ||
   location.hash === '#reach' ||
   location.hash === '#dream'
 const portals = [
   ...innerRooms,
+  ...becomingRooms,
   'dream',
   'reach',
   'continuum',
@@ -74,7 +78,7 @@ export function usePresence(notify: Mind['notify'], selectPage: (page: Page) => 
         return enterLife()
       }
       if (panel === 'replicate' && identities.length === 32) panel = 'birth'
-      if (isInnerRoom(panel) || panel === 'dream') {
+      if (isInnerRoom(panel) || isBecoming(panel) || panel === 'dream') {
         if (!read('active', '')) {
           changeConcert(true)
           previewMode(true)
@@ -105,7 +109,7 @@ export function usePresence(notify: Mind['notify'], selectPage: (page: Page) => 
           previewMode(true)
         }
         present({ panel: entry() })
-      } else present((r) => (r.panel === 'dream' ? { panel: null } : r))
+      } else present((r) => (r.panel === 'dream' || isBecoming(r.panel) ? { panel: null } : r))
     }
     window.addEventListener('hashchange', enter)
     return () => window.removeEventListener('hashchange', enter)
@@ -121,7 +125,11 @@ export function usePresence(notify: Mind['notify'], selectPage: (page: Page) => 
   const net = useRef<Network | null>(null)
   const relay = useRef(0)
   const [returning, returningNow] = useState(() => !!read('active', ''))
-  const watchUntil = useCallback((until: number) => net.current?.watchUntil(until), [])
+  const watches = useRef({ dream: 0, instinct: 0 })
+  const watchUntil = useCallback<Mind['watchUntil']>((until, source = 'dream') => {
+    watches.current[source] = until
+    net.current?.watchUntil(Math.max(watches.current.dream, watches.current.instinct))
+  }, [])
   const refresh = useCallback((id?: string) => net.current?.refresh(id), [])
   useEffect(() => {
     const saved = read('active', '')

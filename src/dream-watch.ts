@@ -2,14 +2,16 @@ import { useEffect, useRef, useState } from 'react'
 import { beginDream, endDream, observeDream, DREAM_GAP_MS, type DreamLog } from './dream-log'
 import { sound } from './hearing'
 import { useMind } from './model'
+import { dreamLock, emptyReturn, forgetHearing, heard, requestedMorning, returningNights } from './dream-return'
 import {
   dreamScope,
+  dreamRoots,
   forgetNights,
   isNightKey,
   nightLimit,
   readNights,
   saveNight,
-  unfinishedNight,
+  nightLibrary,
 } from './dream-archive'
 
 declare global {
@@ -75,13 +77,15 @@ export function useDreamWatch() {
     latest = useRef(m)
   latest.current = m
   const id = dreamScope(m)
-  const lockName = 'manifold.dream.' + id
+  const lockName = dreamLock(id)
+  const roster = dreamRoots(m).join('/')
   const [nights, remember] = useState<DreamLog[]>(() => readNights(m))
   const saved = nights[0]
   const [log, setLog] = useState<DreamLog | null>(null)
   const [pending, setPending] = useState(false)
   const [error, report] = useState('')
   const [volatile, setVolatile] = useState(false)
+  const [status, setStatus] = useState(emptyReturn)
   const active = useRef<DreamLog | null>(null)
   const unsaved = useRef<DreamLog | null>(null)
   const release = useRef<(() => void) | null>(null)
@@ -92,7 +96,9 @@ export function useDreamWatch() {
   const checkpoint = useRef(0)
 
   function store(value: DreamLog) {
-    const ok = saveNight(writing.current, value, checkpoint.current === 0)
+    const unknownWriter =
+      checkpoint.current === 0 && !navigator.locks?.request && nightLibrary(latest.current).active.length > 0
+    const ok = !unknownWriter && saveNight(writing.current, value, checkpoint.current === 0)
     if (ok) checkpoint.current = value.last
     setVolatile(!ok)
     return ok
@@ -108,16 +114,23 @@ export function useDreamWatch() {
     if (!id || writing.current) return
     const token = generation.current
     const reading = ++refresh.current
-    let records = readNights(latest.current)
-    const orphan = unfinishedNight(latest.current)
-    if (orphan) {
-      const state = await navigator.locks?.query?.().catch(() => undefined)
-      if (!state?.held?.some((lock) => lock.name === lockName)) records = combine(records, orphan)
-    }
+    const returning = await returningNights(latest.current, navigator.locks)
+    let records = returning.nights
     if (token === generation.current && reading === refresh.current) {
       if (unsaved.current) records = combine(records, unsaved.current)
+      setStatus(returning.status)
       remember(records)
-      setLog((old) => (old?.ended !== undefined && !records.some((r) => r.started === old.started) ? null : old))
+      const requestedNight = requestedMorning(latest.current, records)
+      if (requestedNight) {
+        heard(requestedNight)
+        setLog(requestedNight)
+      } else
+        setLog((old) => {
+          if (!old?.ended) return old
+          const record = records.find((r) => r.started === old.started)
+          if (!record) return null
+          return old.last === record.last && old.interrupted === record.interrupted ? old : record
+        })
     }
   }
 
@@ -127,12 +140,16 @@ export function useDreamWatch() {
     report('')
     setPending(true)
     try {
+      const library = nightLibrary(latest.current)
+      const roots = library.roots.sort()
+      const visible = new Set(nights.map((n) => n.started))
       const clear = () => {
         if (token !== generation.current || dreamScope(latest.current) !== id) return false
-        if (!forgetNights(latest.current, started)) {
+        if (!forgetNights(latest.current, started, roots, visible)) {
           report('I couldn’t clear that memory here.')
           return false
         }
+        for (const night of nights) if (started === undefined || night.started === started) forgetHearing(night)
         if (started === undefined || log?.started === started) setLog(null)
         if (started === undefined || unsaved.current?.started === started) {
           unsaved.current = null
@@ -141,17 +158,31 @@ export function useDreamWatch() {
         remember((list) => list.filter((row) => started !== undefined && row.started !== started))
         return true
       }
-      if (!navigator.locks?.request) return clear()
-      return await navigator.locks.request(lockName, { ifAvailable: true }, (lock) => {
-        if (lock) return clear()
-        report('A watch is open in another window. Wake there before forgetting.')
+      if (!navigator.locks?.request) {
+        if (!library.active.length) return clear()
+        report('I can’t tell if another window is still dreaming.')
         return false
-      })
+      }
+      // A reconnected roster can span several former primary identities.
+      // Hold every affected lock before changing the first record.
+      async function acquire(i: number): Promise<boolean> {
+        if (i === roots.length) return clear()
+        return navigator.locks.request(dreamLock(roots[i]), { ifAvailable: true }, (lock) => {
+          if (lock) return acquire(i + 1)
+          report('A watch is open in another window. Wake there before forgetting.')
+          return false
+        })
+      }
+      return await acquire(0)
     } catch {
       report('I couldn’t clear that memory here.')
       return false
     } finally {
-      if (token === generation.current) setPending(false)
+      if (token === generation.current) {
+        setPending(false)
+        // Do not classify our own deletion locks as an active writer.
+        void reload()
+      }
     }
   }
 
@@ -184,13 +215,13 @@ export function useDreamWatch() {
   }
 
   useEffect(() => {
-    if (unfinishedNight(latest.current)) void reload()
+    void reload()
     function sync(e: StorageEvent) {
-      if (!isNightKey(id, e.key)) return
-      if (e.newValue && !e.newValue.includes('"ended":')) return
+      if (!dreamRoots(latest.current).some((root) => isNightKey(root, e.key))) return
       void reload()
     }
     window.addEventListener('storage', sync)
+    window.addEventListener('focus', reload)
     function exit() {
       finish(true)
     }
@@ -198,11 +229,12 @@ export function useDreamWatch() {
     document.addEventListener('freeze', exit)
     return () => {
       window.removeEventListener('storage', sync)
+      window.removeEventListener('focus', reload)
       window.removeEventListener('pagehide', exit)
       document.removeEventListener('freeze', exit)
       exit()
     }
-  }, [id])
+  }, [id, roster])
 
   function readField() {
     const prev = active.current
@@ -290,19 +322,27 @@ export function useDreamWatch() {
         .catch(failed)
   }
   return {
-    log,
-    running,
+    log: id ? log : null,
+    running: !!id && running,
     pending,
     error,
     begin,
     finish,
     volatile,
-    saved,
-    nights,
+    status,
+    saved: id ? saved : undefined,
+    nights: id ? nights : [],
     forget,
     review: (record: DreamLog = saved) => {
-      if (record?.ended !== undefined && !writing.current && nights.includes(record)) setLog(record)
+      const current = nights.find((n) => n.started === record?.started)
+      if (current?.ended !== undefined && !writing.current) {
+        heard(current)
+        setLog(current)
+      }
     },
-    reset: () => setLog(null),
+    reset: () => {
+      if (log?.ended) heard(log)
+      setLog(null)
+    },
   }
 }

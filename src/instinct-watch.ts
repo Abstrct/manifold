@@ -65,12 +65,14 @@ export function snapshot(plan: InstinctPlan): InstinctPlan | undefined {
   })
 }
 
+export const nearDeadline = (p: Player, now: number) => !!p.deadline && p.deadline * 1000 - now <= 600_000
+
 // Hundreds indicate urgency. Break ties with time to yield, the chosen
 // specialty, and the power that would remain after this booking.
 export function priority(plan: InstinctPlan, p: Player, key: Rig, buffer: number, now: number) {
   const w = p[key]
   const left = Math.max(1, w.required - w.progress)
-  const urgent = p.deadline! * 1000 - now <= 600_000
+  const urgent = nearDeadline(p, now)
   const role = plan.roles?.[p.id]
   const band = (urgent && w.progress > 0 ? 4 : 0) + (w.online ? 2 : 0) + (urgent ? 1 : 0)
   const headroom = p.capacity - p.load - buffer - (w.online ? 0 : 500)
@@ -88,7 +90,12 @@ type Bound = { key: Rig; slot: number; world: string; fleet: string; deadline: n
 export type CareStep = Readonly<
   Bound & ({ kind: 'frame'; typeId: 14 | 15 } | { kind: 'rest'; structId: string; attempt: string })
 >
-export type Care = (id: string, step: CareStep, signal: AbortSignal) => ReturnType<FinishFrame>
+export type Care = (
+  id: string,
+  step: CareStep,
+  signal: AbortSignal,
+  stillAuthorized: () => boolean,
+) => ReturnType<FinishFrame>
 const title = (key: Rig) => (key === 'mine' ? 'extractor' : 'refinery')
 export const careName = (step: CareStep) =>
   step.kind === 'rest' ? 'Resting my ' + title(step.key) : 'Forming a new ' + title(step.key)

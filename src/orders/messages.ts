@@ -1,11 +1,12 @@
 import { BinaryWriter } from 'cosmjs-types/binary'
 import { id, uint, type Identity } from './protocol'
 import type { Job } from './work'
+import type { Relief } from '../accord-orbit'
 
 const ambits = { water: 1, land: 2, air: 3, space: 4 }
 export type Order =
   | { kind: 'explore' }
-  | { kind: 'move'; planetId: string }
+  | { kind: 'move'; planetId: string; relief?: Relief }
   | { kind: 'shift'; structId: string; ambit: keyof typeof ambits }
   | { kind: 'build'; typeId: number; ambit: keyof typeof ambits; slot: number }
   | { kind: 'infuse'; structId: string; microAlpha: string }
@@ -60,6 +61,7 @@ export function message(owner: Identity, order: Order, work?: { nonce: string; p
     case 'explore':
       return encode('PlanetExplore', id(owner.playerId, 1))
     case 'move':
+      if (order.relief && order.planetId !== owner.planetId) throw Error('Home changed.')
       return encode('FleetMove', id(owner.fleetId, 9), id(order.planetId, 2))
     case 'infuse':
       // MsgStructGeneratorInfuse.infuseAmount is one denomination-suffixed

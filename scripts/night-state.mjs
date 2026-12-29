@@ -42,17 +42,30 @@ export async function lease(dir) {
   if (!stat.isFile() || stat.size > 1024) throw new NightError('Invalid companion lock.')
   const raw = await readFile(key, 'utf8').catch(missing)
   if (raw === null) return
-  const { pid } = JSON.parse(raw)
-  if (!Number.isSafeInteger(pid) || pid <= 1) throw new NightError('Invalid companion owner.')
+  // An older owner record without a role belongs to Keep Dreaming.
+  const { pid, role = 'companion' } = JSON.parse(raw)
+  if (!Number.isSafeInteger(pid) || pid <= 1 || !['companion', 'launcher'].includes(role))
+    throw new NightError('Invalid companion owner.')
   // Signal zero only tests liveness. Never signal an existing browser or
   // launcher, even if the user asks to stop a different companion instance.
   try {
     process.kill(pid, 0)
   } catch (e) {
-    if (e.code === 'ESRCH') return { ticket, alive: false }
+    if (e.code === 'ESRCH') return { ticket, role, alive: false }
     throw e
   }
-  return { ticket, alive: true }
+  return { ticket, role, alive: true }
+}
+
+export function ownerNotice(current) {
+  if (!current) return
+  if (!current.alive)
+    return (
+      'The last process ended unexpectedly. Leave any open Chrome window alone. Check its memory after clearing the inactive launcher lock with node scripts/night-companion.mjs --clear-stale ' +
+      current.ticket
+    )
+  if (current.role === 'launcher') return 'The regular Chorus window is opening. Give it a moment.'
+  return 'Keep Dreaming has the linked Chorus open in the background. Open Wake Manifold.command to end that watch and return to its memory.'
 }
 
 async function release(dir, ticket) {
@@ -75,18 +88,23 @@ export async function signalNight(dir, ticket, stale = false) {
     return
   }
   if (!current.alive) throw new NightError('The companion was interrupted. Check --status.')
+  if (current.role !== 'companion') throw new NightError(ownerNotice(current))
   await writeFile(stopFile(dir, ticket), '', { flag: 'wx', mode: 0o600 }).catch((err) => {
     if (err.code !== 'EEXIST') throw err
   })
 }
 
-export async function acquire(dir) {
+export async function acquire(dir, role = 'companion') {
+  if (!['companion', 'launcher'].includes(role)) throw new NightError('Invalid launcher role.')
   await mkdir(dir, { mode: 0o700, recursive: true })
   await privateDirectory(dir)
   const ticket = randomUUID()
   const pending = join(dir, '.pending-' + ticket)
   await mkdir(pending, { mode: 0o700 })
-  await writeFile(join(pending, file(ticket)), JSON.stringify({ pid: process.pid }), { flag: 'wx', mode: 0o600 })
+  await writeFile(join(pending, file(ticket)), JSON.stringify({ pid: process.pid, role }), {
+    flag: 'wx',
+    mode: 0o600,
+  })
   try {
     // Publish a nonempty directory in one rename. Contenders cannot see
     // half-written owners or replace another live lock.
@@ -103,6 +121,7 @@ export async function acquire(dir) {
     stopped: async () => !!(await lstat(stopFile(dir, ticket)).catch(missing)),
     release: () => release(dir, ticket),
     async report(state, record) {
+      if (role !== 'companion') throw new NightError('The ordinary launcher cannot publish a night.')
       const summary = { ticket, state, at: Date.now(), ...totals(record) }
       await publish(dir, status(dir), summary)
       const field = projectField(record)
@@ -111,6 +130,17 @@ export async function acquire(dir) {
         await publish(dir, projection(dir), { version: 1, state, started, last, until, ended, field })
       } else if (state === 'waiting') await unlink(projection(dir)).catch(missing)
     },
+  }
+}
+
+// Cover the interval between a regular launch request and Chrome taking
+// its own exclusive user-data-directory lock. No watch is granted here.
+export async function duringLaunch(dir, launch) {
+  const owner = await acquire(dir, 'launcher')
+  try {
+    return await launch()
+  } finally {
+    await owner.release()
   }
 }
 

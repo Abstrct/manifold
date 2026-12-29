@@ -485,15 +485,15 @@ export class ReachSound {
   }
 
   // Resolve the next complete pair only after the incoming player has
-  // actually been sensed. The 32 contacts continue without a phase reset.
-  answer(watts: number) {
-    const p = bearing(32)
+  // actually been sensed. Existing contacts continue without a phase reset.
+  answer(watts: number, newcomer = 32) {
+    const p = bearing(newcomer)
     for (const kind of ['arrival', 'wake', 'shear', 'returning', 'ready'] as const) this.buffer(kind)
     const time = this.ctx.currentTime + 0.025
     if (this.reply) this.fade(this.reply)
     this.reply = this.start('arrival', p, 0.87, time, true, 1 / this.mix.pitch)
     const hand = this.start('ready', p, 0.17, time + 1.03, true, 0.91 + 0.12 * Math.tanh(watts / 1000))
-    this.hands.set(32, hand)
+    this.hands.set(newcomer, hand)
     const layer = (kind: 'shear' | 'wake', position: number, level: number, at: number, to: number) => {
       const voice = this.start(kind, position, level, time + at, false, 1 / this.mix.pitch)
       voice.pan.pan.setValueAtTime(position * this.mix.width, time + at)
@@ -505,7 +505,7 @@ export class ReachSound {
     layer('wake', 0.34, 0.51, 7.98, p)
     // Once around the actual bearings, from the empty place back to itself.
     const order = [...this.hands.keys()]
-      .filter((n) => n !== 32)
+      .filter((n) => n !== newcomer)
       .sort((a, b) => {
         const azimuth = (slot: number) => {
           const ring = 2 ** Math.floor(Math.log2(Math.max(slot, 1)))
@@ -520,7 +520,7 @@ export class ReachSound {
         'returning',
         bearing(n),
         0.13 + hand.level,
-        time + 2.03 + 0.134 * i,
+        time + 2.03 + Math.min(0.134, 5.7 / Math.max(1, order.length)) * i,
         false,
         (0.65 + 0.56 * hand.rate) / this.mix.pitch,
       )

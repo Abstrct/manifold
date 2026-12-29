@@ -23,10 +23,26 @@ const empty = () => ({
   gaps: 0,
 })
 export type DreamTotals = ReturnType<typeof empty>
+// These are observed endpoints. A work pulse or a balance delta can never
+// stand in for an absent reading, even on an otherwise complete night.
+export type DreamReading = {
+  at: number
+  world: string
+  state: Voice
+  ore: number
+  alpha: number
+  buried?: number
+  watts?: number
+  draw?: number
+  mine?: [number, number]
+  refine?: [number, number]
+}
 // Optional on older nights. A reading is never inferred for an interval
 // whose endpoints weren't both live, even if the final balances look right.
 type Evidence = {
   first?: number
+  opening?: DreamReading
+  closing?: DreamReading
   covered: number
   powerKnown: boolean
   low?: { at: number; watts: number }
@@ -138,7 +154,20 @@ export function dreamVoices(m: Mind): DreamVoice[] {
   return field(m).map(({ hand: { slot, state, load, capacity } }) => ({ slot, state, load, capacity }))
 }
 
-function measure(p: Player | undefined, now: number, before?: Evidence, elapsed = 0): Evidence {
+function imprint(p: Player, state: Voice, now: number) {
+  if (!p.observedAt || p.observedAt > now || now - p.observedAt >= 105000 || !p.height) return
+  const frame: DreamReading = { at: p.observedAt, world: p.planetId, state, ore: p.ore, alpha: p.alpha }
+  if (p.powerVerified === true) {
+    frame.watts = round(p.capacity - p.load)
+    frame.draw = p.load
+  }
+  if (p.planetId) frame.buried = p.planetOre
+  for (const key of ['mine', 'refine'] as const)
+    if (p[key].required > 0 && p[key].structId) frame[key] = [p[key].progress, p[key].required]
+  return restoreReading(frame, now)
+}
+
+function measure(p: Player | undefined, now: number, state: Voice, before?: Evidence, elapsed = 0): Evidence {
   const result: Evidence = before
     ? { ...before }
     : {
@@ -155,6 +184,13 @@ function measure(p: Player | undefined, now: number, before?: Evidence, elapsed 
   result.powerKnown = !!p && p.powerVerified !== false
   if (p) {
     result.first ??= now
+    if (p.observedAt && p.observedAt > (before?.closing?.at ?? 0)) {
+      const frame = imprint(p, state, now)
+      if (frame) {
+        result.opening ??= frame
+        result.closing = frame
+      }
+    }
     result.covered += elapsed
     const watts = round(p.capacity - p.load)
     if (result.powerKnown && Number.isFinite(watts) && (!result.low || watts < result.low.watts))
@@ -186,7 +222,7 @@ export function beginDream(m: Mind, now: number, until: number, working: boolean
     public: publicOnly,
     interrupted: false,
     suspensions: 0,
-    hands: entries.map(({ hand, p }) => ({ ...hand, evidence: measure(p, now) })),
+    hands: entries.map(({ hand, p }) => ({ ...hand, evidence: measure(p, now, hand.state) })),
     moments: [],
     discarded: 0,
     [cursor]: {
@@ -485,7 +521,13 @@ export function observeDream(log: DreamLog, m: Mind, now: number): DreamLog {
     )
       return previous
     const continuous = previous.live && !suspended
-    const evidence = measure(p, now, previous.evidence, continuous ? now - log.last : 0)
+    const evidence = measure(
+      p,
+      now,
+      sample?.hand.state ?? 'lost',
+      previous.evidence,
+      continuous ? now - log.last : 0,
+    )
     if (p && !sample?.task && ready.has(playerId)) evidence.waiting = ready.get(playerId)
     const hand: DreamHand & { evidence: Evidence } = {
       ...(p && sample ? sample.hand : previous),
@@ -538,6 +580,47 @@ const nonnegative = (n: number) => Number.isSafeInteger(n) && n >= 0
 const stamp = (n: number) => nonnegative(n) && n <= 8.64e15
 const short = (s: string, n: number) => typeof s === 'string' && s.length <= n
 const metric = (n: number) => Number.isFinite(n) && Math.abs(n) <= 1e12
+
+function restoreReading(input: DreamReading, last: number): DreamReading | undefined {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return
+  const { at, world, state, ore, alpha, watts, buried, draw } = input
+  if (
+    !stamp(at) ||
+    !at ||
+    at > last ||
+    !short(world, 32) ||
+    (world && !/^2-[1-9]\d*$/.test(world)) ||
+    !states.includes(state) ||
+    state === 'lost' ||
+    state === 'credit' ||
+    !nonnegative(ore) ||
+    !metric(alpha) ||
+    alpha < 0 ||
+    (watts !== undefined && !metric(watts)) ||
+    (draw !== undefined && (!metric(draw) || draw < 0 || watts === undefined || round(draw + watts) < 0)) ||
+    (buried !== undefined && (!world || !nonnegative(buried)))
+  )
+    return
+  const result: DreamReading = { at, world, state, ore, alpha }
+  if (watts !== undefined) result.watts = watts
+  if (draw !== undefined) result.draw = draw
+  if (buried !== undefined) result.buried = buried
+  for (const key of ['mine', 'refine'] as const) {
+    const row = input[key]
+    if (row === undefined) continue
+    if (
+      !Array.isArray(row) ||
+      row.length !== 2 ||
+      !nonnegative(row[0]) ||
+      !nonnegative(row[1]) ||
+      row[0] > row[1] ||
+      !row[1]
+    )
+      return
+    result[key] = [row[0], row[1]]
+  }
+  return result
+}
 
 /** Rebuild the bounded display record field by field. Imported fields never
  * become runtime samples, identity material, timers or instructions. */
@@ -650,6 +733,21 @@ export function restoreDream(value: unknown): DreamLog | null {
         won: e.won,
         lost: e.lost,
         withdrawn: e.withdrawn,
+      }
+      if (e.opening !== undefined || e.closing !== undefined) {
+        const opening = e.opening && restoreReading(e.opening, last)
+        const closing = e.closing && restoreReading(e.closing, last)
+        if (
+          !opening ||
+          !closing ||
+          e.first === undefined ||
+          opening.at <= started - 105000 ||
+          closing.at < opening.at ||
+          (closing.at === opening.at && JSON.stringify(opening) !== JSON.stringify(closing))
+        )
+          return null
+        hand.evidence.opening = opening
+        hand.evidence.closing = closing
       }
     }
     hands.push(hand)

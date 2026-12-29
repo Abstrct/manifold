@@ -1,8 +1,10 @@
+import type { Report } from './battle'
 import { readPlayer, scoutPlanet, type Player, type NetworkEvent, type Planet } from './network'
 import { type Identity, type Order, submitOrderFor, followUnresolved } from './orders'
 import { lcd, delay } from './orders/protocol'
 import { inspectRaid, type RaidTarget } from './strategy'
 import { readPledges, reserveFor, dutyFor } from './collective'
+import type { DuelPact } from './duel'
 
 export type Sortie = {
   actor: Player
@@ -10,6 +12,10 @@ export type Sortie = {
   linked: Identity[]
   memories: NetworkEvent[]
   signal: AbortSignal
+  // Bind a selected Hunt sighting to that rival, even if the world changes hands.
+  sight?: { owner: string; guild: string; minimum: number; reserve: number }
+  duel?: DuelPact
+  observe?: (step: Report) => void
   notify: (label: string, detail: string, height: number) => void
 }
 type Position = { home: Player; rival: Player; world: Planet; observedAt: number }
@@ -37,6 +43,35 @@ export function checkLine(
 ) {
   const { home: p, rival: e, world: w } = pos
   const guard = ship(e)
+  const d = s.duel
+  if (
+    d &&
+    (!d.current() ||
+      s.sight ||
+      d.host !== e.id ||
+      d.guest !== p.id ||
+      d.guild !== e.guildId ||
+      d.world !== w.id ||
+      d.fleet !== e.fleetId ||
+      (guard && guard.id !== d.ship) ||
+      e.ore !== 0 ||
+      e.mine.online !== false ||
+      e.refine.online !== false ||
+      e.structs.some((u) => u !== guard) ||
+      w.structs.length > 0)
+  )
+    return 'The terms of the duel changed.'
+  if (
+    s.sight &&
+    (e.id !== s.sight.owner ||
+      e.guildId !== s.sight.guild ||
+      !Number.isSafeInteger(s.sight.minimum) ||
+      s.sight.minimum < 1 ||
+      e.ore < s.sight.minimum ||
+      !Number.isSafeInteger(s.sight.reserve) ||
+      s.sight.reserve < 0)
+  )
+    return 'The sighting changed.'
   if (
     !sameFleet(s, p) ||
     !p.powerVerified ||
@@ -64,7 +99,7 @@ export function checkLine(
     w.id !== e.planetId ||
     w.shield !== 25 ||
     !Number.isSafeInteger(e.ore) ||
-    e.ore < 1 ||
+    (!d && e.ore < 1) ||
     !onStation(e)
   )
     return 'The opening changed.'
@@ -140,12 +175,12 @@ export async function sortie(s: Sortie) {
     return { home, rival, world, observedAt: began }
   }
   let uncertain = false
-  const order = async (cmd: Order, what: string) => {
+  const order = async (cmd: Order, what: string, permitted?: () => boolean) => {
     signal.throwIfAborted()
     // If the sender throws after dispatch we cannot tell whether the fleet
     // acted. An explicit refusal is the only failure safe to follow by recall.
     uncertain = true
-    const receipt = await submitOrderFor(id, cmd, { signal })
+    const receipt = await submitOrderFor(id, cmd, { signal, stillAuthorized: permitted })
     if (
       receipt.status !== 'confirmed' ||
       !receipt.height ||
@@ -162,7 +197,9 @@ export async function sortie(s: Sortie) {
   }
   const reserveLost = (p: Player) => {
     const pledges = readPledges()
-    return dutyFor(pledges, id) || p.capacity - p.load < 25 + reserveFor(pledges, id)
+    return (
+      dutyFor(pledges, id) || p.capacity - p.load < Math.max(25, s.sight?.reserve ?? 0) + reserveFor(pledges, id)
+    )
   }
   async function run() {
     signal.throwIfAborted()
@@ -175,6 +212,12 @@ export async function sortie(s: Sortie) {
       artillery = escort(home)!
     if (reserveLost(home)) hold('I cannot keep the promised reserve.')
     const lock = { id: rival.id, guild: rival.guildId, flag: flag.id, fleet: rival.fleetId }
+    const authorized = (pos: Position, away: boolean) => () =>
+      !signal.aborted &&
+      Date.now() >= pos.observedAt &&
+      Date.now() - start < 8 * 60000 &&
+      !checkLine(s, pos, away, lock) &&
+      !reserveLost(pos.home)
     const checkApproach = (pos: Position) => {
       signal.throwIfAborted()
       if (Date.now() - pos.observedAt > 12000 || Date.now() - start >= 8 * 60000) hold('I need a fresh reading.')
@@ -196,10 +239,15 @@ export async function sortie(s: Sortie) {
       score: 0,
       reason: 'Single guard',
     }
+    s.observe?.({ phase: 'sight', amount: flag.hp })
     const depart = await order(
       { kind: 'move', planetId: planet },
       'Moving to ' + planet + ' · ' + rival.ore + ' ore sighted.',
+      authorized(initial, false),
     )
+    s.observe?.({ phase: 'depart' })
+    let lastHull = flag.hp,
+      arrived = false
     let volleys = 0,
       expected = flag.hp,
       finished = false
@@ -216,6 +264,14 @@ export async function sortie(s: Sortie) {
         const guard = ship(e)
         if (guard) {
           if (guard.hp !== expected || volleys >= 3) hold('The guard survived beyond my limit.')
+          if (!arrived) {
+            arrived = true
+            s.observe?.({ phase: 'arrive', amount: guard.hp })
+          }
+          if (guard.hp !== lastHull) {
+            lastHull = guard.hp
+            s.observe?.({ phase: 'hull', amount: guard.hp })
+          }
           if (!Number.isSafeInteger(p.charge) || p.charge < 0) hold('I cannot verify the artillery charge.')
           if (p.charge < 5) {
             notify('Waiting', 'Recharging the artillery.', p.height)
@@ -238,13 +294,21 @@ export async function sortie(s: Sortie) {
           await order(
             { kind: 'attack', structId: artillery.id, targetId: flag.id, weapon: 'primary' },
             'Artillery volley ' + ++volleys + ' of 3.',
+            authorized(pos, true),
           )
+          s.observe?.({ phase: 'fire', amount: volleys })
           expected -= 2
           continue
         }
         if (expected !== 0) hold('I lost the guard before the expected opening.')
-        const status = await inspectRaid(p, target, depart)
+        if (lastHull !== 0) {
+          s.observe?.({ phase: 'absent' })
+          lastHull = 0
+        }
+        const status = await inspectRaid(p, target, depart, undefined, s.duel)
         if (status.action === 'wait') {
+          const cycles = status.reason.match(/^Opening in (\d+) cycles?\./)
+          if (cycles) s.observe?.({ phase: 'opening', amount: Number(cycles[1]) })
           notify('Waiting', status.reason, p.height)
           await delay(3300)
           continue
@@ -260,7 +324,12 @@ export async function sortie(s: Sortie) {
           continue
         }
         checkApproach(pos)
-        await order({ kind: 'completeRaid', planetId: planet }, 'Returning from ' + planet + '.')
+        await order(
+          { kind: 'completeRaid', planetId: planet },
+          'Returning from ' + planet + '.',
+          authorized(pos, true),
+        )
+        s.observe?.({ phase: 'return' })
         finished = true
         break
       }
@@ -284,7 +353,7 @@ export async function sortie(s: Sortie) {
       const current = await readPlayer(id)
       if (!sameFleet(s, current)) hold('I lost the returning fleet.')
       if (!onStation(current)) continue
-      const result = await inspectRaid(current, target, depart)
+      const result = await inspectRaid(current, target, depart, undefined, s.duel)
       if (
         !result.height ||
         !Number.isSafeInteger(result.height) ||
@@ -294,7 +363,18 @@ export async function sortie(s: Sortie) {
         continue
       if (result.action === 'won' && (!Number.isSafeInteger(result.ore) || result.ore < 0)) continue
       if (result.action === 'won' || result.action === 'lost' || result.action === 'withdrew') {
-        notify(result.action === 'won' ? 'Raid won' : 'Sortie ended', result.reason, result.height)
+        s.observe?.(
+          result.action === 'won'
+            ? { phase: 'home', amount: result.ore }
+            : { phase: result.action === 'lost' ? 'broken' : 'recall' },
+        )
+        notify(
+          s.duel ? 'Duel returned' : result.action === 'won' ? 'Raid won' : 'Sortie ended',
+          s.duel && result.action === 'won' && result.ore === 0
+            ? 'I came home from the duel. The store was empty.'
+            : result.reason,
+          result.height,
+        )
         return
       }
     }

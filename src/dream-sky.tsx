@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { point } from './sonify'
-import type { DreamVoice } from './dream-sound'
+import type { DreamVoice, Emphasis, NightMix } from './dream-sound'
 
 const tau = Math.PI * 2
 type Brush = CanvasRenderingContext2D
@@ -133,8 +133,17 @@ function horizon(c: Brush, w: number, h: number, r: number, dawn: boolean) {
   }
 }
 
-type Field = { voices: DreamVoice[]; chorus?: DreamVoice[]; focus?: number; dawn: boolean; quiet: boolean }
-function orbit(c: Brush, r: number, t: number, { voices, focus, chorus, dawn }: Field) {
+type Field = {
+  voices: DreamVoice[]
+  chorus?: DreamVoice[]
+  focus?: number
+  cue?: { state: DreamVoice['state']; emphasis?: Emphasis }
+  dawn: boolean
+  sunrise?: number
+  quiet: boolean
+  breath?: NightMix
+}
+function orbit(c: Brush, r: number, t: number, { voices, focus, chorus, dawn, breath, cue }: Field) {
   const accent = dawn ? '#ffc18e' : '#89f6f6'
   c.strokeStyle = accent
   for (const [size, a] of [
@@ -156,29 +165,51 @@ function orbit(c: Brush, r: number, t: number, { voices, focus, chorus, dawn }: 
     c.rotate(tau / 216)
   }
   c.globalAlpha = 1
+  if (breath?.depth) {
+    const depth = breath.depth / 0.35
+    const inhale = 0.5 + 0.5 * Math.sin((tau * t) / breath.seconds)
+    c.save()
+    c.globalCompositeOperation = 'lighter'
+    c.globalAlpha = (0.25 + inhale * 0.4) * depth
+    c.lineWidth = 1
+    for (let i = 0; i < 5; i++) {
+      circle(c, 0, 0, r * (0.57 + depth * (0.24 + 0.053 * i) * inhale))
+      c.stroke()
+      c.globalAlpha *= 0.6
+    }
+    c.restore()
+  }
   const group = chorus && new Map(chorus.map((v) => [v.slot, v]))
   for (const hand of voices) {
     const heard = group?.get(hand.slot)
-    const v = heard ?? hand
+    const hot = focus === hand.slot
+    const v = hot && cue ? { ...hand, state: cue.state } : (heard ?? hand)
     const p = point(v.slot)
     const a = Math.atan2(p.y / (v.slot < 2 ? 265 : 228), p.x / 291)
-    const hot = focus === v.slot
+    const strength = hot ? cue?.emphasis : undefined
     const busy = ['mine', 'refine', 'build', 'credit'].includes(v.state)
-    const color = hot
-      ? '#fff6d4'
-      : v.state === 'visitor'
-        ? '#ff96b2'
-        : v.state === 'blocked'
-          ? '#ff9968'
-          : heard && v.state === 'mine'
-            ? '#99eee8'
-            : heard && v.state === 'refine'
-              ? '#ffca76'
-              : busy
-                ? '#fff0ac'
-                : v.state === 'rest'
-                  ? '#a9acff'
-                  : accent
+    const color =
+      strength === 3
+        ? '#ff8888'
+        : strength === 2
+          ? '#ffbd71'
+          : strength === 1
+            ? '#83f7e3'
+            : hot
+              ? '#fff6d4'
+              : v.state === 'visitor'
+                ? '#ff96b2'
+                : v.state === 'blocked'
+                  ? '#ff9968'
+                  : heard && v.state === 'mine'
+                    ? '#99eee8'
+                    : heard && v.state === 'refine'
+                      ? '#ffca76'
+                      : busy
+                        ? '#fff0ac'
+                        : v.state === 'rest'
+                          ? '#a9acff'
+                          : accent
     const pulse = 0.5 + 0.5 * Math.sin(t * 0.75 + v.slot * 2.4)
     c.save()
     c.rotate(a)
@@ -186,7 +217,7 @@ function orbit(c: Brush, r: number, t: number, { voices, focus, chorus, dawn }: 
     c.globalAlpha = presence
     c.strokeStyle = color
     c.fillStyle = color
-    if (v.state !== 'lost' || hot) {
+    if (v.state !== 'lost') {
       const bloom = hot ? 32 : (heard ? 24 : busy ? 15 : 8) + pulse * 7
       light(c, r, 0, bloom, bloom, color + 'aa')
       c.lineWidth = hot ? 1.65 : heard ? 1.25 : 0.7
@@ -204,7 +235,15 @@ function orbit(c: Brush, r: number, t: number, { voices, focus, chorus, dawn }: 
     }
     if (hot || heard || busy || v.state === 'lost') {
       c.lineWidth = 0.9
+      if (hot && v.state === 'lost') c.setLineDash([3, 3])
       circle(c, r, 0, hot ? 10 : heard ? 7 : 4.8)
+      c.stroke()
+    }
+    // Echo the long tactile returns around the selected bearing. An
+    // unanswered hand keeps its empty centre, even while selected.
+    for (let i = 0; i < (strength ?? 0); i++) {
+      c.globalAlpha = 0.55 + 0.35 * pulse
+      circle(c, r, 0, 14 + i * 4)
       c.stroke()
     }
     c.restore()
@@ -213,6 +252,7 @@ function orbit(c: Brush, r: number, t: number, { voices, focus, chorus, dawn }: 
 
 export function DreamSky(props: Field) {
   const back = useRef<HTMLCanvasElement>(null),
+    twilight = useRef<HTMLCanvasElement>(null),
     front = useRef<HTMLCanvasElement>(null)
   const data = useRef(props),
     repaint = useRef<() => void>(() => {})
@@ -247,6 +287,16 @@ export function DreamSky(props: Field) {
       if (!c) return
       c.scale(scale, scale)
       horizon(c, w, h, r, props.dawn)
+      const night = twilight.current
+      if (night) {
+        night.width = bg.width
+        night.height = bg.height
+        const overlay = night.getContext('2d')
+        if (overlay) {
+          overlay.scale(scale, scale)
+          horizon(overlay, w, h, r, false)
+        }
+      }
       frame()
     }
     repaint.current = frame
@@ -258,14 +308,20 @@ export function DreamSky(props: Field) {
       resizeWatch.disconnect()
       window.clearTimeout(timer)
     }
-  }, [props.dawn, props.quiet])
+  }, [props.dawn, props.quiet, props.sunrise !== undefined])
   const key = props.voices.map((v) => v.slot + v.state).join('/')
   useEffect(() => {
     repaint.current()
-  }, [key, props.focus, props.chorus])
+  }, [key, props.focus, props.chorus, props.cue?.state, props.cue?.emphasis])
   return (
     <div className="dm-sky" aria-hidden="true">
       <canvas ref={back} />
+      {props.sunrise !== undefined && (
+        <canvas
+          ref={twilight}
+          style={{ opacity: 1 - props.sunrise, transition: props.quiet ? 'none' : 'opacity 1.8s linear' }}
+        />
+      )}
       <canvas ref={front} />
     </div>
   )

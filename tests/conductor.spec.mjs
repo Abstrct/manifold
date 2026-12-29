@@ -342,7 +342,7 @@ function buildHarness(count, options = {}) {
         proofVersion: 1,
         height: String(p.height),
         status: p.height >= 520 ? 'eligible' : 'waiting',
-        firstLegalHeight: '520',
+        firstLegalHeight: options.opening || '520',
         startHeight: '173',
       }
     }
@@ -838,6 +838,203 @@ test('existing frames and rigs share two sleeping workers under the same quiet r
 })
 
 const watch = { minutes: 30, workers: 2, patrols: 0, reserve: 25, first: 'nearest', frames: 0, rest: false }
+test('Instinct gives each observed worker change one typed relay and retains only this watch’s latest eight', async () => {
+  const h = harness(24)
+  for (const p of h.bodies) p.ore = 1
+  await h.c.view().startInstinct(watch)
+  assert.deepEqual(h.c.view().relays, [])
+  for (let i = 1; i <= 6; i++) {
+    const previous = h.jobLog.slice(-2)
+    h.credit()
+    h.advance()
+    const next = h.jobLog.slice(-2)
+    const events = h.c.view().relays
+    assert.equal(events.length, Math.min(i * 2, 8))
+    assert.ok(Object.isFrozen(events))
+    assert.deepEqual(
+      events.map((e) => e.id),
+      Array.from({ length: events.length }, (_, j) => 2 * i - j),
+    )
+    for (const e of events.slice(0, 2)) {
+      assert.ok(Object.isFrozen(e))
+      assert.equal(e.credit, previous.find((job) => job.id === e.from).mode)
+      assert.equal(e.next, next.find((job) => job.id === e.to).mode)
+      assert.equal(e.creditedAt, Clock.now)
+      assert.equal(e.at, Clock.now)
+      assert.notEqual(e.from, e.to)
+      assert.equal(h.c.view().relayAudible(e), true)
+      assert.equal(h.c.view().relayAudible({ ...e }), false)
+    }
+    h.c.sync(h.m)
+    h.c.tick()
+    assert.equal(h.c.view().relays, events)
+    assert.equal(h.jobLog.length, 2 + 2 * i)
+  }
+  const old = h.c.view()
+  old.stop()
+  assert.deepEqual(h.c.view().relays, [])
+  assert.equal(old.relayAudible(old.relays[0]), false)
+  await h.c.view().startInstinct(watch)
+  assert.deepEqual(h.c.view().relays, [])
+  h.credit()
+  h.advance()
+  assert.ok(h.c.view().relays[0].id > old.relays[0].id)
+  h.c.pageHidden()
+  assert.deepEqual(h.c.view().relays, [])
+})
+
+test('a relay requires a fresh, matching post-lock duty. Text, flags alone and mismatched claims cannot sound', async () => {
+  for (const mode of ['valid', 'expired', 'denied', 'tag', 'flag', 'stopped', 'fake']) {
+    const h = harness(3)
+    await h.c.view().startInstinct({ ...watch, workers: 1 })
+    const start = h.m.duties.start
+    h.m.duties.start = (id, ...args) => {
+      start(id, ...args)
+      Object.assign(h.plans[id], { phase: 'checking', reason: 'Credit verified. Working.' })
+    }
+    h.credit()
+    const initial = h.plans[h.jobLog[0].id]
+    if (mode === 'flag') initial.credits = 0
+    if (mode === 'fake') Object.assign(initial, { phase: 'stopped', reason: 'I observed a credited step.' })
+    h.advance()
+    const offered = h.plans[h.jobLog[1].id]
+    assert.deepEqual(h.c.view().relays, [])
+    h.advance(mode === 'expired' ? 16_000 : 5000)
+    if (mode === 'stopped') h.c.view().stop()
+    if (mode === 'tag') offered.tag = 'someone-else'
+    if (mode === 'denied') Object.assign(offered, { enabled: false, phase: 'stopped' })
+    else offered.phase = 'running'
+    h.c.sync(h.m)
+    const events = h.c.view().relays
+    if (mode === 'valid') {
+      assert.equal(events.length, 1)
+      assert.equal(events[0].at - events[0].creditedAt, 5000)
+      h.c.sync(h.m)
+      assert.equal(h.c.view().relays, events)
+    } else assert.deepEqual(events, [], mode)
+    h.c.view().stop()
+  }
+})
+
+test('ordinary Chorus, Dream, patrols and a same-hand continuation have no relays', async () => {
+  for (const mode of ['dream', 'chorus', 'same', 'patrol']) {
+    const h = harness(mode === 'same' ? 1 : 3)
+    for (const p of h.bodies) p.ore = mode === 'patrol' ? 0 : 1
+    if (mode === 'patrol')
+      for (const p of h.bodies.slice(1)) {
+        p.visitor = '9-44'
+        p.mine.solvedToday = true
+      }
+    if (mode === 'dream') await h.c.view().startDream(60)
+    else if (mode === 'chorus') h.c.view().start({ patrols: 0 })
+    else await h.c.view().startInstinct({ ...watch, workers: 1, patrols: mode === 'patrol' ? 2 : 0 })
+    h.credit()
+    if (mode === 'patrol') {
+      assert.equal(h.fleetLog.length, 0)
+      for (const p of h.bodies) p.visitor = ''
+    }
+    h.advance()
+    assert.deepEqual(h.c.view().relays, [], mode)
+    if (mode === 'patrol') assert.equal(h.fleetLog.length, 2)
+    else assert.ok(h.jobLog.length >= 2)
+    h.c.view().stop()
+  }
+})
+
+test('quiet hours keep visual relay evidence while silencing the cue. A lost signal or expired grant vetoes playback', async () => {
+  for (const quiet of [false, true]) {
+    const h = harness(4)
+    if (quiet) {
+      const { atClock, rhythm } = modules['./shifts']
+      const from = atClock(Clock.now)
+      h.c.view().shift.setPlan({ ...rhythm, from, to: (from + 10) % 1440 })
+    }
+    await h.c.view().startInstinct(watch)
+    h.credit()
+    h.advance()
+    const view = h.c.view(),
+      e = view.relays[0]
+    assert.ok(e)
+    assert.equal(view.relayAudible(e), !quiet)
+    h.m.state.bodyStatus[e.from] = 'offline'
+    assert.equal(view.relayAudible(e), false)
+    h.m.state.bodyStatus[e.from] = 'live'
+    Clock.now += 91_000
+    assert.equal(view.relayAudible(e), false)
+    h.c.tick()
+    assert.deepEqual(h.c.view().relays, [])
+  }
+})
+
+test('verified production can pass to a new frame or reserve repair only after its independent preflight', async () => {
+  for (const rest of [false, true])
+    for (const interrupted of [false, true]) {
+      const gate = Promise.withResolvers()
+      const h = careHarness(2, { rest, before: gate.promise })
+      Object.assign(h.bodies[0], body(1))
+      h.bodies[1].visitor = '9-99'
+      await h.start({ workers: 1 })
+      assert.equal(h.jobLog[0].id, '1-1')
+      delete h.bodies[1].visitor
+      h.credit()
+      await h.pace()
+      assert.deepEqual(h.c.view().relays, [])
+      if (interrupted) h.c.view().release('1-2')
+      gate.resolve()
+      await flush()
+      assert.equal(h.commands.length, interrupted ? 0 : 1)
+      if (interrupted) assert.deepEqual(h.c.view().relays, [])
+      else
+        assert.deepEqual(h.c.view().relays, [
+          {
+            id: 1,
+            at: Clock.now,
+            creditedAt: Clock.now,
+            from: '1-1',
+            to: '1-2',
+            credit: 'mine',
+            next: rest ? 'rest' : 'frame',
+          },
+        ])
+      h.c.view().stop()
+    }
+})
+
+test('two paired real controllers surface only independently credited production and never reissue to get a relay', async () => {
+  for (const status of ['confirmed', 'pending', 'missing']) {
+    const h = coupled(6, { booked: true, ore: 0, beforeSend: () => status })
+    await h.begin('instinct')
+    await h.advance()
+    await h.advance()
+    await h.advance()
+    assert.equal(h.sends.length, 6)
+    assert.equal(new Set(h.sends.map((s) => s.id)).size, 6)
+    assert.equal(h.c.view().relays.length, status === 'confirmed' ? 4 : 0)
+    h.c.view().stop()
+  }
+})
+
+test('the answer can be an existing assembly, once the opening and actor agree', async () => {
+  const h = careHarness(2)
+  Object.assign(h.bodies[0], body(1))
+  const p = h.bodies[1]
+  p.structs.push({ ...body(2).structs[1], name: 'Extractor', built: false, draw: 500, ambit: 'land', slot: 0 })
+  p.load += 500
+  await h.start({ workers: 1, frames: 0 })
+  assert.equal(h.jobLog[0].id, '1-1')
+  assert.deepEqual(h.c.view().relays, [])
+  h.credit()
+  await h.pace(550)
+  assert.equal(h.commands[0].order.kind, 'completeBuild')
+  const [event] = h.c.view().relays
+  assert.equal(event.next, 'assembly')
+  assert.equal(event.from, '1-1')
+  assert.equal(event.to, '1-2')
+  await h.pace(551)
+  assert.deepEqual(h.c.view().relays, [event])
+  h.c.view().stop()
+})
+
 test('Instinct is a separate grant. It rejects invalid bounds, duplicate links, stale authority and missing adapters', async () => {
   const h = harness(2)
   for (const patch of [
@@ -1083,8 +1280,14 @@ function careHarness(count = 1, options = {}) {
   })
   Object.assign(modules['./orders'], {
     orderError: () => 'Interrupted',
-    submitOrderFor: async (id, order, { signal }) => {
-      commands.push({ id, order, signal })
+    submitOrderFor: async (id, order, { signal, stillAuthorized }) => {
+      const active = stillAuthorized()
+      commands.push({ id, order, signal, active, stillAuthorized })
+      if (!active) throw Error('Authorization lost before signing')
+      if (options.boundary) {
+        await options.boundary(order)
+        if (!stillAuthorized()) throw Error('Authorization lost before send')
+      }
       if (options.after) await options.after
       if (options.lost) throw new Error('Lost')
       if (options.rejected) return { status: 'rejected' }
@@ -1410,3 +1613,450 @@ test('a first turn cannot displace an urgent streak', async () => {
   assert.equal(h.jobLog[0].id, '1-1')
   h.c.view().stop()
 })
+
+test('a first turn always yields to a near deadline, even for a rig with no booking or streak', async () => {
+  for (const pending of [false, true]) {
+    const h = pending ? buildHarness(2) : harness(2)
+    h.bodies[0].deadline = Clock.now / 1000 + 75
+    if (pending) h.bodies[1].mine.solvedToday = true
+    assert.equal(await h.c.view().startInstinct({ ...watch, firstTurn: '1-2', workers: 1 }), true)
+    assert.equal(h.jobLog[0].id, '1-1')
+    h.c.view().stop()
+    await flush()
+  }
+})
+
+test('an unavailable first frame frees the last place for a productive hand', async () => {
+  for (const reason of ['external', 'late', 'permission', 'power', 'visitor', 'pending', 'changed']) {
+    const h = buildHarness(2, { opening: reason === 'late' ? '1500' : '520' })
+    const p = h.bodies[1]
+    p.mine.solvedToday = true
+    await h.c.view().startInstinct({ ...watch, firstTurn: p.id, workers: 1 })
+    await flush()
+    assert.equal(h.jobLog.length, 0, 'short opening discovery')
+    if (reason === 'external') h.m.tasks[p.id] = { name: 'Separate order' }
+    if (reason === 'permission') h.m.identities[1].permissions = '1'
+    if (reason === 'power') p.capacity = 75
+    if (reason === 'visitor') p.visitor = '9-3'
+    if (reason === 'pending') Memory.set('structs.echo.pending.A' + p.id, '1')
+    if (reason === 'changed') p.structs.at(-1).slot = 2
+    await h.pace(501)
+    assert.deepEqual(
+      h.jobLog.map((j) => j.id),
+      ['1-1'],
+      reason,
+    )
+    assert.equal(h.orders.length, 0)
+    h.c.view().stop()
+  }
+})
+
+test('a one-minute watch cannot spend all its productive time awaiting the preferred frame', async () => {
+  const h = buildHarness(2)
+  h.bodies[1].mine.solvedToday = true
+  await h.c.view().startInstinct({ ...watch, minutes: 1, firstTurn: '1-2', workers: 1 })
+  await flush()
+  await h.pace(501)
+  assert.deepEqual(
+    h.jobLog.map((j) => j.id),
+    ['1-1'],
+  )
+  h.c.view().stop()
+})
+
+test('one authorized new rig keeps its first turn while its two cycles of charge return', async () => {
+  const h = careHarness(2)
+  const [older, younger] = h.bodies
+  older.structs.push({ ...body(1).structs[1], online: true, draw: 500, ambit: 'land', slot: 0 })
+  Object.assign(older.mine, { online: true, attempt: '1', structId: older.structs[1].id })
+  older.load += 500
+  await h.start({ firstTurn: younger.id, workers: 1 })
+  await h.pace(549)
+  await h.pace(550)
+  younger.charge = 1
+  await h.pace(551)
+  assert.equal(h.jobLog.length, 0)
+  younger.charge = 2
+  await h.pace(552)
+  assert.deepEqual(
+    h.commands.map(({ id, order }) => [id, order.kind]),
+    [
+      [younger.id, 'build'],
+      [younger.id, 'completeBuild'],
+    ],
+  )
+  assert.deepEqual(
+    h.jobLog.map(({ id, mode }) => [id, mode]),
+    [[younger.id, 'mine']],
+  )
+  h.c.view().stop()
+})
+
+test('sleep, expiry and quiet hours withdraw care and assembly authority before delayed timers run', async () => {
+  for (const kind of ['build', 'completeBuild', 'deactivate']) {
+    for (const cause of ['gap', 'end', 'quiet', 'release', 'visitor']) {
+      const gate = Promise.withResolvers()
+      const h = careHarness(1, {
+        rest: kind === 'deactivate',
+        boundary: (order) => (order.kind === kind ? gate.promise : undefined),
+      })
+      const { rhythm, atClock } = modules['./shifts']
+      if (cause === 'quiet') {
+        const from = (atClock(Clock.now) + 1) % 1440
+        h.c.view().shift.setPlan({ ...rhythm, from, to: (from + 1) % 1440, production: false, assembly: false })
+      }
+      await h.start({ minutes: cause === 'end' ? 1 : 30 })
+      if (kind === 'completeBuild') await h.pace(550)
+      const command = h.commands.at(-1)
+      assert.equal(command.order.kind, kind, cause)
+      assert.ok(command.active && command.stillAuthorized(), cause)
+      if (cause === 'release') h.c.view().release(command.id)
+      else if (cause === 'visitor') h.bodies[0].visitor = '9-2'
+      else {
+        Clock.now += cause === 'gap' ? 90_001 : 60_000
+        h.m.state.time = new Date(Clock.now).toISOString()
+        h.bodies[0].observedAt = Clock.now
+        assert.equal(command.signal.aborted, false)
+      }
+      assert.equal(command.stillAuthorized(), false, kind + ' ' + cause)
+      gate.resolve()
+      await flush()
+      const rig = h.bodies[0].structs[1]
+      if (kind === 'build') assert.equal(rig, undefined)
+      if (kind === 'completeBuild') assert.equal(rig.built, false)
+      if (kind === 'deactivate') assert.equal(rig.online, true)
+      assert.deepEqual(h.tracked, [])
+      h.c.view().stop()
+    }
+  }
+})
+
+// Pair the real scheduler and duty engine, with independent, fabricated
+// production evidence. Only the clock, observations and order results are fake.
+// The sensed profile can lag a verified credit without changing that evidence.
+function coupled(count, options = {}) {
+  const { m, c, bodies, refreshes } = harness(count)
+  const day = 86400
+  Clock.now = Date.UTC(2031, 0, 1, 18)
+  const lookup = (id) => bodies.find((p) => p.id === id)
+  const unit = (p, key) => p.structs.find((s) => s.type === (key === 'mine' ? 14 : 15))
+  const slots = ['mine', 'refine']
+  const requests = [],
+    sends = [],
+    reads = [],
+    records = []
+  const observed = () => {
+    m.state.bodies = Object.fromEntries(bodies.map((p) => [p.id, structuredClone(p)]))
+  }
+  function pulse(ms, refresh) {
+    Clock.now += ms
+    m.state.time = new Date(Clock.now).toISOString()
+    for (const p of bodies) {
+      const deadline = (Math.floor(Clock.now / 1000 / day) + 1) * day
+      if (p.deadline !== deadline) {
+        p.deadline = deadline
+        for (const k of slots) p[k].solvedToday = false
+      }
+      p.observedAt = Clock.now
+    }
+    if (refresh) observed()
+  }
+  for (const p of bodies) {
+    p.ore = options.ore ?? 1
+    for (const k of slots) Object.assign(p[k], { attempt: '0', structId: '' })
+    if (options.booked) {
+      p.load += 500
+      unit(p, 'mine').online = true
+      Object.assign(p.mine, { online: true, attempt: '1', structId: unit(p, 'mine').id })
+    }
+  }
+  pulse(0, true)
+  m.save = (e) => records.push(e)
+  modules['./network'].readPlayer = async (id) => structuredClone(lookup(id))
+  modules['./orders/protocol'].lcd = async (path) => {
+    const structId = path.split('/').at(-1)
+    const p = bodies.find((p) => p.structs.some((u) => u.id === structId))
+    const key = unit(p, 'mine').id === structId ? 'mine' : 'refine'
+    reads.push(p.id)
+    await options.beforeReading?.(p, key)
+    const r = p[key],
+      today = String(Math.floor(Clock.now / 1000 / day))
+    return {
+      window: {
+        day: today,
+        chainId: 'test-only',
+        version: 1,
+        deadline: String(p.deadline),
+        height: String(p.height),
+        rules: { windowSeconds: day },
+      },
+      production: {
+        ...r,
+        playerId: p.id,
+        planetId: p.planetId,
+        structId,
+        kind: key === 'mine' ? 1 : 2,
+        hasOre: true,
+        underRaid: false,
+        activationBlocker: '',
+        submissionBlocker: '',
+        firstLegalHeight: '1',
+        job: r.online
+          ? { day: today, draw: '500000', step: r.progress + 1, version: 1, challenge: 'inert' }
+          : null,
+      },
+    }
+  }
+  const produce = async (order, name, id, signal, permitted) => {
+    const actor = lookup(id),
+      key = unit(actor, 'mine').id === order.structId ? 'mine' : 'refine'
+    const run = { id, key, kind: order.kind, deadline: actor.deadline, attempt: actor[key].attempt }
+    requests.push(run)
+    m.tasks[id] = { name }
+    try {
+      const status = await options.beforeSend?.(run)
+      if (signal.aborted || !permitted()) return { status: 'rejected' }
+      sends.push(run)
+      if (status === 'pending') return { status }
+      if (status !== 'missing') {
+        const start = order.kind === 'activate'
+        const slot = actor[key]
+        slot.online = unit(actor, key).online = start
+        if (start) slot.attempt = String(Number(slot.attempt) + 1)
+        slot.structId = order.structId
+        slot.solvedToday = !start
+        actor.load += start ? 500 : -500
+      }
+      return { status: 'confirmed', height: actor.height }
+    } finally {
+      delete m.tasks[id]
+    }
+  }
+  const duties = new modules['./energy'].EnergyDuties(m, produce, [], () => {})
+  Object.defineProperty(m, 'duties', { get: () => duties.view() })
+  const begin = async (mode) => {
+    const ok = await (mode === 'dream'
+      ? c.view().startDream(720)
+      : c.view().startInstinct({ ...watch, minutes: 90 }))
+    assert.equal(ok, true)
+    await flush()
+  }
+  const advance = async (ms = 3000, refresh = true) => {
+    pulse(ms, refresh)
+    duties.sync(m, produce, modules['./collective'].readPledges())
+    c.sync(m)
+    duties.tick()
+    c.tick()
+    await flush()
+    assert.ok(m.duties.active <= 2)
+  }
+  return { m, c, bodies, requests, sends, reads, records, refreshes, begin, advance }
+}
+
+test('a twelve-hour paired Dream credits each of 33 hands on both rigs twice without repeating an attempt', async () => {
+  const h = coupled(33)
+  await h.begin('dream')
+  for (let minute = 1; minute <= 720; minute++) await h.advance(60000)
+  const keys = h.sends.map((r) => [r.id, r.key, r.kind, r.deadline].join('/'))
+  assert.equal(keys.length, 33 * 2 * 2 * 2)
+  assert.equal(new Set(keys).size, keys.length)
+  assert.equal(h.records.filter((e) => e.detail.startsWith('Credit verified')).length, 132)
+  assert.equal(h.m.duties.active, 0)
+  assert.equal(h.c.view().active, false)
+})
+
+test('long production keeps the same two workers for 65 minutes and then yields both places on verified credit', async () => {
+  const gate = Promise.withResolvers()
+  const h = coupled(33, { booked: true, ore: 0, beforeSend: () => gate.promise })
+  await h.begin('dream')
+  for (let minute = 1; minute <= 65; minute++) await h.advance(60000)
+  assert.equal(h.requests.length, 2)
+  assert.equal(h.sends.length, 0)
+  gate.resolve()
+  await flush()
+  assert.equal(h.sends.length, 2)
+  assert.equal(h.bodies.filter((p) => p.load === 75).length, 2)
+  await h.advance()
+  assert.equal(new Set(h.requests.map((r) => r.id)).size, 4)
+  h.c.view().stop()
+})
+
+for (const mode of ['dream', 'instinct']) {
+  test(
+    mode + ' recovers two interrupted preflight reads only and keeps uncertain or absent credits held',
+    async () => {
+      const attempts = new Map()
+      const h = coupled(33, {
+        booked: true,
+        ore: 0,
+        beforeReading: (p) => {
+          const n = attempts.get(p.id) || 0
+          attempts.set(p.id, n + 1)
+          if (n < 2 || p.id === '1-33') throw Error('interrupted read')
+        },
+        beforeSend: (r) => (r.id === '1-1' ? 'pending' : r.id === '1-2' ? 'missing' : undefined),
+      })
+      await h.begin(mode)
+      for (let n = 0; n < 120; n++) await h.advance(6000)
+      assert.equal(h.reads.length, 33 * 3)
+      assert.equal(h.sends.length, 32)
+      assert.equal(new Set(h.sends.map((r) => r.id)).size, 32)
+      assert.equal(h.records.filter((e) => e.detail.startsWith('Credit verified')).length, 30)
+      assert.deepEqual(
+        h.c
+          .view()
+          .rows.filter((r) => r.phase === 'held')
+          .map((r) => r.id),
+        ['1-1', '1-2', '1-33'],
+      )
+      h.c.view().stop()
+    },
+  )
+  test(
+    mode + ' cannot inherit a changed booking, reactivate a withdrawn one or spend a late reserve pledge',
+    async () => {
+      const gate = Promise.withResolvers()
+      const booked = coupled(2, { booked: true, ore: 0, beforeReading: () => gate.promise })
+      await booked.begin(mode)
+      booked.bodies[0].mine.attempt = '308'
+      const withdrawn = booked.bodies[1]
+      withdrawn.mine.online = withdrawn.structs[1].online = false
+      withdrawn.load -= 500
+      await booked.advance()
+      gate.resolve()
+      await flush()
+      await booked.advance()
+      assert.equal(booked.sends.length, 0)
+      booked.c.view().stop()
+      const h = coupled(2, {
+        ore: 0,
+        beforeSend: (r) => {
+          if (r.id === '1-1')
+            Memory.set(
+              'echo.collective.pledges',
+              JSON.stringify([
+                {
+                  id: 'P',
+                  playerId: r.id,
+                  guildId: '0-9',
+                  target: 'other',
+                  role: 'Stabilize power',
+                  watts: 25,
+                  createdAt: Clock.now,
+                  expiresAt: Clock.now + 60_000,
+                  rehearsal: false,
+                },
+              ]),
+            )
+        },
+      })
+      await h.begin(mode)
+      assert.deepEqual(
+        h.sends.map((r) => r.id),
+        ['1-2'],
+      )
+      h.bodies[1].mine.attempt = '309'
+      await h.advance(7000)
+      assert.equal(h.sends.length, 1)
+      h.c.view().stop()
+    },
+  )
+  test(mode + ' waits through a slow local echo without sending again, then frees the second rig', async () => {
+    const h = coupled(1, { booked: true })
+    await h.begin(mode)
+    await h.advance(2500, false)
+    await h.advance(55000, false)
+    assert.match(h.c.view().rows[0].reason, /Credit verified/)
+    assert.deepEqual(
+      h.sends.map((r) => r.kind),
+      ['mine'],
+    )
+    await h.advance()
+    await h.advance(7000)
+    assert.deepEqual(
+      h.sends.map((r) => r.kind),
+      ['mine', 'activate', 'refine'],
+    )
+    h.c.view().stop()
+  })
+  test(
+    mode + ' cannot carry a delayed submission across a disconnect or a closing production window',
+    async () => {
+      for (const interrupted of [true, false]) {
+        const gate = Promise.withResolvers()
+        const h = coupled(1, { booked: true, ore: 0, beforeSend: () => gate.promise })
+        await h.advance(6 * 3600_000 - 120_000)
+        await h.begin(mode)
+        assert.equal(h.requests.length, 1)
+        if (interrupted) {
+          h.m.state.bodyStatus['1-1'] = 'offline'
+          await h.advance()
+          h.m.state.bodyStatus['1-1'] = 'live'
+          await h.advance()
+        } else {
+          await h.advance(60_000)
+          // The timeout callback has not been delivered. The final check
+          // must still reject this result at the five-second cutoff.
+          await h.advance(55_000)
+        }
+        gate.resolve()
+        await flush()
+        await h.advance(60_000)
+        await h.advance(60_000)
+        assert.equal(h.sends.length, 0)
+        assert.equal(h.requests.length, 1)
+        assert.equal(
+          h.records.some((e) => e.detail.startsWith('Credit verified')),
+          false,
+        )
+        assert.equal(h.c.view().rows[0].phase, 'held')
+        h.c.view().stop()
+      }
+    },
+  )
+  test(
+    mode +
+      ' refreshes busy profiles first, throttles offline and missing profiles, and starts only on a fresh reading',
+    async () => {
+      const h = harness(33)
+      const { c, m, bodies } = h
+      for (const p of bodies.slice(0, -2)) p.mine.solvedToday = true
+      const now = Clock.now
+      const queries = new Map()
+      let count = 0
+      m.refresh = (id) => {
+        const previous = queries.get(id)
+        if (previous && id !== '1-32' && id !== '1-33') assert.ok(Clock.now - previous >= 60000)
+        queries.set(id, Clock.now)
+        count++
+      }
+      for (const p of bodies.slice(-2)) p.observedAt = Clock.now - 80000
+      assert.equal(await (mode === 'dream' ? c.view().startDream(60) : c.view().startInstinct(watch)), true)
+      assert.equal(h.jobLog.length, 0)
+      for (const p of bodies.slice(-2)) p.observedAt = Clock.now - 61000
+      c.tick()
+      assert.equal(h.jobLog.length, 2)
+      for (const [n, p] of bodies.slice(0, -2).entries()) {
+        if (n % 2) delete m.state.bodies[p.id]
+        else m.state.bodyStatus[p.id] = 'offline'
+      }
+      function pulse() {
+        Clock.now += 2500
+        m.state.time = new Date(Clock.now).toISOString()
+        count = 0
+        c.sync(m)
+        c.tick()
+        assert.ok(count <= 2)
+      }
+      pulse()
+      assert.deepEqual([...queries.keys()], ['1-32', '1-33'])
+      while (Clock.now - now < 180000) {
+        for (const p of bodies.slice(-2)) p.observedAt = Clock.now
+        pulse()
+      }
+      assert.equal(queries.size, 33)
+      assert.equal(h.jobLog.length, 2)
+      c.view().stop()
+    },
+  )
+}

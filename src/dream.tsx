@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   AudioLines,
+  ArrowRight,
   ChevronDown,
   EyeClosed,
   History,
@@ -14,35 +15,33 @@ import {
 } from 'lucide-react'
 import { canDream } from './conductor'
 import { dreamVoices, type DreamMoment, type DreamLog } from './dream-log'
-import { distillNight, morningLimit, passageLimit, signed, summarizeNight } from './dream-memory'
+import { morningLimit, passageLimit, summarizeNight } from './dream-memory'
+import {
+  answers,
+  heldSteady,
+  handMemory,
+  morningPhrases,
+  names,
+  type Answer,
+  type MemoryCue,
+} from './dream-bearing'
+import { DreamTrace } from './dream-trace'
+import { DreamBlend, readBlend } from './dream-blend'
 import { DreamNights, duration } from './dream-nights'
 import { useDreamWatch, useDreamWake } from './dream-watch'
 import { DreamSky } from './dream-sky'
+import { ageOf, gains, heard, morningGains } from './dream-return'
+import { bearing } from './sonify'
 import { localVoice, sound } from './hearing'
 import { useMind } from './model'
 import './dream.css'
 
-const names = {
-  mine: 'Extracting ore',
-  refine: 'Refining ore',
-  build: 'Frame in progress',
-  blocked: 'Power uncertain or short',
-  ready: 'Ready',
-  rest: 'At rest',
-  visitor: 'A visitor at home',
-  lost: 'Out of reach',
-  credit: 'Work credited',
-}
 const time = (at: number) => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 function totals(log: DreamLog) {
   const s = summarizeNight(log)
   return [
     s.starts && s.starts + (s.starts === 1 ? ' task begun' : ' tasks begun'),
-    s.mine && s.mine + (s.mine === 1 ? ' mining step' : ' mining steps'),
-    s.refine && s.refine + (s.refine === 1 ? ' refining step' : ' refining steps'),
-    s.builds && s.builds + ' assembled',
-    s.ore && signed(s.ore) + ' ore',
-    s.alpha && signed(s.alpha) + ' g Alpha',
+    gains(s),
     s.visits && s.visits + ' visits',
     s.raids && s.raids + ' raid reports',
     s.damage && s.damage + ' hull lost',
@@ -83,7 +82,8 @@ export default function Dream({ quiet, muted, message }: Props) {
   const running = !!log && !log.ended
   const morning = !!log?.ended
   const owned = !!m.identities.length && !m.preview
-  const voices = log?.hands ?? (owned || m.preview ? dreamVoices(m) : [])
+  const switching = m.preview && !!m.identities.length
+  const voices = log?.hands ?? (!switching && (owned || m.preview) ? dreamVoices(m) : [])
   const live = voices.filter((v) => v.state !== 'lost').length
   const ready = owned && !m.conductor.active && canDream(m)
   const [minutes, setMinutes] = useState(480)
@@ -92,6 +92,12 @@ export default function Dream({ quiet, muted, message }: Props) {
   const [cursor, select] = useState(-1)
   const [playing, play] = useState(false)
   const [brief, setBrief] = useState(false)
+  const [handSlot, selectHand] = useState<number>()
+  const [rise, setRise] = useState<number>()
+  const [crossed, complete] = useState(false)
+  const [tuning, tune] = useState(readBlend)
+  const [mixOpen, mixer] = useState(false)
+  const [preview, audition] = useState(false)
   const [browsing, browse] = useState(false)
   const [narrate, setNarrate] = useState(false)
   const [hasVoice, setVoice] = useState(false)
@@ -106,8 +112,17 @@ export default function Dream({ quiet, muted, message }: Props) {
   const [touch, bump] = useState(0)
   const mac = !!window.manifoldAwake
   const held = useDreamWake(keep && running ? log.until : 0)
-  const tape = useMemo(() => (morning ? memory(log) : []), [morning, log])
-  const passages = useMemo(() => (morning ? distillNight(log) : []), [morning, log])
+  const rows = useMemo(() => (morning ? answers(log) : []), [morning, log])
+  const order = useMemo(
+    () => rows.map((r) => r.hand.slot).sort((a, b) => bearing(a) - bearing(b) || a - b),
+    [rows],
+  )
+  const hand = rows.find((r) => r.hand.slot === handSlot)
+  const tape: MemoryCue[] = useMemo(
+    () => (morning ? (hand ? handMemory(log, hand) : memory(log)) : []),
+    [morning, log, hand],
+  )
+  const passages = useMemo(() => (morning ? morningPhrases(log, rows) : []), [morning, log, rows])
   const length = brief ? passages.length : tape.length
   const moment = brief ? undefined : tape[cursor]
   const passage = brief ? passages[cursor] : undefined
@@ -116,7 +131,7 @@ export default function Dream({ quiet, muted, message }: Props) {
   const ownedSound = useRef(false)
   const level = h.mix.level
   const mode = morning ? 'dawn' : running ? 'night' : 'evening'
-  const logName = (e: DreamMoment) => log?.hands.find((v) => v.slot === e.slot)?.name || 'All hands'
+  const logName = (e: DreamMoment) => rows.find((v) => v.hand.slot === e.slot)?.name || 'All hands'
 
   useEffect(() => {
     h.stop()
@@ -138,9 +153,33 @@ export default function Dream({ quiet, muted, message }: Props) {
     return () => window.clearTimeout(timer)
   }, [running, dark, touch])
   useEffect(() => {
-    if (!running) return
-    sound.dream(log.hands)
-  }, [running, log])
+    if (running || preview) sound.dream(voices.map((v) => ({ ...v, tuning })))
+    else if (!morning) sound.dream([])
+  }, [running, voices, tuning, preview, morning])
+  useEffect(() => {
+    if (!preview) return
+    if (muted || !live || running || morning) {
+      audition(false)
+      return
+    }
+    const end = () => audition(false)
+    const timer = window.setTimeout(end, 20000)
+    document.addEventListener('visibilitychange', end)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', end)
+    }
+  }, [preview, muted, !!live, running, morning])
+  function shape(open: boolean) {
+    if (!open) audition(false)
+    mixer(open)
+  }
+  function listen() {
+    if (preview) return audition(false)
+    if (!live || muted || running || morning || pending) return
+    enable()
+    audition(true)
+  }
   function enable() {
     ownedSound.current = true
     h.enable()
@@ -155,11 +194,13 @@ export default function Dream({ quiet, muted, message }: Props) {
     watch.begin(minutes, work)
   }
   function wake() {
+    shape(false)
     shade(false)
     watch.finish()
   }
   function leave() {
     if (running || pending) return wake()
+    if (morning) heard(log)
     m.open(null)
   }
   function pause() {
@@ -169,21 +210,37 @@ export default function Dream({ quiet, muted, message }: Props) {
   }
   function rewind() {
     pause()
+    setRise(undefined)
+    complete(false)
+    selectHand(undefined)
     setBrief(false)
     select(-1)
     expand(false)
   }
   function resetPlayback() {
+    shape(false)
     rewind()
     setNarrate(false)
     browse(false)
   }
   useEffect(() => {
     // Another window can forget a memory while I'm listening to it.
-    if (!log && (brief || playing || narrate || cursor !== -1 || open)) resetPlayback()
+    if (
+      !log &&
+      (brief ||
+        playing ||
+        narrate ||
+        cursor !== -1 ||
+        open ||
+        handSlot !== undefined ||
+        rise !== undefined ||
+        crossed)
+    )
+      resetPlayback()
     if (browsing && !watch.nights.length) browse(false)
   }, [log?.started, watch.nights.length])
-  function review(record: DreamLog) {
+  function review(record: DreamLog | undefined) {
+    if (!record) return
     resetPlayback()
     watch.review(record)
   }
@@ -191,7 +248,40 @@ export default function Dream({ quiet, muted, message }: Props) {
     select(i)
     if (fast) return
     const beat = tape[i]
-    if (beat && !muted && beat.slot >= 0) sound.dreamRecall(beat.slot, beat.state)
+    if (beat && !muted && beat.slot >= 0) sound.dreamRecall(beat.slot, beat.state, beat.emphasis)
+  }
+  function focus(row: Answer) {
+    rewind()
+    if (!muted) enable()
+    selectHand(row.hand.slot)
+    select(0)
+    play(true)
+  }
+  useEffect(() => {
+    if (hand && rise === undefined) title.current?.scrollIntoView({ block: 'start' })
+  }, [!!hand, rise === undefined])
+  function nextHand(delta = 1) {
+    if (!rows.length) return
+    const i = hand ? rows.indexOf(hand) : -1
+    focus(rows[(i + delta + rows.length) % rows.length])
+  }
+  function sunrise() {
+    if (!morning || !order.length) return
+    rewind()
+    if (rise !== undefined) return
+    if (!muted) enable()
+    window.scrollTo(0, 0)
+    title.current?.focus({ preventScroll: true })
+    selectHand(order[0])
+    setRise(0)
+    select(0)
+    play(true)
+  }
+  function desire() {
+    if (!morning) return
+    heard(log)
+    resetPlayback()
+    m.open('become')
   }
   function firstLight() {
     rewind()
@@ -204,9 +294,13 @@ export default function Dream({ quiet, muted, message }: Props) {
   function replay() {
     if (playing) return pause()
     if (!muted) enable()
-    recall(cursor >= 0 && cursor < length - 1 ? cursor + 1 : 0)
+    if (rise !== undefined) select(Math.max(0, cursor))
+    else select(cursor >= 0 && cursor < length - 1 ? cursor + 1 : 0)
     play(true)
   }
+  useEffect(() => {
+    if (morning && playing) heard(log)
+  }, [playing, log?.started])
   useEffect(() => {
     if (!playing || (!moment && !passage)) return
     let done = false
@@ -215,15 +309,37 @@ export default function Dream({ quiet, muted, message }: Props) {
     function advance() {
       if (done) return
       done = true
-      if (cursor + 1 >= length) play(false)
-      else recall(cursor + 1)
+      if (cursor + 1 < length) return select(cursor + 1)
+      if (rise !== undefined) {
+        if (rise + 1 < order.length) {
+          setRise(rise + 1)
+          selectHand(order[rise + 1])
+          select(0)
+          return
+        }
+        // Close with the actual last field. Missing hands stay silent.
+        if (rise < order.length && passages.length) {
+          setRise(order.length)
+          selectHand(undefined)
+          setBrief(true)
+          select(passages.length - 1)
+          return
+        }
+        rewind()
+        complete(true)
+        return
+      }
+      play(false)
     }
-    const reading = moment
-      ? moment.kind === 'last'
-        ? logName(moment) + '. ' + moment.title + '.'
-        : time(moment.at) + '. ' + logName(moment) + '. ' + moment.title + '. ' + moment.detail
-      : passage!.spoken
-    if (!muted && passage?.lead) sound.dreamRecall(passage.lead.slot, passage.lead.state)
+    const reading =
+      moment?.spoken ??
+      (moment
+        ? moment.kind === 'last'
+          ? logName(moment) + '. ' + moment.title + '.'
+          : time(moment.at) + '. ' + logName(moment) + '. ' + moment.title + '. ' + moment.detail
+        : passage!.spoken)
+    if (!muted && moment && moment.slot >= 0) sound.dreamRecall(moment.slot, moment.state, moment.emphasis)
+    if (!muted && passage?.lead) sound.dreamRecall(passage.lead.slot, passage.lead.state, passage.emphasis)
     function finishVoice() {
       if (done || voiced) return
       voiced = true
@@ -238,16 +354,24 @@ export default function Dream({ quiet, muted, message }: Props) {
     if (!spoken)
       timer = window.setTimeout(
         advance,
-        passage ? 3900 : moment?.kind === 'last' ? 920 : moment?.slot === -1 ? 2400 : 1650,
+        passage
+          ? 3900
+          : hand
+            ? Math.max(2300, 1750 / (h.mix.pitch || 1))
+            : moment?.kind === 'last'
+              ? 920
+              : moment?.slot === -1
+                ? 2400
+                : 1650,
       )
-    else if (passage && !voiced) timer = window.setTimeout(finishVoice, passageLimit)
+    else if (passage && !voiced) timer = window.setTimeout(finishVoice, passage.first ? 3900 : passageLimit)
     return () => {
       done = true
       window.clearTimeout(timer)
       if (spoken) sound.hush()
       if (passage) sound.dream([])
     }
-  }, [playing, cursor, moment, passage, muted, narrate])
+  }, [playing, cursor, moment, passage, muted, narrate, rise])
   useEffect(() => {
     if (!playing || !brief) return
     const timer = window.setTimeout(pause, morningLimit)
@@ -267,6 +391,8 @@ export default function Dream({ quiet, muted, message }: Props) {
       if (e.key === 'Escape') {
         e.preventDefault()
         if (dark && morning) shade(false)
+        else if (hand || rise !== undefined) rewind()
+        else if (mixOpen && !running) shape(false)
         else leave()
         return
       }
@@ -282,6 +408,13 @@ export default function Dream({ quiet, muted, message }: Props) {
       if (e.target instanceof HTMLSelectElement || e.target instanceof HTMLInputElement) return
       if (e.key.toLowerCase() === 'm') toggle()
       if (e.key.toLowerCase() === 'b' && morning) firstLight()
+      if (e.key.toLowerCase() === 'f' && morning) nextHand()
+      if (e.key.toLowerCase() === 'r' && morning) sunrise()
+      if (e.key.toLowerCase() === 'y' && morning) desire()
+      if (hand && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+        e.preventDefault()
+        nextHand(e.key === 'ArrowLeft' ? -1 : 1)
+      }
       if (e.code === 'Space' && !(e.target instanceof HTMLButtonElement)) {
         e.preventDefault()
         if (running) shade(true)
@@ -292,7 +425,16 @@ export default function Dream({ quiet, muted, message }: Props) {
     return () => document.removeEventListener('keydown', key)
   })
   if (dark)
-    return <button className="dm-black" aria-label="Reveal Dreaming" onClick={() => shade(false)} autoFocus />
+    return (
+      <button
+        className="dm-black"
+        data-started={log?.started}
+        data-private={owned}
+        aria-label="Reveal Dreaming"
+        onClick={() => shade(false)}
+        autoFocus
+      />
+    )
   const busy = Object.keys(m.tasks).length
   const ongoing = !!(
     busy ||
@@ -304,12 +446,30 @@ export default function Dream({ quiet, muted, message }: Props) {
   const doing = log?.working
   const started = log?.started ?? Date.now()
   const until = log?.until ?? started + minutes * 60000
+  const lead = rows[0]
+  const count = log ? log.moments.length + log.discarded : 0
+  const still = !!(morning && heldSteady(log, rows))
+  const age = watch.saved && ageOf(watch.saved)
+  const { status } = watch
+  const missing = switching
+    ? 'My profile changed. Reopen Manifold to reconnect.'
+    : status.watching
+      ? 'A watch is running in another window. Wake there to hear its ending.'
+      : status.unconfirmed
+        ? 'I found an open watch. I can’t tell if another window is still listening.'
+        : status.incomplete
+          ? 'Some nights belong to hands that haven’t reconnected. I’ll keep them private.'
+          : status.unreadable
+            ? 'Part of my night memory is unreadable. I left it untouched.'
+            : ''
   const warnings =
     watch.error ||
     (watch.volatile ? 'I can only remember this watch until the next one starts or this page closes.' : message)
   return (
     <div
       className="dream"
+      data-private={owned}
+      data-started={log?.started}
       data-phase={mode}
       onPointerDown={() => running && bump((n) => n + 1)}
       onKeyDown={() => running && bump((n) => n + 1)}
@@ -345,12 +505,32 @@ export default function Dream({ quiet, muted, message }: Props) {
           <X />
         </button>
       </div>
-      <DreamSky voices={voices} focus={moment?.slot} chorus={passage?.voices} quiet={quiet} dawn={morning} />
+      <DreamSky
+        voices={voices}
+        focus={moment?.slot ?? hand?.hand.slot ?? (passage?.first ? passage.lead?.slot : undefined)}
+        cue={
+          moment ??
+          (passage?.first && passage.lead ? { state: passage.lead.state, emphasis: passage.emphasis } : undefined)
+        }
+        chorus={passage?.voices}
+        quiet={quiet}
+        dawn={morning}
+        sunrise={
+          rise === undefined || !order.length
+            ? undefined
+            : Math.min(1, (rise + Math.max(0, cursor) / Math.max(1, length)) / order.length)
+        }
+        breath={running || preview ? tuning : undefined}
+      />
       <div className="dm-controls">
         <div className="dm-kicker">
           {morning ? (
             <>
-              {time(started)} — {time(log.last)} · {duration(log.last - started)} span
+              {rise === order.length
+                ? 'Sunrise · All hands'
+                : rise !== undefined
+                  ? 'Sunrise · ' + (rise + 1) + ' of ' + order.length
+                  : time(started) + ' — ' + time(log.last) + ' · ' + duration(log.last - started) + ' span'}
             </>
           ) : (
             <>
@@ -373,25 +553,35 @@ export default function Dream({ quiet, muted, message }: Props) {
               ) : moment ? (
                 <>
                   <p>
-                    {time(moment.at)} · {logName(moment)} · {moment.title}
+                    {moment.kind !== 'change' || hand?.at ? time(moment.at) + ' · ' : ''}
+                    {logName(moment)} · {moment.title}
                   </p>
                   <span>{moment.detail}</span>
+                </>
+              ) : crossed ? (
+                <>
+                  <p>
+                    Sunrise · {live} of {order.length} in reach at the last reading.
+                  </p>
+                  <span>{morningGains(log)}</span>
                 </>
               ) : (
                 <>
                   <p>
-                    {log.moments.length
-                      ? 'I remember ' +
-                        (log.moments.length + log.discarded) +
-                        ' ' +
-                        (log.moments.length + log.discarded === 1 ? 'change' : 'changes') +
-                        ' across ' +
-                        log.hands.length +
-                        (log.hands.length === 1 ? ' hand.' : ' hands.')
-                      : 'No changes reached me.'}
+                    {lead?.emphasis
+                      ? lead.name + ' · ' + lead.title
+                      : still
+                        ? 'The quiet held.'
+                        : count
+                          ? 'I remember ' + count + (count === 1 ? ' change.' : ' changes.')
+                          : 'No changes reached me.'}
                   </p>
                   <span>
-                    {totals(log) || live + ' of ' + log.hands.length + ' in reach at the last reading.'}
+                    {!!lead?.emphasis && count > 0 && count + (count === 1 ? ' change · ' : ' changes · ')}
+                    {totals(log) ||
+                      (still
+                        ? live + (live === 1 ? ' hand stayed' : ' hands stayed') + ' in reach between readings.'
+                        : live + ' of ' + log.hands.length + ' in reach at the last reading.')}
                   </span>
                 </>
               )}
@@ -404,11 +594,13 @@ export default function Dream({ quiet, muted, message }: Props) {
                 {playing ? <Pause /> : <AudioLines />}
                 {playing
                   ? 'Pause'
-                  : cursor >= 0 && cursor < length - 1
+                  : rise !== undefined || (cursor >= 0 && cursor < length - 1)
                     ? 'Continue'
-                    : brief
-                      ? 'Feel it again'
-                      : 'Feel the night'}
+                    : hand
+                      ? 'Hear this hand'
+                      : brief
+                        ? 'Feel it again'
+                        : 'Feel the night'}
               </button>
               <button title="Short memory [B]" onClick={firstLight}>
                 {brief ? <History /> : <Sparkles />}
@@ -429,9 +621,10 @@ export default function Dream({ quiet, muted, message }: Props) {
                 {Math.max(0, cursor + 1)} / {length}
               </span>
               <input
-                aria-label="Night memory"
+                aria-label={hand ? 'Hand memory' : 'Night memory'}
                 type="range"
                 min={0}
+                disabled={rise === order.length}
                 max={length}
                 value={cursor + 1}
                 onChange={(e) => {
@@ -440,12 +633,14 @@ export default function Dream({ quiet, muted, message }: Props) {
                   const position = Number(e.target.value) - 1
                   recall(position)
                   const lead = brief && passages[position]?.lead
-                  if (!muted && lead) sound.dreamRecall(lead.slot, lead.state)
+                  if (!muted && lead) sound.dreamRecall(lead.slot, lead.state, passages[position].emphasis)
                 }}
               />
-              <button onClick={() => expand(!open)} aria-expanded={open}>
-                All moments <ChevronDown size={15} />
-              </button>
+              {!hand && rise === undefined && (
+                <button onClick={() => expand(!open)} aria-expanded={open}>
+                  All moments <ChevronDown size={15} />
+                </button>
+              )}
             </div>
             {hasVoice && (
               <label className="dm-voice">
@@ -455,15 +650,47 @@ export default function Dream({ quiet, muted, message }: Props) {
             )}
             <p className="dm-small">
               {log.working ? 'On duty' : 'Listening only'} · {new Date(started).toLocaleDateString()} ·{' '}
-              {brief
-                ? 'One feeling at a time, then all my hands together.'
-                : 'Changes in order, then each hand’s last signal.'}
+              {rise !== undefined
+                ? 'Each hand in turn, from left to right.'
+                : hand
+                  ? 'Readings and changes I kept for this hand.'
+                  : brief
+                    ? 'One feeling at a time, then all my hands together.'
+                    : 'Changes in order, then each hand’s last signal.'}
               {log.working && (
                 <>
-                  <br />I stopped unsent work. Some answers may still be on their way.
+                  <br />
+                  Anything that answered after the watch ended is outside this memory.
                 </>
               )}
             </p>
+            <div className="dm-pace dm-playback">
+              {!hand && rise === undefined && rows.length > 0 && (
+                <button className="dm-plain" title="Follow a hand [F]" onClick={() => nextHand()}>
+                  <AudioLines size={15} /> Follow a hand
+                </button>
+              )}
+              {rows.length > 1 && (
+                <button className="dm-plain" title="Sunrise through every hand [R]" onClick={sunrise}>
+                  <Sunrise size={15} />
+                  {rise !== undefined ? 'End sunrise' : 'Sunrise'}
+                </button>
+              )}
+              <button className="dm-plain" title="Next desire [Y]" onClick={desire}>
+                Next desire <ArrowRight size={15} />
+              </button>
+            </div>
+            {hand && (
+              <DreamTrace
+                selected={hand}
+                answers={rows}
+                choose={focus}
+                next={() => nextHand()}
+                dismiss={rewind}
+                log={log}
+                nights={watch.nights}
+              />
+            )}
             {log.discarded > 0 && (
               <p className="dm-warning">{log.discarded} earlier changes remain in the totals only.</p>
             )}
@@ -527,13 +754,40 @@ export default function Dream({ quiet, muted, message }: Props) {
           </>
         ) : (
           <>
-            <p className="dm-line">
-              {!live
-                ? 'I’m listening for a live signal.'
-                : owned
-                  ? 'I can rest in many places at once.'
-                  : 'Each hand has a place in the dark.'}
-            </p>
+            {watch.saved ? (
+              <div className="dm-carry" data-age={age} data-broken={watch.saved.interrupted}>
+                <button
+                  className="dm-last"
+                  data-started={watch.saved.started}
+                  disabled={pending}
+                  onClick={() => review(watch.saved)}
+                >
+                  <History size={16} />
+                  Last dream · {time(watch.saved.started)}
+                </button>
+                <p>
+                  {age === 'future'
+                    ? 'Ahead of this clock'
+                    : age === 'older'
+                      ? 'Older memory'
+                      : watch.saved.public
+                        ? 'Public chorus'
+                        : 'My last watch'}{' '}
+                  · {new Date(watch.saved.last).toLocaleDateString()} ·{' '}
+                  {watch.saved.interrupted ? 'Interrupted at ' : 'Last reading '}
+                  {time(watch.saved.last)}
+                </p>
+                <strong>{morningGains(watch.saved)}</strong>
+              </div>
+            ) : (
+              <p className="dm-line">
+                {!live
+                  ? 'I’m listening for a live signal.'
+                  : owned
+                    ? 'I can rest in many places at once.'
+                    : 'Each hand has a place in the dark.'}
+              </p>
+            )}
             <div className="dm-length">
               <label>
                 <Moon size={16} />
@@ -594,19 +848,32 @@ export default function Dream({ quiet, muted, message }: Props) {
             </p>
           </>
         )}
+        {!morning && (
+          <DreamBlend
+            open={mixOpen}
+            show={shape}
+            running={running}
+            mix={tuning}
+            set={tune}
+            preview={preview}
+            listen={listen}
+            ready={!!(live && !pending)}
+            muted={muted}
+          />
+        )}
+        {!running && !morning && missing && (
+          <p className="dm-warning" role="status">
+            {missing}
+          </p>
+        )}
         {!running && watch.saved && (
           <div className="dm-remember">
-            {!morning && (
-              <button className="dm-last" disabled={pending} onClick={() => review(watch.saved)}>
-                <History size={17} />
-                Last dream · {time(watch.saved.started)}
-              </button>
-            )}
             <button
               className="dm-browse"
               disabled={pending}
               onClick={() => {
                 pause()
+                shape(false)
                 browse(true)
               }}
             >

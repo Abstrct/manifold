@@ -1,9 +1,10 @@
-import { guestConnection, guildSession } from './orders/guild'
+import { guestConnection, guildSession, type GrowthGuard } from './orders/guild'
 import { listGuests, loadGuest, type Device } from './orders/keys'
 import { id, identify, type Identity, type WalletName } from './orders/protocol'
 import { type Order } from './orders/messages'
 import { type Progress } from './orders/work'
-import { reconcile, submit, type Receipt } from './orders/tx'
+import { reconcile, submit, submitRelay, type Receipt } from './orders/tx'
+import type { RelayIntent } from './accord-term'
 
 export { getGuest, listGuests, type Guest } from './orders/keys'
 export { type Identity, type WalletName } from './orders/protocol'
@@ -68,14 +69,16 @@ export async function joinGuest(
   guildId = '0-5',
   replicant = false,
   expected?: readonly string[],
+  guard?: GrowthGuard,
 ): Promise<Identity> {
-  const { signal } = lifetime
+  const signal = guard ? AbortSignal.any([lifetime.signal, guard.signal]) : lifetime.signal
   if (expected?.some((id) => !connected.has(id))) throw new Error('Connection closed.')
   const { device, identity } = await guestConnection(signal, {
     name: name.trim().normalize('NFC'),
     guildId,
     replicant,
     expected,
+    guard,
   })
   const saved = register(device, identity, signal)
   defaultId = saved.playerId
@@ -140,12 +143,49 @@ export async function submitAssemblyFor(
 
 function dispatch(session: Signer, order: Order, options: Progress): Promise<Receipt> {
   const signal = options.signal ? AbortSignal.any([lifetime.signal, options.signal]) : lifetime.signal
+  const { onProgress, stillAuthorized } = options
   const key = 'structs.echo.control.' + session.device.address
   const intent = { ...order }
   return navigator.locks.request(key, { ifAvailable: true }, (lock) => {
     if (!lock) throw new Error('Another order is in progress.')
-    return submit(session.device, session.identity, intent, signal, options.onProgress)
+    return submit(session.device, session.identity, intent, signal, onProgress, stillAuthorized)
   })
+}
+
+// One player command in Accord. No automation or default-hand fallback.
+// Hold both hands' ordinary dispatch locks as well as the single trade slot.
+export async function conductRelay(
+  intent: RelayIntent,
+  signal: AbortSignal,
+  permit: () => boolean,
+): Promise<Receipt> {
+  const choice = Object.freeze({ ...intent })
+  const seller = connected.get(choice.seller)
+  const buyer = connected.get(choice.buyer)
+  if (!seller || !buyer || seller === buyer || seller.device.address === buyer.device.address)
+    throw Error('Two linked hands required.')
+  const current = AbortSignal.any([signal, lifetime.signal, AbortSignal.timeout(60_000)])
+  const check = () =>
+    !current.aborted &&
+    seller === connected.get(choice.seller) &&
+    buyer === connected.get(choice.buyer) &&
+    permit() === true
+  const locks = [
+    'echo.accord.trade',
+    'echo.duty.' + choice.seller,
+    'echo.duty.' + choice.buyer,
+    'structs.echo.control.' + seller.device.address,
+    'structs.echo.control.' + buyer.device.address,
+  ]
+  function acquire(i: number): Promise<Receipt> {
+    if (!check()) throw Error('Trade paused.')
+    if (i === locks.length) return submitRelay(seller!, buyer!, choice, current, check)
+    return navigator.locks.request(locks[i], { ifAvailable: true }, (lock) => {
+      if (!lock) throw Error('Another order is in progress.')
+      return acquire(i + 1)
+    })
+  }
+  return acquire(0)
 }
 
 // The lock also covers the original sender in a different tab. An expired

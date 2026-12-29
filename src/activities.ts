@@ -34,11 +34,17 @@ export function useActivities({ assembly, state, identity, own, save, notify, op
     if (!identity || (playerId === undefined && !own)) return open('identity')
     return run(order, description, playerId ?? state.player.id, undefined, undefined, stay)
   }
-  function execute(order: Order, description: string, id: string, signal: AbortSignal) {
+  function execute(
+    order: Order,
+    description: string,
+    id: string,
+    signal: AbortSignal,
+    stillAuthorized: () => boolean,
+  ) {
     if (!identity || !['move', 'completeRaid'].includes(order.kind)) throw Error('No standing order.')
-    return run(order, description, id, undefined, signal)
+    return run(order, description, id, undefined, signal, false, stillAuthorized)
   }
-  function finish(id: string, structId: string, signal: AbortSignal) {
+  function finish(id: string, structId: string, signal: AbortSignal, stillAuthorized: () => boolean) {
     const owner = state.bodies[id]
     const frame = owner?.structs.find((u) => u.id === structId && !u.built)
     if (
@@ -54,9 +60,23 @@ export function useActivities({ assembly, state, identity, own, save, notify, op
         : (frame.type === 14 || frame.type === 15) && frame.locationId === owner.planetId)
     )
       throw Error('Frame out of reach.')
-    return run({ kind: 'completeBuild', structId }, 'Assembling ' + frame.name, id, undefined, signal)
+    return run(
+      { kind: 'completeBuild', structId },
+      'Assembling ' + frame.name,
+      id,
+      undefined,
+      signal,
+      false,
+      stillAuthorized,
+    )
   }
-  function produce(order: Order, description: string, id: string, signal: AbortSignal) {
+  function produce(
+    order: Order,
+    description: string,
+    id: string,
+    signal: AbortSignal,
+    stillAuthorized: () => boolean,
+  ) {
     const p = state.bodies[id]
     const s = p?.structs.find((unit) => 'structId' in order && unit.id === order.structId)
     if (
@@ -70,9 +90,9 @@ export function useActivities({ assembly, state, identity, own, save, notify, op
       )
     )
       throw Error('This rig is outside the duty.')
-    return run(order, description, id, undefined, signal)
+    return run(order, description, id, undefined, signal, false, stillAuthorized)
   }
-  function care(id: string, step: CareStep, signal: AbortSignal) {
+  function care(id: string, step: CareStep, signal: AbortSignal, stillAuthorized: () => boolean) {
     const p = state.bodies[id]
     if (
       !identity ||
@@ -101,7 +121,15 @@ export function useActivities({ assembly, state, identity, own, save, notify, op
       !home.some((u) => u.type === typeId || (u.ambit === 'land' && u.slot === step.slot))
     ) {
       const label = typeId === 14 ? 'Forming an extractor' : 'Forming a refinery'
-      return run({ kind: 'build', typeId, ambit: 'land', slot: step.slot }, label, id, undefined, signal)
+      return run(
+        { kind: 'build', typeId, ambit: 'land', slot: step.slot },
+        label,
+        id,
+        undefined,
+        signal,
+        false,
+        stillAuthorized,
+      )
     }
     if (
       step.kind === 'rest' &&
@@ -122,7 +150,15 @@ export function useActivities({ assembly, state, identity, own, save, notify, op
           u.draw === 500,
       )
     ) {
-      return run({ kind: 'deactivate', structId: step.structId }, 'Resting a rig', id, undefined, signal)
+      return run(
+        { kind: 'deactivate', structId: step.structId },
+        'Resting a rig',
+        id,
+        undefined,
+        signal,
+        false,
+        stillAuthorized,
+      )
     }
     throw Error('My rig or power changed.')
   }
@@ -133,6 +169,7 @@ export function useActivities({ assembly, state, identity, own, save, notify, op
     background?: Frame,
     automatic?: AbortSignal,
     stay = false,
+    stillAuthorized?: () => boolean,
   ): Promise<{ status: 'busy' | 'pending' | 'confirmed' | 'rejected'; message?: string; height?: number }> {
     automatic?.throwIfAborted()
     if (generation.current !== life) return { status: 'busy' }
@@ -184,6 +221,7 @@ export function useActivities({ assembly, state, identity, own, save, notify, op
     try {
       const options = {
         signal,
+        stillAuthorized,
         onProgress: (attempts: number) => update({ ...job, attempts }),
       }
       let receipt = background

@@ -185,7 +185,10 @@ function setup(extra = {}) {
       './network': { readPlayer: async () => (extra.read ? extra.read(p) : structuredClone(p)) },
       './energy-path': path,
       './last-ore': vow,
-      './collective': { reserveFor: () => extra.pledged || 0 },
+      './collective': {
+        readPledges: () => extra.persisted ?? [],
+        reserveFor: (pledges) => pledges[0]?.watts ?? extra.pledged ?? 0,
+      },
       './orders/protocol': { CHAIN: 'test', lcd: async () => reading(p) },
     },
     {
@@ -283,6 +286,31 @@ test('pledges and patrols take priority, losing a body revokes authority', async
   c.sync(m, produce, [])
   assert.equal(plan().enabled, false)
   assert.deepEqual(sent, [])
+})
+test('the last send check honors both newly stored and still visible pledges, including the booking draw', async () => {
+  for (const booked of [false, true]) {
+    const options = {}
+    const { m, p, c, start, plan } = setup(options)
+    if (booked) activate(p)
+    const checks = []
+    c.sync(
+      m,
+      async (_order, _name, _id, _signal, permits) => {
+        checks.push(permits())
+        options.persisted = [{ watts: 1 }]
+        checks.push(permits())
+        options.persisted = []
+        options.pledged = 1
+        checks.push(permits())
+        return { status: 'rejected' }
+      },
+      [],
+    )
+    start({ reserve: 15 })
+    await flush()
+    assert.deepEqual(checks, [true, false, false])
+    assert.equal(plan().phase, 'stopped')
+  }
 })
 test('stop during evidence gathering or work prevents a late send or follow-up', async () => {
   const read = Promise.withResolvers()

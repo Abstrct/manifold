@@ -106,7 +106,7 @@ function bind(owner: Identity, p: Player, key: Rig, reserve: number): Choice | u
     id,
     until: deadline * 1000,
     score: (online ? 1 : 0) + progress / required,
-    permits(m, body, booking) {
+    permits(m, body, booking, sending) {
       const now = Date.now()
       const clockAge = now - Date.parse(m.state.time)
       const current = m.state.bodies[id]
@@ -123,7 +123,8 @@ function bind(owner: Identity, p: Player, key: Rig, reserve: number): Choice | u
         owners[0].playerId !== id ||
         owners[0].address !== address ||
         owners[0].permissions !== permissions ||
-        m.tasks[id] ||
+        // The final send check runs inside this hand's own exclusive job.
+        (m.tasks[id] && !sending) ||
         fleet?.enabled ||
         fleet?.phase === 'scouting' ||
         m.assembly.frames.some((f) => f.owner.id === id)

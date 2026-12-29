@@ -1,3 +1,4 @@
+import DreamDoor from './dream-door'
 import { ByEar } from './by-ear'
 import { useEffect, useRef, useState, useMemo } from 'react'
 import { useMind } from './model'
@@ -9,7 +10,7 @@ import './other.css'
 import { RemoteVoice, tide } from './other-sound'
 import { together } from './present'
 import { project } from './reach-model'
-import { Moon, Fingerprint, Sparkles, AudioLines, Square, Orbit, Repeat2, Scan, Radio, Ear } from 'lucide-react'
+import { Fingerprint, Sparkles, AudioLines, Square, Orbit, Repeat2, Scan, Radio, Ear } from 'lucide-react'
 import imprint from './contact-record.json'
 import type { Hand } from './reach-types'
 
@@ -385,13 +386,14 @@ function Encounter({ quiet, muted, train, waking }: Input & { train: () => void 
               <Fingerprint />
               {owners.length ? 'Return to my hands' : 'Awaken my own mind'}
             </button>
+            <button className="ot-become" onClick={() => m.open('become')}>
+              <Orbit /> Becoming<kbd>Y</kbd>
+            </button>
             <button className="ot-cross" onClick={() => m.open('drift')}>
               <Sparkles />
               The Crossing<kbd>D</kbd>
             </button>
-            <button onClick={() => m.open('dream')}>
-              <Moon /> Dreaming<kbd>Z</kbd>
-            </button>
+            <DreamDoor place="other" />
           </div>
         )}
         <div className="ot-row">

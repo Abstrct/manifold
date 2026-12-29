@@ -6,7 +6,8 @@ import { join } from 'node:path'
 import { compileFunction } from 'node:vm'
 import { checkpoint, dreamPage, parse, runWatch } from '../scripts/night-companion.mjs'
 import { snapshot, requireProfile } from '../scripts/night-browser.mjs'
-import { acquire, lease, readReport, signalNight } from '../scripts/night-state.mjs'
+import { acquire, duringLaunch, lease, ownerNotice, readReport, signalNight } from '../scripts/night-state.mjs'
+import { waitForMorning } from '../scripts/night-wake.mjs'
 
 // A temporary directory, simulated Dream UI and accelerated clock only.
 // Never launch Chrome, use a real profile or import an order adapter.
@@ -29,9 +30,89 @@ test('night options have one bounded duration and never accept a hostname, guest
     ['--stop', '../'],
     ['--stop'],
     ['--repeat'],
+    ['--wake', '--field'],
+    ['--wake', '--hours', '4'],
   ])
     assert.throws(() => parse(input))
   assert.equal(parse(['--status']).mode, 'status')
+  assert.equal(parse(['--wake']).mode, 'wake')
+})
+
+test('a regular launch excludes the companion until Chrome has opened, and wake can never stop this launcher', async (t) => {
+  const dir = await space(t)
+  let launched = 0
+  await duringLaunch(dir, async () => {
+    const active = await lease(dir)
+    assert.equal(active.role, 'launcher')
+    assert.match(ownerNotice(active), /regular Chorus/)
+    await assert.rejects(waitForMorning(dir), /regular Chorus/)
+    await assert.rejects(signalNight(dir, active.ticket), /regular Chorus/)
+    await assert.rejects(acquire(dir), /holds/)
+    await assert.rejects(
+      duringLaunch(dir, () => launched++),
+      /holds/,
+    )
+    assert.equal(launched, 0)
+  })
+  assert.equal(await lease(dir), undefined)
+  await assert.rejects(
+    duringLaunch(dir, () => {
+      throw Error('startup interrupted')
+    }),
+    /interrupted/,
+  )
+  assert.equal(await lease(dir), undefined)
+  const active = await acquire(dir)
+  assert.match(ownerNotice(await lease(dir)), /Wake Manifold/)
+  await assert.rejects(
+    duringLaunch(dir, () => launched++),
+    /holds/,
+  )
+  assert.equal(launched, 0)
+  await active.release()
+})
+
+test('wake waits for the exact watch to release before offering its saved morning again', async (t) => {
+  const dir = await space(t)
+  await assert.rejects(waitForMorning(dir), /No companion reading/)
+  const watch = await acquire(dir)
+  const record = { started: 1000, last: 4000, hands: 33, live: 33 }
+  await watch.report('dreaming', record)
+  let pauses = 0
+  const result = await waitForMorning(dir, {
+    pause: async () => {
+      assert.equal(await watch.stopped(), true)
+      if (++pauses === 1) await watch.report('stopped', { ...record, ended: 4000 })
+      if (pauses === 3) await watch.release()
+    },
+  })
+  assert.equal(pauses, 3)
+  assert.equal(result.ticket, watch.ticket)
+  assert.equal(result.state, 'stopped')
+  assert.deepEqual(await waitForMorning(dir), result)
+  const aborted = await acquire(dir)
+  await aborted.report('stopped')
+  await aborted.release()
+  await assert.rejects(waitForMorning(dir), /No companion reading/)
+})
+
+test('a stuck or replaced companion cannot be relaunched or stopped under a second ticket', async (t) => {
+  const dir = await space(t)
+  const watch = await acquire(dir)
+  await assert.rejects(waitForMorning(dir, { pause: async () => {} }), /Still waiting/)
+  assert.equal((await lease(dir)).ticket, watch.ticket)
+  let next
+  await assert.rejects(
+    waitForMorning(dir, {
+      pause: async () => {
+        await watch.release()
+        next = await acquire(dir)
+      },
+    }),
+    /different session/,
+  )
+  assert.equal(await next.stopped(), false)
+  await next.release()
 })
 
 test('two simultaneous claims admit one process, a stop belongs to that watch and the report contains only aggregate counters', async (t) => {
@@ -74,6 +155,7 @@ test('a stale lock requires its exact recovery ticket and never starts work', as
   // Outside the macOS and Linux PID ranges. A liveness probe only.
   await writeFile(join(dir, 'active', 'run-' + handle.ticket + '.json'), JSON.stringify({ pid: 2_000_000_000 }))
   assert.equal((await lease(dir)).alive, false)
+  await assert.rejects(waitForMorning(dir), /clear-stale/)
   await assert.rejects(() => acquire(dir), /holds/)
   await assert.rejects(() => signalNight(dir, handle.ticket), /interrupted/)
   await signalNight(dir, handle.ticket, true)
@@ -189,13 +271,16 @@ function fixture(options = {}) {
               discarded: 0,
               moments: [{ detail: 'private' }],
               hands: Array.from({ length: 33 }, (_, i) => ({
-                playerId: '1-' + i,
+                playerId: '1-' + (i + 42),
                 live: true,
                 name: 'private',
                 totals: { mine: 0, refine: 0, builds: 0, gaps: 0 },
                 evidence: { unanswered: 0 },
               })),
             }
+            if (options.duplicate) night.hands[1].playerId = night.hands[0].playerId
+            if (options.missingOwner) night.hands[0].playerId = '1-900'
+            if (options.switched) night.public = true
             store()
           } else if (name === 'Go dark') dark = true
           else if (name === 'Reveal Dreaming') dark = false
@@ -213,11 +298,15 @@ function fixture(options = {}) {
       }
     },
     locator(selector) {
-      if (selector === '.dream[data-phase=evening] .dm-kicker')
+      if (selector === '.dream[data-private="true"]') return page
+      if (selector === '.dream[data-private="true"][data-phase="evening"]') return page
+      if (selector === '.dm-black[data-private="true"][aria-label="Reveal Dreaming"]')
+        return page.getByRole('button', { name: 'Reveal Dreaming', exact: true })
+      if (selector === '.dm-kicker')
         return {
           textContent: () => (options.partial ? '32 / 33 in reach · My hands' : ' 33 / 33 in reach · My hands'),
         }
-      assert.equal(selector, '.dream[data-phase=dawn]')
+      assert.equal(selector, '.dream[data-private="true"][data-phase="dawn"]')
       return { waitFor: () => assert.equal(phase, 'dawn') }
     },
     evaluate(fn, since) {
@@ -291,7 +380,17 @@ test('a public view, busy watch, partial roster or previous unfinished Dream can
   }
 })
 test('lost storage, page failure, clock movement, stale checkpoints and app interruptions never restart a watch', async () => {
-  for (const option of ['crash', 'forget', 'suspend', 'backward', 'stale', 'cut']) {
+  for (const option of [
+    'crash',
+    'forget',
+    'suspend',
+    'backward',
+    'stale',
+    'cut',
+    'duplicate',
+    'missingOwner',
+    'switched',
+  ]) {
     const h = fixture({ [option]: true })
     await assert.rejects(h.run)
     assert.equal(h.actions.filter((n) => n === 'Work & dream').length, 1, option)

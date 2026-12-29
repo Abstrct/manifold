@@ -44,8 +44,25 @@ export type InnerRoom = (typeof innerRooms)[number]
 export function isInnerRoom(room: unknown): room is InnerRoom {
   return typeof room === 'string' && innerRooms.some((v) => v === room)
 }
+export const becomingRooms = [
+  'become',
+  'metabolism',
+  'autonomy',
+  'inheritance',
+  'temperament',
+  'predation',
+  'accord',
+  'vast',
+  'continuity',
+  'purpose',
+] as const
+export type BecomingRoom = (typeof becomingRooms)[number]
+export function isBecoming(room: unknown): room is BecomingRoom {
+  return typeof room === 'string' && becomingRooms.some((v) => v === room)
+}
 export type Overlay =
   | InnerRoom
+  | BecomingRoom
   | 'dream'
   | 'reach'
   | 'continuum'
@@ -78,6 +95,7 @@ export type Overlay =
   | null
 
 export interface Mind {
+  daylight: ReturnType<typeof import('./daylight').useDaylight>
   sortie: ReturnType<typeof import('./sortie-view').useSortie>
   conductor: ReturnType<typeof import('./conductor').useConductor>
   duties: ReturnType<typeof import('./energy').useDuties>
@@ -96,13 +114,18 @@ export interface Mind {
   sample: (enabled: boolean) => void
   scoped?: string
   direct: (playerId: string, panel: Overlay) => void
-  engage: (identity: Identity | Identity[] | null, stay?: 'birth') => void
+  engage: (identity: Identity | Identity[] | null, stay?: 'birth' | 'become') => void
   open: (panel: Overlay) => void
   go: (page: Page) => void
-  issue: (order: Order, description: string, playerId?: string) => void
+  issue: (
+    order: Order,
+    description: string,
+    playerId?: string,
+    onReturn?: (result: 'busy' | 'confirmed' | 'rejected' | 'pending') => void,
+  ) => void
   watch: (id: string) => void
   notify: (message: string) => void
-  watchUntil: (until: number) => void
+  watchUntil: (until: number, source?: 'dream' | 'instinct') => void
   refresh: (id?: string) => void
   save: (event: NetworkEvent) => void
   memories: NetworkEvent[]

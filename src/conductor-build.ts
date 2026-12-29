@@ -5,6 +5,7 @@ export type FinishFrame = (
   id: string,
   structId: string,
   signal: AbortSignal,
+  stillAuthorized: () => boolean,
 ) => Promise<{
   status: 'pending' | 'rejected' | 'confirmed' | 'busy'
   height?: number
@@ -114,17 +115,20 @@ export async function discover(p: Player, f: FrameCheck) {
   if (!result) f.hold = 'opening unclear'
   else Object.assign(f, result)
 }
-export function canFinish(p: Player, f: FrameCheck, permissions: string, buffer: number) {
-  if (!f.ready || p.height < f.ready || !currentFrame(p, f) || f.attempted || f.hold) return false
+export function controlsFrame(p: Player, f: FrameCheck, permissions: string, buffer: number) {
   if (!/^\d{1,20}$/.test(permissions) || !(BigInt(permissions) & (1n << 20n))) return false
   const extra = f.unit.type === 8 ? Math.max(0, 75 - f.unit.draw) : 0
   return (
-    p.powerVerified &&
+    currentFrame(p, f) &&
+    p.powerVerified === true &&
     p.capacity - p.load >= buffer + extra &&
     p.fleetStatus === 'onStation' &&
     p.fleetLocation === p.planetId &&
     !p.visitor
   )
+}
+export function canFinish(p: Player, f: FrameCheck, permissions: string, buffer: number) {
+  return !!f.ready && p.height >= f.ready && !f.attempted && !f.hold && controlsFrame(p, f, permissions, buffer)
 }
 
 export async function verifyFrame(p: Player, f: FrameCheck) {
