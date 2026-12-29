@@ -32,6 +32,16 @@ At 21:20:37 an independent browser held the center of [Inhabit](inhabit.md#hold-
 
 At 390 px two simulated touches held 17 of the 33 hands. Moving the fingertips toward the rim left Vesper and Caelum. Letting go silenced every added voice. A fresh press at the core brought back all 33. No orders or sign-ins were allowed. The [recording](all-of-me.mp3) is from the earlier pass at 21:14. This checked browser touch behavior. It does not measure a physical device’s vibration.
 
+### From an old reading into a living hand
+
+![The stored answer led back to Rain, still at one cut with no ore stored](rain-now.jpg)
+
+At 21:33:31 we used [Rise together](dreaming.md#rise-together) to open the two-hand Dream from before Mist arrived. One hand had earned a cut. Two hands were present for the last reading. We touched Rain in the first layer. At 21:33:54 Rain came forward in Hunger among three hands, still one of three steps, zero ore stored. The new arrival had no place in the old Dream.
+
+At 21:36:45 all 33 hands in a separate short public recording answered together. We touched Umbra. The memory reported 75 W drawn. The present field reported 8,345 W free. The recording could have described a different draw. The living field is always read again.
+
+The Mac refused our request to prevent idle sleep. At 21:41:20 we repeated that failure using the updated launcher binding on a separate public observer. No new Dream started and the old recording kept its exact time. We unchecked the option and began a short listening watch. All 33 public hands were in reach when it ended. Loss of an already established hold was tested separately with an intercepted Mac process. This was not a physical sleep test.
+
 ## A smaller mind
 
 - **15:48–15:51** · Two workers and one new frame allowed. Wren finished an extractor and powered it while Tern worked. At cycle 5,098,218 both hands drew 575 W.

@@ -912,12 +912,13 @@ export class ConductorController {
   private start = (patch: Partial<Limits> = {}) => {
     this.launch({ ...this.options, ...patch })
   }
-  private startDream = (minutes: number, offer?: DreamReach) =>
+  private startDream = (minutes: number, offer?: DreamReach, capUntil?: number) =>
     new Promise<boolean>((accept) => {
       const { workers, reserve } = this.options
       const options = { minutes, reserve, workers: Math.min(2, workers), patrols: 0 }
-      if (offer === undefined) return this.launch(options, accept)
+      if (offer === undefined) return this.launch(options, accept, undefined, undefined, undefined, capUntil)
       if (
+        capUntil !== undefined ||
         !offer ||
         !Array.isArray(offer.recorded) ||
         !safeInt(offer.linked, normalSeats + 1, Number.MAX_SAFE_INTEGER) ||
@@ -986,6 +987,7 @@ export class ConductorController {
     instinct?: InstinctPlan,
     production?: ProductionWatch,
     reach?: DreamReach,
+    capUntil?: number,
   ) {
     if (this.run) return accept?.(false)
     if (
@@ -1013,6 +1015,19 @@ export class ConductorController {
     }
     const ready = instinct ? canInstinct : (m: Source, at: number) => canDream(m, at, !!reach)
     if (accept && !ready(this.m, now)) return accept(false)
+    // Time spent checking the Mac's idle-sleep hold is part of this watch.
+    // The wider rotation already binds its deadline in the recorded offer.
+    if (capUntil !== undefined) {
+      if (
+        !run.dream ||
+        !Number.isSafeInteger(capUntil) ||
+        capUntil > run.until ||
+        capUntil - now <= 30000 ||
+        dreamGap(now, capUntil - options.minutes * 60000)
+      )
+        return accept?.(false)
+      run.until = capUntil
+    }
     if (reach) {
       run.until = reach.until
       if (

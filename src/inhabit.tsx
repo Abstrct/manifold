@@ -17,6 +17,8 @@ import {
 } from 'lucide-react'
 import type { Being } from './being'
 import DreamDoor from './dream-door'
+import { inDaylight } from './rise'
+import { dreamRoots } from './dream-archive'
 import EarGuide from './ear-guide'
 import { senses, type InsideSense, type InsideScene } from './inside'
 import { sceneFor, nearest, stepHand, thought, titles } from './inside-lens'
@@ -178,6 +180,13 @@ export default function Inhabit({ being: b, nursery, quiet, message, toggleSound
   const box = useRef<HTMLDivElement>(null)
   const [[w, height], size] = useState<[number, number]>([0, 0])
   const { look, fix, attention: place } = b
+  useLayoutEffect(() => {
+    const returned = inDaylight(dreamRoots(m), hands.map((v) => v.id))
+    if (returned) {
+      look(returned.sense)
+      fix(returned.id)
+    }
+  }, [])
   const sense = place.sense
   const held = hands.find((h) => h.id === place.id)
   const missing = !!place.id && !held
@@ -231,7 +240,7 @@ export default function Inhabit({ being: b, nursery, quiet, message, toggleSound
     !gliding &&
     !taking &&
     sense === 'whole' &&
-    focus === undefined &&
+    (focus === undefined || (hands.length === 1 && held && held.id === impulse?.id)) &&
     !alert
       ? impulse
       : undefined

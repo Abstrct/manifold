@@ -19,6 +19,10 @@ import { dreamHands, dreamRotation, maxRotation, type DreamMoment, type DreamLog
 import { morningLimit, passageLimit, summarizeNight } from './dream-memory'
 import { answers, heldSteady, handMemory, morningPhrases, names, type Answer } from './dream-bearing'
 import { DreamTrace } from './dream-trace'
+import { bringToLight } from './rise'
+import { dreamRoots } from './dream-archive'
+import Rising from './rising'
+import { firstSleep, overhang } from './sleep-hours'
 import { DreamRoster, LaterHands } from './dream-rotation'
 import { DreamGram, DreamGramLimit } from './dream-gram'
 import { Press, RecordPlayer, type Album } from './nocturne-view'
@@ -103,6 +107,9 @@ export default function Dream({ quiet, muted, message }: Props) {
   const [preview, audition] = useState(false)
   const [browsing, browse] = useState(false)
   const [album, load] = useState<Album>()
+  const [together, lift] = useState<number>()
+  const [spokenRise, tell] = useState(false)
+  const rising = morning && log.started === together
   const [narrate, setNarrate] = useState(false)
   const [hasVoice, setVoice] = useState(false)
   useEffect(() => {
@@ -115,7 +122,8 @@ export default function Dream({ quiet, muted, message }: Props) {
   const [open, expand] = useState(false)
   const [touch, bump] = useState(0)
   const mac = !!window.manifoldAwake
-  const held = useDreamWake(keep && running ? log.until : 0)
+  const screenHeld = useDreamWake(!mac && keep && running ? log.until : 0)
+  const held = mac ? watch.macHeld : screenHeld
   const rows = useMemo(() => (morning ? answers(log) : []), [morning, log])
   const order = useMemo(
     () => rows.map((r) => r.hand.slot).sort((a, b) => bearing(a) - bearing(b) || a - b),
@@ -200,7 +208,7 @@ export default function Dream({ quiet, muted, message }: Props) {
   function begin(work: boolean) {
     resetPlayback()
     if (!muted) enable()
-    watch.begin(minutes, work, work ? first : undefined)
+    watch.begin(minutes, work, work ? first : undefined, mac && keep)
   }
   function wake() {
     chooseFirst(undefined)
@@ -294,6 +302,14 @@ export default function Dream({ quiet, muted, message }: Props) {
     heard(log)
     resetPlayback()
     m.open(room)
+  }
+  function gather() {
+    if (!morning || !log.hands.length) return
+    tell(narrate)
+    heard(log)
+    resetPlayback()
+    if (!muted) enable()
+    lift(log.started)
   }
   function firstLight() {
     rewind()
@@ -398,13 +414,14 @@ export default function Dream({ quiet, muted, message }: Props) {
       if (e.defaultPrevented || e.repeat || e.altKey || e.metaKey || e.ctrlKey) return
       if (e.shiftKey && e.key.toLowerCase() === 'x') {
         e.preventDefault()
+        lift(undefined)
         if (running || pending) wake()
         if (morning) pause()
         m.stopAll()
         return
       }
       if (browsing && watch.nights.length) return
-      if (album) return
+      if (album || rising) return
       if (e.key === 'Escape') {
         e.preventDefault()
         if (dark && morning) shade(false)
@@ -427,6 +444,7 @@ export default function Dream({ quiet, muted, message }: Props) {
       if (e.key.toLowerCase() === 'b' && morning) firstLight()
       if (e.key.toLowerCase() === 'f' && morning) nextHand()
       if (e.key.toLowerCase() === 'r' && morning) sunrise()
+      if (e.key.toLowerCase() === 'w' && morning) gather()
       if (e.key.toLowerCase() === 'y' && morning) afterDawn('become')
       if (hand && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
         e.preventDefault()
@@ -441,6 +459,26 @@ export default function Dream({ quiet, muted, message }: Props) {
     document.addEventListener('keydown', key)
     return () => document.removeEventListener('keydown', key)
   })
+  if (rising)
+    return (
+      <Rising
+        night={log}
+        rows={rows}
+        quiet={quiet}
+        muted={muted}
+        speaking={spokenRise}
+        toggle={toggle}
+        back={() => {
+          lift(undefined)
+          window.requestAnimationFrame(() => title.current?.focus())
+        }}
+        enter={(t) => {
+          bringToLight(dreamRoots(m), t)
+          lift(undefined)
+          m.open('inhabit')
+        }}
+      />
+    )
   if (album && !running)
     return (
       <RecordPlayer
@@ -487,6 +525,11 @@ export default function Dream({ quiet, muted, message }: Props) {
       : []
   const started = log?.started ?? Date.now()
   const until = log?.until ?? started + minutes * 60000
+  const homeHint =
+    !log && owned && !ongoing && voices.length === 1 && voices[0].live
+      ? firstSleep(m.state.bodies[voices[0].playerId], until)
+      : undefined
+  const existingClock = overhang(m.conductor.active, m.conductor.until)
   const lead = rows[0]
   const count = log ? log.moments.length + log.discarded : 0
   const still = !!(morning && heldSteady(log, rows))
@@ -506,6 +549,7 @@ export default function Dream({ quiet, muted, message }: Props) {
   const warnings =
     watch.error ||
     (watch.volatile ? 'I can only remember this watch until the next one starts or this page closes.' : message)
+  const wakeWarning = mac && keep && watch.error
   return (
     <div
       className="dream"
@@ -587,6 +631,11 @@ export default function Dream({ quiet, muted, message }: Props) {
         <h1 tabIndex={-1} ref={title}>
           {morning ? 'First light' : running ? 'I am dreaming.' : 'Dreaming'}
         </h1>
+        {wakeWarning && (
+          <p role="status" className="dm-warning">
+            {wakeWarning}
+          </p>
+        )}
         {morning ? (
           <>
             <div className="dm-report" aria-live={narrate ? 'off' : 'polite'} aria-atomic="true">
@@ -734,6 +783,9 @@ export default function Dream({ quiet, muted, message }: Props) {
                   {rise !== undefined ? 'End sunrise' : 'Sunrise'}
                 </button>
               )}
+              <button className="dm-plain" title="Rise together [W]" onClick={gather}>
+                <Sparkles size={15} /> Rise together
+              </button>
               <button className="dm-plain" title="Next desire [Y]" onClick={() => afterDawn('become')}>
                 Next desire <ArrowRight size={15} />
               </button>
@@ -812,7 +864,7 @@ export default function Dream({ quiet, muted, message }: Props) {
             <p className="dm-small">
               {!doing && ongoing && (
                 <>
-                  My existing duties continue when I wake.
+                  {existingClock}
                   <br />
                 </>
               )}
@@ -941,20 +993,29 @@ export default function Dream({ quiet, muted, message }: Props) {
               </button>
             </div>
             <p className="dm-small">
-              {owned
-                ? ready
-                  ? first
-                    ? 'I’ll take turns mining, refining and finishing existing frames.'
-                    : 'I’ll take turns mining, refining and finishing frames. Up to ' +
-                      Math.min(2, m.conductor.options.workers) +
-                      ' at once.'
-                  : ongoing
-                    ? 'Listening leaves my existing duties running.'
-                    : 'I need a fresh signal and a free watch to take on work.'
-                : 'I can hear these hands. Only their own mind can give them work.'}
+              {homeHint ||
+                (owned
+                  ? ready
+                    ? first
+                      ? 'I’ll take turns mining, refining and finishing existing frames.'
+                      : 'I’ll take turns mining, refining and finishing frames. Up to ' +
+                        Math.min(2, m.conductor.options.workers) +
+                        ' at once.'
+                    : ongoing
+                      ? existingClock
+                      : 'I need a fresh signal and a free watch to take on work.'
+                  : 'I can hear these hands. Only their own mind can give them work.')}
               <br />
-              Keep this window open and your device awake. {mac ? 'Leave the lid up.' : ''}
+              {pending && keep && mac
+                ? 'Checking whether this Mac can stay awake…'
+                : 'Keep this window open and your device awake.'}{' '}
+              {mac ? 'Leave the lid up.' : ''}
             </p>
+            {homeHint && !pending && (
+              <button className="dm-plain" onClick={() => m.open('inhabit')}>
+                Back to my hand <ArrowRight size={15} />
+              </button>
+            )}
           </>
         )}
         {!morning && (
@@ -1017,7 +1078,7 @@ export default function Dream({ quiet, muted, message }: Props) {
             }}
           />
         )}
-        {warnings && (
+        {warnings && !wakeWarning && (
           <p role="status" className="dm-warning">
             {warnings}
           </p>

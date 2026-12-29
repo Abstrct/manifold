@@ -480,3 +480,45 @@ test('First light gathers a supply shift, replays a single hand on demand and pr
   assert.deepEqual(await getLog(p), raw)
   assert.deepEqual(errors, [])
 })
+
+test('Rise together keeps silence legible, rejoins 33 at once and follows a chosen hand into the present', async (t) => {
+  const { visit, errors } = await room(t)
+  const p = await visit()
+  await button(p, 'Listen only').tap()
+  await button(p, 'Wake now').click()
+  await button(p, 'Rise together').click()
+  const region = p.getByRole('region', { name: 'Rise together' })
+  await region.waitFor()
+  const saved = await getLog(p)
+  await p.keyboard.press('1')
+  assert.match(await region.innerText(), /No step/)
+  await p.keyboard.press('2')
+  assert.match(await region.innerText(), /No recorded visit/)
+  await p.keyboard.press('4')
+  assert.match(await region.innerText(), /33 of 33 in reach at the end/)
+  await p.keyboard.press('ArrowDown')
+  await button(p, 'Feel this hand now').waitFor()
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+    [700, 350],
+    [1440, 920],
+  ]) {
+    await p.setViewportSize({ width, height })
+    assert.equal(await region.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), true)
+  }
+  await p.keyboard.press('f')
+  assert.equal(await button(p, 'Feel this hand now').isVisible(), false)
+  await p.keyboard.press('Escape')
+  await p.keyboard.press('Escape')
+  await p.keyboard.press('Escape')
+  await button(p, 'Rise together').waitFor()
+  await p.keyboard.press('w')
+  await p.keyboard.press('4')
+  await button(p, 'Next remembered hand').tap()
+  await button(p, 'Feel this hand now').tap()
+  await p.locator('.inc-name').waitFor()
+  assert.equal(await button(p, 'Listen only').count(), 0)
+  assert.deepEqual(await getLog(p), saved)
+  assert.deepEqual(errors, [])
+})

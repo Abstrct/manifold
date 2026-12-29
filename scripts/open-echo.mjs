@@ -12,6 +12,108 @@ import { duringLaunch, lease, NightError, ownerNotice } from './night-state.mjs'
 const root = join(homedir(), 'Library', 'Application Support', 'Structs Echo')
 const night = join(root, 'Night')
 const origin = 'http://127.0.0.1:5173'
+
+// A spawned caffeinate can report a denied assertion and exit a few
+// milliseconds later. Give it a startup interval, then follow that exact
+// child for the whole grant. Never retry a lost assertion on our own.
+export async function installMacAwake(
+  page,
+  ctx,
+  { launch = spawn, now = Date.now, later = setTimeout, cancel = clearTimeout, warn = console.warn } = {},
+) {
+  let current
+  function local(frame) {
+    try {
+      return frame === page.mainFrame() && new URL(frame.url()).origin === origin
+    } catch {
+      return false
+    }
+  }
+  const alive = (child) => child.exitCode === null && child.signalCode === null && !child.killed
+  function end(hold, failure = false) {
+    if (!hold || current !== hold) return
+    current = undefined
+    cancel(hold.limit)
+    cancel(hold.startup)
+    cancel(hold.grace)
+    if (alive(hold.child)) hold.child.kill()
+    hold.resolve(false)
+    if (!failure) return
+    warn(
+      'I couldn’t keep this Mac awake. Check Dreaming. For a watch only while awake, uncheck Keep Mac awake and choose again.',
+    )
+    if (hold.accepted && local(page.mainFrame())) {
+      void page
+        .evaluate(
+          ({ ticket, until }) => {
+            if (location.origin === 'http://127.0.0.1:5173')
+              window.dispatchEvent(new CustomEvent('manifold-awake-lost', { detail: { ticket, until } }))
+          },
+          { ticket: hold.ticket, until: hold.until },
+        )
+        .catch(() => {})
+    }
+  }
+  const release = () => end(current)
+  page.on('framenavigated', (frame) => {
+    if (frame === page.mainFrame()) end(current, local(frame))
+  })
+  page.on('close', release)
+  page.on('crash', release)
+  ctx.on('close', release)
+  await page.exposeBinding('manifoldAwake', async ({ frame }, until, ticket = 0, check = false) => {
+    if (!local(frame) || !Number.isSafeInteger(ticket) || ticket < 0 || typeof check !== 'boolean') return false
+    if (until === 0) {
+      if (check || (current && current.ticket !== ticket)) return false
+      release()
+      return true
+    }
+    if (!Number.isSafeInteger(until)) return false
+    const start = now()
+    const length = until - start
+    if (length <= 0 || length > 43_200_000) return false
+    if (current) {
+      if (current.until !== until || current.ticket !== ticket) return false
+      return check ? current.accepted && alive(current.child) : current.ready
+    }
+    if (check) return false
+    let child
+    try {
+      child = launch(
+        '/usr/bin/caffeinate',
+        ['-i', '-t', String(Math.ceil(length / 1000)), '-w', String(process.pid)],
+        {
+          stdio: ['ignore', 'ignore', 'pipe'],
+        },
+      )
+    } catch {
+      return false
+    }
+    const hold = (current = { child, until, ticket, accepted: false })
+    hold.ready = new Promise((resolve) => {
+      hold.resolve = resolve
+    })
+    const failed = () => end(hold, now() < until)
+    hold.limit = later(() => end(hold), length)
+    hold.startup = later(failed, 5000)
+    child.once('spawn', () => {
+      if (hold !== current) return
+      hold.grace = later(() => {
+        if (hold !== current) return
+        if (!alive(child) || now() < start || now() >= until) return failed()
+        cancel(hold.startup)
+        hold.accepted = true
+        hold.resolve(true)
+      }, 600)
+    })
+    child.stderr?.once('data', failed)
+    child.stderr?.once('error', failed)
+    child.once('error', failed)
+    child.once('exit', failed)
+    return hold.ready
+  })
+}
+
 export async function openManifold(beforeLoad, room = 'awaken', peer = false, headless = peer) {
   const profile = join(root, peer ? 'Iris' : 'Chorus')
   if (!peer) {
@@ -106,40 +208,7 @@ export async function openManifold(beforeLoad, room = 'awaken', peer = false, he
       return route.fulfill({ body: data, contentType })
     })
     const page = ctx.pages()[0] || (await ctx.newPage())
-    if (!peer && process.platform === 'darwin') {
-      // Keep idle sleep from interrupting an explicitly requested watch. The display
-      // can still sleep. A crashed tab or a closed launcher also ends the assertion.
-      let hold
-      function release() {
-        hold?.kill()
-        hold = undefined
-      }
-      page.on('framenavigated', (frame) => {
-        if (frame === page.mainFrame()) release()
-      })
-      page.on('close', release)
-      page.on('crash', release)
-      ctx.on('close', release)
-      await page.exposeBinding('manifoldAwake', async ({ frame }, until) => {
-        if (frame !== page.mainFrame() || new URL(frame.url()).origin !== origin) return false
-        if (until === 0) {
-          release()
-          return true
-        }
-        const seconds = Math.ceil((until - Date.now()) / 1000)
-        if (!Number.isSafeInteger(until) || seconds <= 0 || seconds > 43200) return false
-        release()
-        const child = (hold = spawn(
-          '/usr/bin/caffeinate',
-          ['-i', '-t', String(seconds), '-w', String(process.pid)],
-          { stdio: 'ignore' },
-        ))
-        return new Promise((resolve) => {
-          child.once('spawn', () => resolve(hold === child))
-          child.once('error', () => resolve(false))
-        })
-      })
-    }
+    if (!peer && process.platform === 'darwin') await installMacAwake(page, ctx)
     await beforeLoad?.(page)
     await page.goto(origin + '/#' + entrance(room), {
       waitUntil: 'domcontentloaded',

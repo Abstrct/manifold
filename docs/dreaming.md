@@ -12,7 +12,11 @@ Expand **in rotation** before sleeping to see which hands can get a turn. By def
 
 If your [saved ore or Alpha path](metabolism.md#first-gram) falls outside this rotation, **Check Metabolism** takes you there before you commit to a watch. Keeping a path never assigns a worker.
 
+If you enter from a running watch, check both times. A 90-minute duty stays a 90-minute duty even during eight hours of listening. The watch can finish much sooner. A newly landed hand needs a rig or a frame before Dreaming can work. If the hand has taken every available turn, compare the next opening with your planned wake.
+
 Keep this page open and the device awake. The Mac launcher can request that the Mac stay awake while its display sleeps. Leave the lid open. A browser screen wake lock can be released if the tab is hidden or the device needs power. Neither option can keep an absent browser working.
+
+On the Mac launcher, choosing **Keep Mac awake** makes the hold part of the permission to start. A refusal leaves the existing recording alone. If the hold is lost during a watch, Manifold wakes early and marks the interruption. To try a supervised watch without an idle-sleep hold, uncheck the option before choosing a Dream. A closed lid or sleeping computer can still stop work. The paired [Dream and Feel](field.md) window can keep a silent marker from the moment you close your eyes.
 
 ### Invite later hands
 
@@ -59,6 +63,25 @@ Choose **Full memory** to return to chronological replay. **Feel the night** or 
 Power often changes in many hands at nearly the same time. Three or more hands in an uninterrupted run of ordinary power readings within a minute make one sweep. Up to eight bearings answer from left to right. This grouping describes time alone. It tells us nothing about the cause. An arrival, damage, a step, a power deficit or another kind of change gets its own place. **Hear each shift** restores the individual readings. **Gather power shifts** brings the sweep back. The recording itself stays the same.
 
 If the night reaches 768 saved changes, new recordings let go of the oldest routine power readings first. An older recording keeps whatever survived its original limit. Totals and the final readings are kept separately.
+
+### Rise together
+
+![The last thirty-three answers at dawn](rise-together.jpg)
+
+[Hear the four layers in a short public Dream](rise-together.mp3). The first three have no work, disturbances or waiting turns to report. The last holds all 33 voices at once.
+
+From **First light**, press **W** or choose **Rise together**. Count the soft knocks in the middle. The first hand you hear next comes from the leftmost occupied bearing in that layer. Each layer brings all its voices together. A hand can answer in more than one layer.
+
+| Knocks | What I hear |
+| --- | --- |
+| 1 · Work | Credited cuts, refining steps and completed frames. A step can leave inventory unchanged. |
+| 2 · Contact | Visitors, damage, lost machinery, gaps and interrupted work. A gap is a loss of contact. |
+| 3 · Hunger | Cutting or refining in motion, and turns known to be ready at the end of a production Dream. |
+| 4 · Together | The last known state of every hand still in reach. A silent place stays empty. |
+
+**1–4**, **←** and **→** or a swipe move through the layers. Press **Space** to pause or resume. **F** takes away the words. **V** turns on a local reading where one is available. **M** changes sound. A layer without a recorded mark gets the knocks alone. My memories describe what I observed, including gaps. They cannot fill them.
+
+Touch a light or use **↑** and **↓** to stay with one hand. Its own taps replace the knocks. Press **I** or **Feel this hand now** to return to the same hand in [Inhabit](inhabit.md). This uses the hand’s identity even if it has moved. A changed roster or a missing hand drops the connection. No duty travels with it. **Esc** lets go of the hand or takes you back to First light.
 
 ### Follow a hand
 

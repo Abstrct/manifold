@@ -17,30 +17,73 @@ import {
 
 declare global {
   interface Window {
-    manifoldAwake?: (until: number) => Promise<boolean>
+    manifoldAwake?: (until: number, ticket: number, check?: boolean) => Promise<boolean>
   }
 }
 
-// The launcher can let the display turn off. A normal browser can only request
-// a screen wake lock, which may be released when visibility or power changes.
+let nextHold = 0
+
+// Bind one optional hold to one Dream. A probe checks the original child
+// without renewing it. It covers a dropped notification while the display sleeps.
+function macHold(mac: NonNullable<Window['manifoldAwake']>, until: number, lost: () => void) {
+  const ticket = ++nextHold
+  let closed = false,
+    pulse = 0
+  const signal = (event: Event) => {
+    const detail = (event as CustomEvent).detail
+    if (!closed && detail?.ticket === ticket && detail?.until === until && Date.now() < until) lost()
+  }
+  window.addEventListener('manifold-awake-lost', signal)
+  async function request(check: boolean) {
+    let timer = 0
+    try {
+      const timeout = new Promise<boolean>((done) => {
+        timer = window.setTimeout(() => done(false), 6000)
+      })
+      return (await Promise.race([mac(until, ticket, check), timeout])) === true
+    } catch {
+      return false
+    } finally {
+      window.clearTimeout(timer)
+    }
+  }
+  return {
+    async ready() {
+      if (!(await request(false)) || closed) return false
+      pulse = window.setInterval(async () => {
+        if (closed || Date.now() >= until) return
+        if (!(await request(true)) && !closed && Date.now() < until) lost()
+      }, 15000)
+      return true
+    },
+    async release() {
+      if (closed) return
+      closed = true
+      window.removeEventListener('manifold-awake-lost', signal)
+      window.clearInterval(pulse)
+      try {
+        await mac(0, ticket)
+      } catch {
+        // An exited launcher cannot prolong the Mac hold.
+      }
+    },
+  }
+}
+
+// A normal browser can only request a screen wake lock, which may be
+// released when visibility or power changes. Mac holds are checked at entry.
 export function useDreamWake(until: number) {
   const [held, setHeld] = useState(false)
   useEffect(() => {
     setHeld(false)
-    if (!until) return
+    if (!until || window.manifoldAwake) return
     let done = false,
       waiting = false,
       sentinel: WakeLockSentinel | undefined
-    const mac = window.manifoldAwake
     async function acquire() {
-      if (done || waiting || sentinel || Date.now() >= until || (!mac && document.hidden)) return
+      if (done || waiting || sentinel || Date.now() >= until || document.hidden) return
       waiting = true
       try {
-        if (mac) {
-          const accepted = await mac(until)
-          if (!done) setHeld(accepted)
-          return
-        }
         const lock = await navigator.wakeLock.request('screen')
         if (done) return void lock.release().catch(() => {})
         sentinel = lock
@@ -62,12 +105,11 @@ export function useDreamWake(until: number) {
       }
     }
     void acquire()
-    if (!mac) document.addEventListener('visibilitychange', acquire)
+    document.addEventListener('visibilitychange', acquire)
     return () => {
       done = true
       document.removeEventListener('visibilitychange', acquire)
       void sentinel?.release().catch(() => {})
-      if (mac) void mac(0).catch(() => {})
     }
   }, [until])
   return held
@@ -84,6 +126,8 @@ export function useDreamWatch() {
   const saved = nights[0]
   const [log, setLog] = useState<DreamLog | null>(null)
   const [pending, setPending] = useState(false)
+  const [macHeld, setMacHeld] = useState(false)
+  const hold = useRef<ReturnType<typeof macHold> | null>(null)
   const [error, report] = useState('')
   const [volatile, setVolatile] = useState(false)
   const [status, setStatus] = useState(emptyReturn)
@@ -190,6 +234,9 @@ export function useDreamWatch() {
   function finish(broken = false, displaced = false) {
     generation.current++
     setPending(false)
+    void hold.current?.release()
+    hold.current = null
+    setMacHeld(false)
     const before = active.current
     active.current = null
     const mind = latest.current
@@ -290,7 +337,7 @@ export function useDreamWatch() {
     if (running) readField()
   }, [running, tasks, m.memories, m.chronicle.records[0]?.id, m.state.height, m.conductor.dreaming])
 
-  function begin(minutes: number, work: boolean, first?: string) {
+  function begin(minutes: number, work: boolean, first?: string, keepMac = false) {
     if (
       !id ||
       pending ||
@@ -326,6 +373,25 @@ export function useDreamWatch() {
     }
     async function enter() {
       if (token !== generation.current) return
+      if (keepMac) {
+        const denied =
+          'I couldn’t keep this Mac awake. No Dream began. Uncheck Keep Mac awake and start again to dream only while this Mac is awake.'
+        if (!window.manifoldAwake) return fail(denied)
+        const request = macHold(window.manifoldAwake, until, () => {
+          fail(
+            !active.current
+              ? denied
+              : work
+                ? 'I lost the hold on this Mac. This Dream ended early. Orders already sent may still finish.'
+                : 'I lost the hold on this Mac. Listening ended early. Existing duties are unchanged.',
+          )
+        })
+        hold.current = request
+        const awake = await request.ready()
+        if (token !== generation.current) return
+        if (!awake) return fail(denied)
+        setMacHeld(true)
+      }
       const initial = wide ?? beginDream(latest.current, now, until, work)
       if (!initial.hands.length || Date.now() >= until || Date.now() - now > DREAM_GAP_MS)
         return fail('I lost the signal. Wait for a hand to answer.')
@@ -388,7 +454,7 @@ export function useDreamWatch() {
         }
         requested.current = true
         const controller = latest.current.conductor
-        const granted = await (offer ? controller.startDream(minutes, offer) : controller.startDream(minutes))
+        const granted = await controller.startDream(minutes, offer, keepMac && !offer ? until : undefined)
         if (token !== generation.current) return
         if (failedSave) {
           setVolatile(!!unsaved.current)
@@ -422,6 +488,7 @@ export function useDreamWatch() {
     log: id ? log : null,
     running: !!id && running,
     pending,
+    macHeld,
     error,
     begin,
     finish,
