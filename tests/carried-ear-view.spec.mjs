@@ -91,8 +91,9 @@ window.show()
 const mocks = {
   'conductor.ts':
     'export const canInstinct=m=>!!m.proposable,productionLimit=()=>2,projectInstinct=m=>m.conductor.rows',
-  'orders/protocol.ts': "export const CHAIN='trial'",
-  'will.ts': 'export const embody=()=>({plan:{frames:0}}),maxHands=128,purposes={},vocation={}',
+  'orders/protocol.ts': "export const CHAIN='trial',LCD='https://no-requests.test'",
+  'will.ts':
+    "export const embody=()=>({plan:{frames:0}}),maxHands=128,purposes={},vocation={},callings=['mine','refine','guard','hunt','explore']",
   'metabolism-model.ts': 'export const predict=()=>undefined',
   'first-reach.tsx': 'export function useFirstReach(){}',
   'second-name.tsx': 'export default function Name(){return null}',
