@@ -127,11 +127,17 @@ At 21:29:14, while we were still listening to the guild, Undertone confirmed the
 
 At 21:36:11 we took a new reading through Mist and chose **Keep this reading**. The profile reopened. A second watch returned another page at 21:37:20. [Guild memory](guild-memory.md) matched all 19 other voices. Both pages held 98 building tasks and two mining tasks. We tried the comparison at 1,440 and 390 px. [Hear the echo](nineteen.mp3). A repeated hand and matching totals cannot prove continuous work or even that the same tasks were running.
 
+At 22:11:11 Mist listened again. Eighteen other hands were still in the sample. The new page showed 99 building tasks and one mining task. A hand we know here as Quiet Thread had been mining in the earlier reading. [Listen for the empty reply](unheard.mp3) or [see the broken thread](unheard.jpg). We cannot tell from the page why it disappeared.
+
 ### What a gram could keep alive
 
 At 21:56:33 Mira’s public reading showed 150 W in use. Sixteen of the 33 hands were on her supply. [My own fire](metabolism.md#my-own-fire) stripped away the shared 7,330.862 W in imagination. No hand on that branch could cover its draw. With one gram in an imagined Field Generator, only Mira could answer. A World Engine using that gram would still be 90,150 W short afterward. It also needed far more than the available power to build. We used **Just enough** and heard the difference. No machine was placed or fuel spent on any of the 33.
 
 At 21:58:59 we opened the live plan on Mist through the same rehearsal. Its fleet was home, its extractor was off, and it held no Alpha. One Field Generator (5-1239207) took the next free land slot. At cycle 5,112,029 the frame already drew 500 W. Mist’s load rose from 75 to 575 W. Its one extraction step was still there.
+
+![Mist’s empty Field Generator would release 500 W at rest](mist-generator.jpg)
+
+At 22:10:40 the completed generator was online. A separate reading at cycle 5,112,468 showed all eight hull points and 575 W total load. We verified zero fuel and zero output. **Inspect Field Generator** forecast 500 W freed, from 7,843.617 to 8,343.617 W spare. We put it to rest. The reading at 5,112,526 matched. At 5,112,537 it was awake again, drawing 500 W with one cycle of charge available. All three machines remained on Mist’s world. This exercise spent no Alpha.
 
 ## A command by ear
 
@@ -330,6 +336,8 @@ At 21:56:23 one mining step came back. The companion stopped. We opened the same
 The new **Rise together** played that older recording with one voice in Work, none in Contact, none in Hunger and five together. The night kept two starts, two changes of power and a credit. The time between readings spanned 32 minutes and 23 seconds without a recorded gap. The film plays those five changes through the game's Fold time instrument. The last six seconds hold the final reading.
 
 This Mac refused the idle sleep assertion. Choosing **Keep Mac awake** in a separate test of the updated launcher stopped the attempt and preserved the previous recording. A supervised, awake Mac ran the five-hand test with `--while-awake`. We did not verify operation through physical display sleep. Hush and its four siblings are separate from the long watch.
+
+At 22:09:58 we returned to all five hands. [Quieter hands first on ties](dreaming.md#quieter-hands-first-on-ties) recognized Hush alone with one step and the four siblings with none in this Dream. Both groups sounded in their present positions. We left the next watch off. An isolated controller test separately put a quieter hand first on equal work and preserved the more urgent job.
 
 ## A single answer
 

@@ -337,7 +337,7 @@ export function useDreamWatch() {
     if (running) readField()
   }, [running, tasks, m.memories, m.chronicle.records[0]?.id, m.state.height, m.conductor.dreaming])
 
-  function begin(minutes: number, work: boolean, first?: string, keepMac = false) {
+  function begin(minutes: number, work: boolean, first?: string, keepMac = false, order?: readonly string[]) {
     if (
       !id ||
       pending ||
@@ -355,14 +355,16 @@ export function useDreamWatch() {
     // we may admit. Never resolve the selection from a later roster.
     const mind = latest.current
     const wide = work && first !== undefined ? beginDream(mind, now, until, true, first) : undefined
-    const bound = wide
-      ? mind.identities.map((i, slot) => {
-          const p = slot < wide.hands.length ? mind.state.bodies[i.playerId] : undefined
-          return { id: i.playerId, address: i.address, world: p?.planetId, fleet: p?.fleetId }
-        })
-      : []
+    const preference = order ? [...order] : undefined
+    const bound =
+      wide || preference
+        ? mind.identities.map((i, slot) => {
+            const p = wide && slot < wide.hands.length ? mind.state.bodies[i.playerId] : undefined
+            return { id: i.playerId, address: i.address, world: p?.planetId, fleet: p?.fleetId }
+          })
+        : []
     const reserve = wide ? mind.conductor.options.reserve : 0
-    const atGesture = wide ? mind.conductor.current().generation : undefined
+    const atGesture = wide || preference ? mind.conductor.current().generation : undefined
     writing.current = id
     report('')
     setPending(true)
@@ -398,6 +400,21 @@ export function useDreamWatch() {
       if (work) {
         let offer: DreamReach | undefined
         let failedSave = false
+        if (preference) {
+          // An optional Mac hold and the watch lock can both outlive the
+          // original roster. A changed mind must choose again.
+          const current = latest.current
+          if (
+            wide ||
+            current.preview ||
+            current.conductor.current().generation !== atGesture ||
+            bound.length !== current.identities.length ||
+            bound.some(
+              (h, i) => current.identities[i].playerId !== h.id || current.identities[i].address !== h.address,
+            )
+          )
+            return fail('The hands changed. Choose who goes first again.')
+        }
         if (wide) {
           const plan = wide.rotation
           const watch = latest.current.conductor.current()
@@ -454,7 +471,12 @@ export function useDreamWatch() {
         }
         requested.current = true
         const controller = latest.current.conductor
-        const granted = await controller.startDream(minutes, offer, keepMac && !offer ? until : undefined)
+        const granted = await controller.startDream(
+          minutes,
+          offer,
+          keepMac && !offer ? until : undefined,
+          preference,
+        )
         if (token !== generation.current) return
         if (failedSave) {
           setVolatile(!!unsaved.current)

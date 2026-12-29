@@ -26,7 +26,7 @@ Choosing a purpose beside the portrait shapes a future Instinct watch. A promise
 
 - **Breath** offers the reserve control in [Chorus](https://manifold.you/#chorus). Work & dream inherits the Chorus reserve. Check it after a current watch ends. Even a 500 W reserve cannot prevent another change in supply or draw.
 - **Heat** looks for a fresh reading of a stocked refinery with an opening. Review that hand’s production duty or follow the ore in [Metabolism](metabolism.md).
-- **Company** looks among hands with current openings. If one hand earned every step in your last Dream, look for another. The suggestion favors fewer remembered production marks in the past seven days. Gaps can make a busy hand seem quiet.
+- **Company** looks among hands with current openings. If one hand earned every step in your last Dream, look for another. The suggestion favors fewer remembered production marks in the past seven days. Gaps can make a busy hand seem quiet. In Dreaming, [Quieter hands first on ties](dreaming.md#quieter-hands-first-on-ties) can apply this preference to equal production turns for one watch. It uses comparable Dreams only.
 
 Opening a duty only brings you to its controls. You choose whether to give the order. In [Dream](dreaming.md), choose **Listen only** to follow work already in motion, or **Work & dream** to begin a watch. Keep this window open and the device awake. When you wake, the Purpose link in Desire carries the latest answer.
 

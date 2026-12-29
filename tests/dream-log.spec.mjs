@@ -752,3 +752,101 @@ test('a refused expanded checkpoint preserves older history and never overwrites
   assert.equal(saveNight(owner, current), false)
   assert.equal(readNights(m)[0].ended, 10000)
 })
+
+const { quietOrder } = load('dream-quiet', perception, recorder)
+test('a Dream inherits only observed production steps by hand from three recent complete watches', () => {
+  const m = largeMind(4)
+  const ids = m.identities.map((i) => i.playerId)
+  const night = (at, i, key) => {
+    const log = endDream(observeDream(beginDream(m, at, 100000, true), m, at + 200), at + 201)
+    const hand = log.hands.find((h) => h.playerId === ids[i])
+    hand.totals[key] = 1
+    hand.totals.starts = 5
+    hand.totals.ore = 2
+    hand.totals.alpha = 1
+    hand.name = 'a former name'
+    log.hands.reverse()
+    return log
+  }
+  const first = night(1000, 1, 'mine')
+  const second = night(2000, 2, 'refine')
+  const third = night(3000, 1, 'refine')
+  const latest = night(4000, 1, 'mine')
+  const answer = quietOrder(ids, [second, third, first, latest, third], 5000)
+  assert.equal(answer.nights, 3)
+  assert.deepEqual(answer.order, [ids[0], ids[3], ids[2], ids[1]])
+  assert.deepEqual(answer.low, { value: 0, ids: [ids[0], ids[3]] })
+  assert.deepEqual(answer.high, { value: 2, ids: [ids[1]] })
+  const swapped = quietOrder([...ids].reverse(), [second, third, latest], 5000)
+  assert.deepEqual(swapped.order, [ids[3], ids[0], ids[2], ids[1]])
+  assert.notEqual(swapped.key, answer.key)
+  delete first.rotation
+  first.hands.forEach((h) => delete h.evidence)
+  assert.equal(quietOrder(ids, [first], 5000).high.value, 1)
+  assert.equal(quietOrder(ids, [night(1000, 0, 'starts')], 5000), undefined)
+})
+test('no tie lesson from missing voices, old gaps, public watches, changed or wider rosters', () => {
+  const m = largeMind(33)
+  const ids = m.identities.map((i) => i.playerId)
+  const n = endDream(observeDream(start(m), m, 2000), 2100)
+  n.hands[0].totals.mine = 1
+  assert.ok(quietOrder(ids, [n], 3000))
+  for (const patch of [
+    (v) => {
+      v.ended = undefined
+    },
+    (v) => {
+      v.working = false
+    },
+    (v) => {
+      v.public = true
+    },
+    (v) => {
+      v.interrupted = true
+    },
+    (v) => {
+      v.suspensions++
+    },
+    (v) => {
+      v.hands[2].live = false
+    },
+    (v) => {
+      v.hands[2].totals.gaps++
+    },
+    (v) => {
+      v.hands[3].evidence.first++
+    },
+    (v) => {
+      v.hands[2].totals.refine = NaN
+    },
+    (v) => {
+      v.hands[1].totals.mine = -2
+    },
+    (v) => {
+      v.rotation.slots.pop()
+    },
+    (v) => {
+      v.rotation.linked++
+    },
+    (v) => {
+      v.hands[0] = v.hands[1]
+    },
+    (v) => {
+      v.hands.forEach((h) => (h.totals.mine = 1))
+    },
+  ]) {
+    const altered = structuredClone(n)
+    patch(altered)
+    assert.equal(quietOrder(ids, [altered], 3000), undefined, String(patch))
+  }
+  for (const other of [
+    ids.slice(1),
+    ids.slice(0, 1),
+    [...ids, '1-91'],
+    [...ids.slice(1), '1-31'],
+    [...ids.slice(1), ids[1]],
+  ])
+    assert.equal(quietOrder(other, [n], 3000), undefined)
+  assert.equal(quietOrder(ids, [n], 2101 + 7 * 86400000), undefined)
+  assert.equal(quietOrder(ids, [n], 2099), undefined)
+})

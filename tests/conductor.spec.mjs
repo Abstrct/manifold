@@ -2077,6 +2077,240 @@ function widerDream({ m, c }, patch = {}) {
   }
 }
 
+test('a standard Dream freezes its full tie order at the gesture and lets every fresh hand rotate first', async () => {
+  const h = harness(35)
+  const { c, m, jobLog, bodies } = h
+  const seats = bodies.slice(0, 33).map((p) => p.id)
+  const order = seats.slice().reverse()
+  const until = Clock.now + 60 * 60000 - 1000
+  const original = environment.navigator.locks.request
+  const wait = Promise.withResolvers()
+  try {
+    environment.navigator.locks.request = async (_name, _options, fn) => fn(await wait.promise)
+    const pending = c.view().startDream(60, undefined, until, order)
+    order.reverse()
+    wait.resolve({})
+    assert.equal(await pending, true)
+  } finally {
+    environment.navigator.locks.request = original
+  }
+  assert.deepEqual(
+    jobLog.map((j) => j.id),
+    ['1-33', '1-32'],
+  )
+  assert.deepEqual(
+    c.view().rows.map((r) => r.id),
+    seats,
+  )
+  assert.deepEqual(
+    m.identities.slice(0, 33).map((i) => i.playerId),
+    seats,
+  )
+  assert.equal(c.view().until, until)
+  // Let the first pair reopen with better progress. They must still wait
+  // behind unworked peers in the same urgency band.
+  h.credit()
+  for (const p of bodies.slice(31, 33)) {
+    p.deadline += 86400
+    p.mine.solvedToday = false
+    p.mine.progress = 2
+  }
+  for (let i = 0; i < 16; i++) {
+    h.advance()
+    if (i < 15) h.credit()
+  }
+  assert.deepEqual(
+    jobLog.map((j) => j.id),
+    [...seats.slice().reverse(), '1-33'],
+  )
+  assert.ok(jobLog.every((j) => j.workers === 2 && j.reserve === 25 && j.windows === 1 && j.until === until))
+  assert.deepEqual(h.fleetLog, [])
+  const last = jobLog.at(-1)
+  assert.equal(last.permits(m, bodies[32]), true)
+  c.view().stopDream()
+  assert.equal(last.permits(m, bodies[32]), false)
+  assert.equal(h.stops.length, 2)
+  for (const p of bodies) {
+    p.deadline += 86400
+    p.mine.solvedToday = false
+    p.mine.progress = 0
+  }
+  for (const [begin, expected] of [
+    [() => c.view().startDream(60), ['1-1', '1-2']],
+    [() => c.view().start({ patrols: 0 }), ['1-1', '1-2']],
+    [() => c.view().startInstinct(watch), ['1-1', '1-2']],
+    [() => c.view().startDream(480, widerDream(h)), ['1-34', '1-35']],
+  ]) {
+    const from = jobLog.length
+    await begin()
+    assert.deepEqual(
+      jobLog.slice(from).map((j) => j.id),
+      expected,
+    )
+    c.view().stop()
+  }
+})
+
+test('a two-hand Dream tie passes one worker between booked rigs and waking revokes a delayed send', async () => {
+  for (const wake of [true, false]) {
+    const gate = Promise.withResolvers()
+    const h = coupled(2, { booked: true, ore: 0, beforeSend: () => gate.promise })
+    h.c.view().configure({ workers: 1 })
+    assert.equal(await h.c.view().startDream(60, undefined, undefined, ['1-2', '1-1']), true)
+    await flush()
+    assert.deepEqual(
+      h.requests.map((r) => r.id),
+      ['1-2'],
+    )
+    if (wake) h.c.view().stopDream()
+    gate.resolve()
+    await flush()
+    await h.advance()
+    await h.advance()
+    assert.deepEqual(
+      h.sends.map((r) => r.id),
+      wake ? [] : ['1-2', '1-1'],
+    )
+    h.c.view().stopDream()
+    assert.equal(h.m.duties.active, 0)
+  }
+})
+
+test('a Dream tie never overrides refineries, bookings, score, control or the reserve', async () => {
+  const { m, bodies, c, jobLog, credit, advance } = harness(8)
+  const order = bodies.map((p) => p.id).reverse()
+  bodies[0].ore = 1
+  bodies[1].mine.online = bodies[1].structs[1].online = true
+  bodies[1].load += 500
+  bodies[2].mine.progress = 1
+  bodies[5].capacity--
+  bodies[6].visitor = '9-111'
+  m.identities[7].permissions = '0'
+  assert.equal(await c.view().startDream(60, undefined, undefined, order), true)
+  credit()
+  advance()
+  assert.deepEqual(
+    jobLog.map((j) => [j.id, j.mode]),
+    [
+      ['1-1', 'refine'],
+      ['1-2', 'mine'],
+      ['1-3', 'mine'],
+      ['1-5', 'mine'],
+    ],
+  )
+  c.view().stopDream()
+})
+
+test('an incomplete, ambiguous or wider Dream tie order never falls through to ordinary work', async () => {
+  const h = harness(34)
+  const { c, m } = h
+  const ids = m.identities.slice(0, 33).map((i) => i.playerId)
+  const rest = ids.slice(1)
+  for (const order of [
+    null,
+    false,
+    '1-1',
+    { length: 33 },
+    [],
+    rest,
+    new Array(33),
+    [...ids, '1-34'],
+    [...rest, '1-34'],
+    [...rest, '1-2'],
+    [...rest, 1],
+    [...rest, '1-01'],
+  ]) {
+    assert.equal(await c.view().startDream(60, undefined, undefined, order), false)
+    assert.equal(c.view().active, false)
+  }
+  assert.equal(await c.view().startDream(480, widerDream(h), undefined, ids), false)
+  assert.equal(await c.view().startDream(1, undefined, Clock.now + 30_000, ids), false)
+  m.identities[2].address = m.identities[1].address
+  assert.equal(await c.view().startDream(60, undefined, undefined, ids), false)
+  assert.deepEqual(h.jobLog, [])
+  assert.deepEqual(h.refreshes, [])
+  assert.equal(await harness(1).c.view().startDream(60, undefined, undefined, ['1-1']), false)
+})
+
+test('a pending Dream tie order cannot survive changes to the linked lineup or a wake', async () => {
+  const original = environment.navigator.locks.request
+  try {
+    for (const change of ['swap', 'replace', 'address', 'remove', 'add', 'restore', 'wake']) {
+      const { c, m, jobLog } = harness(35)
+      const wait = Promise.withResolvers()
+      environment.navigator.locks.request = async (_name, _options, fn) => fn(await wait.promise)
+      const ids = m.identities
+        .slice(0, 33)
+        .map((i) => i.playerId)
+        .reverse()
+      const pending = c.view().startDream(60, undefined, undefined, ids)
+      assert.equal(c.view().active, true)
+      const links = m.identities
+      if (change === 'swap') [links[1], links[2]] = [links[2], links[1]]
+      if (change === 'replace') links[1].playerId = '1-99'
+      if (change === 'address') links[2].address = 'relinked'
+      if (change === 'remove') links.pop()
+      if (change === 'add') links.push({ ...links[1], playerId: '1-99', address: 'new' })
+      if (change === 'restore') {
+        const last = links.pop()
+        c.sync(m)
+        links.push(last)
+      }
+      if (change === 'wake') c.view().stopDream()
+      wait.resolve({})
+      assert.equal(await pending, false, change)
+      await flush()
+      assert.equal(c.view().active, false)
+      assert.deepEqual(jobLog, [])
+    }
+  } finally {
+    environment.navigator.locks.request = original
+  }
+})
+
+test('a Dream production tie leaves profile refresh and frame turns in the original order', async () => {
+  const idle = harness(4)
+  const order = ['1-4', '1-3', '1-2', '1-1']
+  for (const p of idle.bodies) p.observedAt -= 90001
+  assert.equal(await idle.c.view().startDream(60, undefined, undefined, order), true)
+  assert.deepEqual(idle.refreshes, ['1-1', '1-2'])
+  assert.deepEqual(idle.jobLog, [])
+  idle.c.view().stopDream()
+  const gate = Promise.withResolvers()
+  const h = buildHarness(4, { solved: true, gate: gate.promise })
+  assert.equal(await h.c.view().startDream(60, undefined, undefined, order), true)
+  await flush()
+  await h.pace(550)
+  assert.deepEqual(
+    h.orders.map((j) => j.id),
+    ['1-1', '1-2'],
+  )
+  h.c.view().stopDream()
+  assert.ok(h.orders.every((j) => j.signal.aborted))
+  gate.resolve()
+  await flush()
+})
+
+test('a Dream tie leaves the ordinary frame reservation intact while production is quiet', async () => {
+  const gate = Promise.withResolvers()
+  const h = buildHarness(2, { type: 8, gate: gate.promise })
+  for (const p of h.bodies) p.ore = 1
+  const { rhythm, atClock } = modules['./shifts']
+  const from = atClock(Clock.now)
+  h.c.view().shift.setPlan({ ...rhythm, from, to: (from + 5) % 1440, production: false })
+  assert.equal(await h.c.view().startDream(60, undefined, undefined, ['1-2', '1-1']), true)
+  await flush()
+  await h.pace(550)
+  assert.deepEqual(h.jobLog, [])
+  assert.deepEqual(
+    h.orders.map((j) => j.id),
+    ['1-2'],
+  )
+  h.c.view().stopDream()
+  gate.resolve()
+  await flush()
+})
+
 test('a one-night offer grants only the recorded 128. Two workers return to 33 next time', async () => {
   const h = harness(131)
   const { c, bodies, m, jobLog, fleetLog, advance, credit } = h

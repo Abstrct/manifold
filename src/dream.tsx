@@ -24,6 +24,7 @@ import { dreamRoots } from './dream-archive'
 import Rising from './rising'
 import { firstSleep, overhang } from './sleep-hours'
 import { DreamRoster, LaterHands } from './dream-rotation'
+import { quietOrder } from './dream-quiet'
 import { DreamGram, DreamGramLimit } from './dream-gram'
 import { Press, RecordPlayer, type Album } from './nocturne-view'
 import { DreamBlend, readBlend } from './dream-blend'
@@ -86,6 +87,18 @@ export default function Dream({ quiet, muted, message }: Props) {
   const voices = log?.hands ?? (!switching && (owned || m.preview) ? dreamHands(m) : [])
   const live = voices.filter((v) => v.state !== 'lost').length
   const [first, chooseFirst] = useState<string>()
+  const [lesson, favor] = useState<string>()
+  const balance =
+    !log && owned
+      ? quietOrder(
+          m.identities.map((i) => i.playerId),
+          watch.nights,
+          Date.now(),
+        )
+      : undefined
+  useEffect(() => {
+    if (lesson && (lesson !== balance?.key || (!pending && watch.error))) favor(undefined)
+  }, [balance?.key, pending, watch.error])
   // Ties change only for the single watch the player selects. The room
   // remounts on a change of link order, including a later reconnection.
   useEffect(() => {
@@ -208,7 +221,13 @@ export default function Dream({ quiet, muted, message }: Props) {
   function begin(work: boolean) {
     resetPlayback()
     if (!muted) enable()
-    watch.begin(minutes, work, work ? first : undefined, mac && keep)
+    watch.begin(
+      minutes,
+      work,
+      work ? first : undefined,
+      mac && keep,
+      work && balance && lesson === balance.key ? balance.order : undefined,
+    )
   }
   function wake() {
     chooseFirst(undefined)
@@ -946,6 +965,58 @@ export default function Dream({ quiet, muted, message }: Props) {
               )}
             </div>
             {owned && <DreamRoster hands={voices} rotation={rotation} log={null} />}
+            {balance && (
+              <div className="dm-later dm-quiet">
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={lesson === balance.key}
+                    aria-describedby="dm-fewer"
+                    disabled={pending || ongoing}
+                    onChange={(e) => favor(e.target.checked ? balance.key : undefined)}
+                  />
+                  <b>Quieter hands first on ties</b>
+                </label>
+                <span id="dm-fewer">
+                  {balance.nights === 1 ? 'In one recent Dream' : 'Across ' + balance.nights + ' recent Dreams'},
+                  I heard {balance.low.value} to {balance.high.value} steps per hand. Tonight, if two hands are
+                  equally ready, let the one with fewer steps go first.
+                </span>
+                <div className="dm-first">
+                  {[balance.low, balance.high].map((group) => {
+                    const hands = group.ids.flatMap((id) => byId.get(id) ?? [])
+                    if (!hands.length) return null
+                    const label =
+                      (hands.length === 1 ? hands[0].name : hands.length + ' hands') +
+                      ' · ' +
+                      group.value +
+                      (group.value === 1 ? ' step' : ' steps') +
+                      (hands.length > 1 ? ' each' : '')
+                    return muted ? (
+                      <span key={group.value}>{label}</span>
+                    ) : (
+                      <button
+                        type="button"
+                        key={group.value}
+                        disabled={pending}
+                        title={hands.length > 8 ? 'Eight bearings across this group' : undefined}
+                        onClick={() => {
+                          enable()
+                          void sound.dreamRecall(
+                            hands[0].slot,
+                            'rest',
+                            0,
+                            hands.length > 1 ? hands.map((h) => h.slot) : undefined,
+                          )
+                        }}
+                      >
+                        <AudioLines size={14} /> Hear {label}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
             {!!later.length && (
               <LaterHands
                 later={later}

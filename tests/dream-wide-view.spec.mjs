@@ -426,4 +426,51 @@ test('a named wider Dream is voluntary for one night only. Recorded work, replay
     0,
   ])
   assert.equal((await head()).interrupted, true)
+
+  const quiet = p.getByRole('checkbox', { name: 'Quieter hands first on ties' })
+  await open('count=4')
+  assert.equal(await quiet.count(), 0)
+  await click('Work & dream')
+  await phase('night')
+  await p.waitForFunction(() => window.starts.length === 2)
+  assert.deepEqual(
+    (await starts()).map((i) => i.id),
+    ['1-1', '1-2'],
+  )
+  await p.evaluate(() => window.credit('1-1'))
+  await p.waitForFunction(() => window.head()?.hands.some((h) => h.totals.mine === 1))
+  await click('Wake now')
+  await phase('dawn')
+  await open('count=4&keep')
+  await quiet.waitFor()
+  assert.ok(!(await quiet.isChecked()))
+  await click('Hear Ember 1 · 1 step')
+  assert.ok(await p.evaluate(() => window.heard.some((v) => Array.isArray(v) && v[0] === 3)))
+  await fit()
+  await quiet.check()
+  await p.evaluate(() => (window.delay = 'manifold.dream.1-1'))
+  await click('Work & dream')
+  await p.waitForFunction(() => !!window.resume)
+  await p.evaluate(() => {
+    window.m.identities[1].address = 'changed'
+    window.resume()
+  })
+  await p.getByText(/The hands changed/).waitFor()
+  assert.deepEqual(await starts(), [])
+  await open('count=4&keep&muted')
+  await quiet.check()
+  assert.equal(await p.locator('.dm-quiet button').count(), 0)
+  await click('Work & dream')
+  await phase('night')
+  await p.waitForFunction(() => window.starts.length === 2)
+  assert.deepEqual(
+    (await starts()).map((i) => i.id),
+    ['1-2', '1-3'],
+  )
+  await click('Wake now')
+  await phase('dawn')
+  await click('Dream again')
+  await phase('evening')
+  await quiet.waitFor()
+  assert.ok(!(await quiet.isChecked()))
 })

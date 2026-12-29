@@ -18,6 +18,16 @@ Keep this page open and the device awake. The Mac launcher can request that the 
 
 On the Mac launcher, choosing **Keep Mac awake** makes the hold part of the permission to start. A refusal leaves the existing recording alone. If the hold is lost during a watch, Manifold wakes early and marks the interruption. To try a supervised watch without an idle-sleep hold, uncheck the option before choosing a Dream. A closed lid or sleeping computer can still stop work. The paired [Dream and Feel](field.md) window can keep a silent marker from the moment you close your eyes.
 
+### Quieter hands first on ties
+
+[Hear Hush alone, then four together](hush-and-four.mp3)
+
+Hush made one cut. Quill, Kite, Lark and Swift took no steps during that Dream. The four had already made their cuts before Hush went to sleep. Quiet tells me what I heard while I was dreaming. It cannot tell me how much a hand has worked all day.
+
+When two to 33 hands return with different counts, listen to the quietest and busiest groups. One hand sounds at its own bearing. A larger group plays up to eight bearings from left to right. I add the mining and refining steps in up to three recent production Dreams with the same hands, all within seven days. A job starting or an inventory change contributes nothing. I leave out interrupted watches, open watches, known gaps, public recordings and rehearsals.
+
+Choose **Quieter hands first on ties** and **Work & dream**. Tonight only, if two production jobs are equally urgent and the hands have taken as many turns, the hand with fewer remembered steps goes first. A waiting refinery, a threatened streak, the power reserve, an unavailable hand or an existing frame can still decide the next turn. The recording cannot start work. A later Dream needs a new choice.
+
 ### Invite later hands
 
 With a 34th linked hand, **Include … in work tonight** names the new arrival. Check it to invite every later hand that fits in this dream, through the 128th link. Hands beyond the recording get no orders. The total appears on the work button. **Listen only** always leaves existing duties alone. The [Mac night companion](night-companion.md) always uses the original rotation.
