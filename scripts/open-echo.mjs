@@ -1,9 +1,10 @@
 import { chromium } from 'playwright'
 import { homedir } from 'node:os'
-import { readdir, readFile, readlink, stat } from 'node:fs/promises'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { readlink, stat } from 'node:fs/promises'
+import { pathToFileURL } from 'node:url'
 import { join } from 'node:path'
 import { execFileSync, spawn } from 'node:child_process'
+import { entrance, sessionAssets } from './launcher-files.mjs'
 import { duringLaunch, lease, NightError, ownerNotice } from './night-state.mjs'
 
 // Reopen the existing local installation. An arbitrary service listening on
@@ -11,7 +12,6 @@ import { duringLaunch, lease, NightError, ownerNotice } from './night-state.mjs'
 const root = join(homedir(), 'Library', 'Application Support', 'Structs Echo')
 const night = join(root, 'Night')
 const origin = 'http://127.0.0.1:5173'
-const dir = fileURLToPath(new URL('../dist/', import.meta.url))
 export async function openManifold(beforeLoad, room = 'awaken', peer = false, headless = peer) {
   const profile = join(root, peer ? 'Iris' : 'Chorus')
   if (!peer) {
@@ -38,13 +38,13 @@ export async function openManifold(beforeLoad, room = 'awaken', peer = false, he
       const notice = ownerNotice(await lease(night))
       if (notice) return console.log(notice)
       console.log(
-        'Chorus is already open. Choose the existing Manifold window in Chrome. Press Z for Dreaming in the latest build.',
+        'Chorus is already open. Return to that window in Chrome. It keeps the build it started with, even if you refresh. Finish any work and close that window before opening an updated build.',
       )
       execFileSync('/usr/bin/open', ['-a', 'Google Chrome'])
       return
     }
   }
-  const assets = new Map()
+  const { assets, build } = await sessionAssets()
   const mime = {
     html: 'text/html',
     js: 'application/javascript',
@@ -57,11 +57,6 @@ export async function openManifold(beforeLoad, room = 'awaken', peer = false, he
     png: 'image/png',
     json: 'application/json',
   }
-  for (const name of await readdir(dir, { recursive: true })) {
-    const file = join(dir, name)
-    if ((await stat(file)).isFile()) assets.set('/' + name, await readFile(file))
-  }
-  if (!assets.has('/index.html')) throw Error('Build Manifold first with npm run build.')
   const launch = () =>
     chromium.launchPersistentContext(profile, {
       channel: 'chrome',
@@ -146,14 +141,11 @@ export async function openManifold(beforeLoad, room = 'awaken', peer = false, he
       })
     }
     await beforeLoad?.(page)
-    await page.goto(
-      origin + '/#' + (['other', 'awaken', 'hunger', 'birth', 'dream'].includes(room) ? room : 'reach'),
-      {
-        waitUntil: 'domcontentloaded',
-      },
-    )
+    await page.goto(origin + '/#' + entrance(room), {
+      waitUntil: 'domcontentloaded',
+    })
     await page.bringToFront()
-    return { ctx, page }
+    return { ctx, page, build }
   } catch (error) {
     await ctx.close().catch(() => {})
     throw error
@@ -162,14 +154,23 @@ export async function openManifold(beforeLoad, room = 'awaken', peer = false, he
 // Keep existing local tooling and the original profile path usable.
 export const openEcho = (beforeLoad, room = 'reach', peer = false) => openManifold(beforeLoad, room, peer)
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const dream = process.argv[2] === 'dream'
-  const opened = await openManifold(undefined, dream ? 'dream' : 'awaken')
-  if (opened) {
-    console.log(
-      dream
-        ? 'Choose your watch in Dreaming. Keep this window open and the lid up.'
-        : 'Manifold is open. Press Space to awaken and Esc to skip. Keep this window open during play.',
-    )
-    await new Promise((resolve) => opened.ctx.once('close', resolve))
+  const room = ['dream', 'inhabit', 'become', 'metabolism'].includes(process.argv[2]) ? process.argv[2] : 'awaken'
+  try {
+    const opened = await openManifold(undefined, room)
+    if (opened) {
+      const welcome = {
+        dream: 'Choose your watch in Dreaming. Keep this window open and the lid up.',
+        inhabit: 'Press Space to hear all hands together. Use the arrows to follow a single hand.',
+        become: 'Choose what you want. Press I to feel all your hands.',
+        metabolism: 'Find the next opening. Press I to feel all your hands.',
+        awaken: 'Press Space to awaken or Esc to skip. Keep this window open during play.',
+      }
+      console.log('Manifold · local build ' + opened.build)
+      console.log(welcome[room])
+      await new Promise((resolve) => opened.ctx.once('close', resolve))
+    }
+  } catch (error) {
+    console.error(error.message)
+    process.exitCode = 1
   }
 }
