@@ -1034,6 +1034,9 @@ select.field {
   width: auto;
   gap: 9px;
 }
+.life-commands .life-whisper {
+  padding: 0 12px;
+}
 .app:has(.life-commands) > .flash,
 .app:has(.life-commands) > .hearing-caption {
   bottom: auto;

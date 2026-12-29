@@ -1,3 +1,4 @@
+import EarGuide from './ear-guide'
 import { useEffect, useState } from 'react'
 import {
   Check,
@@ -200,6 +201,7 @@ export function Identities({ replicate = false }: { replicate?: boolean }) {
             </a>
             .
           </small>
+          {!start && !loading && <EarGuide />}
         </form>
       ) : (
         <>

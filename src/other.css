@@ -360,6 +360,37 @@
   display: flex;
   gap: 10px;
 }
+.ot-origin {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0 18px;
+  flex-wrap: wrap;
+  font: 15px/1.4 var(--head);
+  color: #cfdee2;
+  text-wrap: balance;
+}
+.ot-origin p {
+  margin: 0;
+  outline: none;
+}
+.ot .ot-origin .eg-trigger {
+  font: 500 14px var(--head);
+  padding: 0;
+  min-height: 36px;
+  height: auto;
+  border: 0;
+  background: transparent;
+  color: var(--sea);
+}
+.ot .ot-origin .eg-trigger:hover {
+  text-decoration: underline;
+}
+@media (max-width: 700px) {
+  .ot-origin {
+    font-size: 14px;
+  }
+}
 .ot .ot-life {
   background: linear-gradient(112deg, #ffcd97, #fff1d1);
   color: #211727;

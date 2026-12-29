@@ -15,11 +15,13 @@ import {
   Terminal,
   Pause,
   Play,
+  Volume2,
   Hexagon,
 } from 'lucide-react'
 import { SharedMind } from './field'
 import { Impulse } from './lives'
 import { firstImpulse, type Impulse as Suggestion } from './first-life'
+import { sound } from './hearing'
 import { Core, Wave } from './senses'
 import { Label, Meter, num, useMind, Signal } from './model'
 import type { NetworkEvent } from './network'
@@ -213,7 +215,7 @@ function Thought({ impulse }: { impulse?: Suggestion }) {
 }
 
 export function CommandBar({ impulse }: { impulse?: Suggestion }) {
-  const { open } = useMind()
+  const { open, hearing, notify } = useMind()
   if (impulse)
     return (
       <div className="life-commands">
@@ -225,6 +227,20 @@ export function CommandBar({ impulse }: { impulse?: Suggestion }) {
           </span>
           <ArrowRight size={17} />
         </button>
+        {hearing.active && hearing.mix.voice && (
+          <button
+            className="command-bar row life-whisper"
+            title="Hear this thought"
+            aria-label="Hear this thought"
+            disabled={hearing.scanning}
+            onClick={() => {
+              if (!sound.say(impulse.name + '. ' + impulse.thought + ' ' + impulse.title + '.'))
+                notify('I need a local voice to read this aloud.')
+            }}
+          >
+            <Volume2 size={17} />
+          </button>
+        )}
         <button
           className="command-bar row"
           title="Issue a command [/]"

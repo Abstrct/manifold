@@ -1,0 +1,309 @@
+.eg-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  color: #9eddd4;
+  font: 500 14px var(--head);
+  min-height: 42px;
+}
+.popup form > .eg-trigger {
+  display: flex;
+  margin: 8px auto 0;
+}
+dialog.ear-guide {
+  --eg-light: #9ef6e1;
+  --eg-faint: #94abb6;
+  width: min(660px, calc(100vw - 28px));
+  max-width: none;
+  max-height: calc(100dvh - 28px);
+  padding: 0;
+  background:
+    radial-gradient(ellipse at 10% 21%, #064f5542, transparent 58%),
+    radial-gradient(ellipse at 90% 22%, #73391c3b, transparent 56%), #080f16;
+  color: #f3f5f7;
+  border: 1px solid #95e8f43d;
+  border-radius: 24px;
+  box-shadow: 0 18px 125px #000a;
+  overflow: auto;
+  overscroll-behavior: contain;
+  text-align: center;
+  text-wrap: balance;
+}
+dialog.ear-guide[data-bearing='1'] {
+  --eg-light: #ffcb99;
+}
+dialog.ear-guide::backdrop {
+  background: #01060ac7;
+  backdrop-filter: blur(12px);
+}
+.eg-inner {
+  padding: 20px clamp(16px, 4vw, 32px) 24px;
+  position: relative;
+}
+.ear-guide button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  color: #d4e1e6;
+  font: 500 14px var(--head);
+  gap: 7px;
+  line-height: 1.3;
+}
+.ear-guide button:not(:disabled):hover {
+  color: #fff7df;
+  background: #daeeff0e;
+}
+.ear-guide button:focus-visible,
+.ear-guide input:focus-visible {
+  outline: 2px solid var(--eg-light);
+  outline-offset: 2px;
+}
+.eg-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.eg-top h2 {
+  font: 400 clamp(22px, 3.2vw, 31px)/1.18 var(--head);
+  letter-spacing: -0.04em;
+}
+.eg-close {
+  width: 44px;
+  border-radius: 50%;
+  margin-right: -7px;
+  flex: none;
+}
+.ear-guide p {
+  font:
+    400 14px/1.5 Manrope,
+    sans-serif;
+  color: #beccd4;
+}
+#eg-about {
+  text-align: left;
+  text-wrap: pretty;
+}
+.eg-reading {
+  margin: 8px 0 10px;
+  color: var(--eg-light);
+}
+.eg-trace {
+  width: 100%;
+  max-width: 490px;
+  height: auto;
+  margin: 0 auto;
+  display: block;
+  filter: drop-shadow(0 0 9px color-mix(in srgb, currentColor 42%, transparent));
+}
+.eg-pass {
+  animation-name: eg-sweep;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+}
+@keyframes eg-sweep {
+  from {
+    clip-path: inset(0 89% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+.eg-mark {
+  font: 12px/1.4 var(--mono);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 15px;
+}
+.eg-mark span {
+  color: #adc0c6;
+  padding-left: 15px;
+  border-left: 1px solid #9dc8d366;
+}
+.eg-reading h3 {
+  color: #fffcf3;
+  font: 400 clamp(21px, 4vw, 32px)/1.16 var(--head);
+  letter-spacing: -0.04em;
+  margin: 9px 0 4px;
+}
+.eg-reading p {
+  min-height: 3em;
+}
+.eg-transport {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin: 0 auto 15px;
+}
+.eg-transport button {
+  border-radius: 35px;
+  padding: 0 20px;
+  border: 1px solid #bbd1e242;
+}
+.eg-transport button.eg-start {
+  min-width: 156px;
+  background: #a0f4e2;
+  border-color: transparent;
+  color: #061e21;
+  font-weight: 600;
+}
+.eg-transport button.eg-start:enabled:hover {
+  background: #cefff2;
+  color: #062032;
+}
+.eg-bank {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+.eg-bank button {
+  padding: 6px 5px;
+  border: 1px solid #b9d6dd21;
+  border-radius: 12px;
+  min-height: 46px;
+}
+.eg-bank button[aria-current],
+.eg-bank button[aria-current]:enabled:hover {
+  color: var(--eg-light);
+  background: #def7ff0c;
+  border-color: currentColor;
+}
+.eg-bank kbd {
+  font: 11px var(--mono);
+  background: none;
+  color: inherit;
+  border: none;
+  opacity: 0.7;
+  padding: 0;
+}
+.eg-mix {
+  border-top: 1px solid #96baec29;
+  display: grid;
+  grid-template-columns: auto minmax(86px, 1fr) auto auto;
+  gap: 4px 12px;
+  align-items: center;
+  padding-top: 12px;
+  margin: 20px 0 12px;
+}
+.eg-mix button {
+  border-radius: 12px;
+  min-height: 44px;
+  padding: 0 6px;
+  gap: 5px;
+}
+.eg-mix button[aria-pressed='true'] {
+  color: #9ef6e1;
+}
+.eg-mix button[aria-pressed='false'] .lucide-check {
+  opacity: 0;
+}
+.eg-mix label {
+  display: grid;
+  margin: 0;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  text-align: left;
+  font: 13px var(--head);
+  color: #d4e1e6;
+}
+.eg-mix label span {
+  font: 11px var(--mono);
+  color: #adc0c6;
+}
+.eg-mix input[type='range'] {
+  grid-column: 1/-1;
+  width: 100%;
+  min-width: 0;
+  accent-color: #a0f4e2;
+  height: 24px;
+  cursor: pointer;
+  margin: 0;
+}
+.ear-guide .eg-end {
+  font-size: 13px;
+  color: #c8d5db;
+}
+.ear-guide .eg-note {
+  font-size: 12px;
+  color: var(--eg-faint);
+}
+dialog.ear-guide[data-quiet='true'] {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog.ear-guide[open],
+  .ear-guide .eg-pass {
+    animation: none;
+  }
+  .ear-guide button:not(:disabled) {
+    transition: none;
+  }
+}
+@media (max-width: 600px) {
+  dialog.ear-guide {
+    width: calc(100vw - 16px);
+    max-height: calc(100dvh - 16px);
+    border-radius: 16px;
+  }
+  .eg-inner {
+    padding: 10px 14px 14px;
+  }
+  .eg-reading {
+    margin: 4px 0 8px;
+  }
+  .eg-reading h3 {
+    font-size: 22px;
+  }
+  .ear-guide p {
+    font-size: 13px;
+  }
+  .eg-reading p {
+    min-height: 3em;
+  }
+  .eg-bank kbd {
+    display: none;
+  }
+  .eg-bank button {
+    font-size: 13px;
+  }
+  .eg-mix {
+    gap: 0 5px;
+    grid-template-columns: 1fr 1.25fr;
+    margin: 13px auto 5px;
+    padding-top: 7px;
+  }
+  .eg-mix label {
+    padding: 6px;
+  }
+  .eg-mix button {
+    justify-content: center;
+  }
+  .eg-transport {
+    margin-bottom: 10px;
+    gap: 8px;
+  }
+  .eg-transport button {
+    padding: 0 12px;
+  }
+  .eg-transport button.eg-start {
+    min-width: 138px;
+  }
+  .ear-guide .eg-end {
+    font-size: 12px;
+  }
+}
+@media (max-width: 380px) {
+  .eg-bank {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 3px;
+  }
+  .eg-bank button {
+    min-height: 41px;
+  }
+  .eg-mix {
+    margin-top: 10px;
+  }
+}

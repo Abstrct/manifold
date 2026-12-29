@@ -1,4 +1,5 @@
 import DreamDoor from './dream-door'
+import EarGuide from './ear-guide'
 import { ByEar } from './by-ear'
 import { useEffect, useRef, useState, useMemo } from 'react'
 import { useMind } from './model'
@@ -143,6 +144,7 @@ function Encounter({ quiet, muted, train, waking }: Input & { train: () => void 
       ? event.type
       : undefined
   const startBtn = useRef<HTMLButtonElement>(null)
+  const entry = useRef<HTMLParagraphElement>(null)
   const liveKey = hands.map((p) => [p.slot, p.state, p.sense, p.watts, p.steps].join('.')).join('/')
   const playing = active && h.active
   function stop() {
@@ -238,7 +240,7 @@ function Encounter({ quiet, muted, train, waking }: Input & { train: () => void 
     voice.current?.play(current, h.mix.width, h.mix.haptics && !urgent)
   }, [memory ? current : event?.at, epoch])
   useEffect(() => {
-    queueMicrotask(() => startBtn.current?.focus({ preventScroll: true }))
+    queueMicrotask(() => (entry.current || startBtn.current)?.focus({ preventScroll: true }))
     const hidden = () => {
       if (document.hidden) stop()
     }
@@ -380,6 +382,15 @@ function Encounter({ quiet, muted, train, waking }: Input & { train: () => void 
           ))}
         </div>
         <h3 aria-live="polite">{description}</h3>
+        {!owners.length && !memory && (
+          <div className="ot-origin">
+            <p ref={entry} tabIndex={-1}>
+              {full ? 'I can feel another mind’s 33 hands.' : 'I’m listening for another mind’s 33 hands.'} I’ll
+              begin with one.
+            </p>
+            <EarGuide onOpen={stop} quiet={quiet} />
+          </div>
+        )}
         {!memory && (
           <div className="ot-doors">
             <button className="ot-life" onClick={() => (owners.length ? m.go('Mind') : m.open('identity'))}>
