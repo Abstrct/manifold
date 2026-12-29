@@ -9,6 +9,7 @@ import { gentleWatch, tendRule, type World } from './metabolism-model'
 import { atHome, dutyPrefix, singleScope } from './metabolism-scope'
 import { sound } from './hearing'
 import { AfterTurnOffer } from './after-turn-offer'
+import type { NextCut } from './first-gram'
 
 const expiry = (ms: number) =>
   new Date(ms).toLocaleString([], {
@@ -56,15 +57,31 @@ function blocked(being: Being, w: World, rule: Rule | undefined) {
   return ''
 }
 
-export function Duty({ being, world: w, pin }: { being: Being; world: World; pin: () => void }) {
+export function Duty({
+  being,
+  world: w,
+  pin,
+  step,
+}: {
+  being: Being
+  world: World
+  pin: () => void
+  step?: NextCut
+}) {
   const { m, choice, linked } = being
   const { conductor: c, duties: d } = m
-  const [windows, choose] = useState(0)
+  const [windows, choose] = useState<number>()
   const [pending, wait] = useState(false)
   const [note, report] = useState('')
   const p = w.player
   const plan = gentleWatch(choice.plan, c.options.reserve)
-  const rule = tendRule(w, plan.reserve, windows || undefined)
+  // A remembered path initially offers one explicit step on one rig. Choosing
+  // a longer ordinary duty is separate from saving or hearing a goal.
+  const duration = windows ?? (step ? -1 : 0)
+  const cut = duration === -1 ? step : undefined
+  const rule: Rule | undefined = cut
+    ? { mode: cut.key, first: cut.key, windows: 1, reserve: plan.reserve }
+    : tendRule(w, plan.reserve, duration > 0 ? duration : undefined)
   const waitsForTurn = !!(p && rule && rule.windows > 1 && slotsFor(p, rule).every((s) => p[s.key].solvedToday))
   const active = d.plans[w.id]
   const mine = active?.tag?.startsWith(dutyPrefix)
@@ -72,13 +89,22 @@ export function Duty({ being, world: w, pin }: { being: Being; world: World; pin
   const stop = tending && mine
   const until =
     p?.deadline && p.windowSeconds && rule ? (p.deadline + (rule.windows - 1) * p.windowSeconds) * 1000 : 0
-  const reason = linked ? blocked(being, w, rule) : ''
+  const reason = linked ? cut?.hold || blocked(being, w, rule) : ''
   const after = m.afterTurn.active
   const allReady = linked && !c.active && !pending && !choice.observeOnly && !after && canInstinct(m)
   const generator = p?.structs.find((u) => [20, 21, 22].includes(u.type))
-  const verb = rule?.mode === 'both' ? 'Mine and refine' : rule?.mode === 'mine' ? 'Extract ore' : 'Refine ore'
+  const verb = cut
+    ? cut.key === 'mine'
+      ? 'Mine one step'
+      : 'Refine one step'
+    : rule?.mode === 'both'
+      ? 'Mine and refine'
+      : rule?.mode === 'mine'
+        ? 'Extract ore'
+        : 'Refine ore'
   function start() {
-    if (!p || !rule || !linked || pending || tending || after || blocked(being, w, rule)) return
+    if (!p || !rule || !linked || pending || tending || after || cut?.hold || blocked(being, w, rule)) return
+    if (cut && !cut.check()) return report('The saved path changed. Read this hand again.')
     const owner = m.identities.find((who) => who.playerId === p.id)
     if (!owner) return
     const began = d.start(p.id, rule, singleScope(p, owner.address, rule, plan.workers, until, c.outstanding))
@@ -127,7 +153,8 @@ export function Duty({ being, world: w, pin }: { being: Being; world: World; pin
                   {verb}
                 </button>
                 <label className="mt-choice">
-                  <select aria-label="Duty length" value={windows} onChange={(e) => choose(+e.target.value)}>
+                  <select aria-label="Duty length" value={duration} onChange={(e) => choose(+e.target.value)}>
+                    {step && <option value={-1}>Goal · 1 step</option>}
                     <option value={0}>
                       {w.path && w.path.first >= 0 ? 'Through ' + span(w.path.first + 1) : 'This window'}
                     </option>

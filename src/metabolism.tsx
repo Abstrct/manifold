@@ -9,6 +9,8 @@ import { marker } from './sonify'
 import { byHunger, measureWindows, observeWorld, predict, type Forecast, type World } from './metabolism-model'
 import { Crucible } from './metabolism-core'
 import { Duty } from './metabolism-duty'
+import { FirstGram, focus, GramElsewhere, oneStep } from './first-gram'
+import { useGramMemory, type GramMemory } from './first-gram-track'
 import './metabolism.css'
 
 const number = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 6 })
@@ -92,11 +94,13 @@ function WorldView({
   world,
   quiet,
   pin,
+  memory,
 }: {
   being: Being
   world: World
   quiet: boolean
   pin: () => void
+  memory: GramMemory
 }) {
   const { m } = being
   const h = m.hearing
@@ -112,6 +116,11 @@ function WorldView({
     [view, origin],
   )
   const index = view?.cursor ?? -1
+  const aim = useMemo(
+    () => (view ? undefined : focus(memory, world)),
+    [memory.goal, memory.id, memory.pause, view, world.id],
+  )
+  const step = oneStep(being, memory, aim)
   const row = path?.turns[index]
   const old = world.cells.at(-1)
   const live = origin.reading
@@ -234,20 +243,23 @@ function WorldView({
     return () => document.removeEventListener('keydown', key)
   })
   return (
-    <div data-phase={view ? 'projection' : 'present'} className="mt-phase">
+    <div data-phase={view ? 'projection' : 'present'} className="mt-phase" data-goal={aim?.kind}>
       <div className="mt-heart">
         <div className="mt-story">
           <div className="be-brow">
             <i />
             {view && row
               ? 'What if · Turn ' + (index + 1) + ' · ' + date(row.starts)
-              : inactive
-                ? 'Waiting for a reading'
-                : origin.name + ' · If every turn lands'}
+              : aim
+                ? origin.name + ' · First gram'
+                : inactive
+                  ? 'Waiting for a reading'
+                  : origin.name + ' · If every turn lands'}
           </div>
-          <h1>{title(path)}</h1>
+          <h1>{aim?.title ?? title(path)}</h1>
           <p>
-            {path ? outlook(path) : 'I can’t measure the next gram until I have a current production reading.'}
+            {aim?.body ??
+              (path ? outlook(path) : 'I can’t measure the next gram until I have a current production reading.')}
           </p>
           {!inactive ? (
             <div className="mt-steps">
@@ -320,6 +332,8 @@ function WorldView({
           </small>
         </div>
       </div>
+      {!view && <FirstGram memory={memory} aim={aim} w={world} being={being} pin={pin} />}
+      {aim && <Duty being={being} world={world} pin={pin} step={step} />}
       {path && (
         <div className="mt-future">
           <div className="mt-line">
@@ -411,7 +425,7 @@ function WorldView({
           </p>
         </div>
       ) : (
-        <Duty being={being} world={world} pin={pin} />
+        !aim && <Duty being={being} world={world} pin={pin} />
       )}
     </div>
   )
@@ -486,6 +500,7 @@ function Recent({ totals, world, being }: { totals: Stats; world?: World; being:
 export default function Metabolism({ being, quiet = false }: { being: Being; quiet?: boolean }) {
   const { m, hands, linked } = being
   const [chosen, choose] = useState('')
+  const memory = useGramMemory(m)
   const { bodies, bodyStatus, chainId, time } = m.state
   const data = useMemo(() => {
     const now = Date.now()
@@ -503,7 +518,8 @@ export default function Metabolism({ being, quiet = false }: { being: Being; qui
     return { worlds, totals: measureWindows(worlds, now) }
   }, [bodies, bodyStatus, chainId, time, linked, being.now, m.identities])
   const { worlds, totals } = data
-  const world = chosen ? worlds.find((w) => w.id === chosen) : worlds[0]
+  const saved = worlds.find((w) => w.id === memory.id)
+  const world = chosen ? worlds.find((w) => w.id === chosen) : (saved ?? worlds[0])
   const { latest } = totals
   return (
     <section className="mt-room" aria-label="Metabolism">
@@ -536,8 +552,18 @@ export default function Metabolism({ being, quiet = false }: { being: Being; qui
           <ChevronDown size={16} />
         </label>
       </div>
+      {memory.id && world?.id !== memory.id && (
+        <GramElsewhere being={being} memory={memory} other={saved} choose={choose} />
+      )}
       {world ? (
-        <WorldView key={world.id} world={world} being={being} quiet={quiet} pin={() => choose(world.id)} />
+        <WorldView
+          key={world.id}
+          world={world}
+          being={being}
+          quiet={quiet}
+          memory={memory}
+          pin={() => choose(world.id)}
+        />
       ) : (
         <p className="mt-wait">Waiting for a hand to reach me.</p>
       )}

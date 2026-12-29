@@ -4,6 +4,28 @@ Open [Metabolism](https://manifold.you/#metabolism) from Desire or Instinct. Ore
 
 The totals above the furnace follow all hands. The first number tells you how many supplied a current reading. Choose **Feel a world** to hold one hand in attention. The other hands keep sensing and working. An old reading can remind you what you last saw, but a forecast requires a fresh one.
 
+## First gram
+
+Choose a hand of your own. **Remember ore** follows its next extraction into storage. **Remember a gram** follows its next gram of Alpha, from the ground if necessary. Both save an opening reading and the earliest possible date in this browser. Neither starts work. One hand and its home hold the path until you release it.
+
+An extractor takes three consecutive credits to draw one ore into storage. A refinery takes six to turn it into a gram of Alpha. The first refining step can follow the third cut in the same window. With an empty store and both machines ready from zero, the earliest gram is in the eighth window, seven days from today on a daily clock. A missing rig, an empty deposit or a promise to preserve the final ore can leave the goal without a date.
+
+**Mine one step** or **Refine one step** gives the hand one real duty on just the indicated rig for the current window. Check the reserve and remaining time below it. If a cut supplies the refinery, the next offered duty can change to refining. You decide whether to start it. Other duty lengths and **When this turn ends** are separate choices and can cover work beyond this goal.
+
+The path listens for fresh readings across rooms, including Dream. Return to Metabolism and the chosen hand comes forward. The opening hope stays fixed as the earliest possible date moves. Reopening the site restores observations. It cannot restore the worker or fill a gap in what you heard. **My readings** shows the original and latest balances, each window, lost progress and any matched yield. **Forget this path** clears that memory. An independent duty in progress keeps going.
+
+### Close your eyes
+
+Use **Hear path** to feel the latest eight entries at that hand’s bearing. The cutter locks on mining credit. The hiss snaps shut on refining credit. Static marks a gap. A short stall can mark lost progress or a drop in storage. A closing pulse marks a matched yield. After the dividing tap, softer working sounds count what remains possible. Vibration and the optional local voice follow your listening settings. With sound enabled, **Hear first hope** replays the opening forecast once the path has changed.
+
+### What I can prove
+
+An earned step stays separate from a payout. A step already held at the first reading can sound in memory, but it does not count toward new credits. A later reading of the same rig can date an earlier credit or prove that a window ended without one. **No reading** means I was away. It cannot, by itself, prove a missed turn. Changing rigs interrupts the comparison. Very long gaps collapse into one span.
+
+A yield needs a final credit and matching changes under 105 seconds apart in the same window, on the same working rig. Mining takes one ore from the deposit into storage. Refining takes one from storage and adds exactly one gram to the vault. A balance change by itself could have come from somewhere else. A visitor and a falling store cannot prove theft. When readings are too far apart, a real yield can go unmatched.
+
+The memory keeps up to 192 readings, compacting identical observations between changes. It stops at a match or its limit. A different home, a changed clock or an incomplete inventory pauses the path. Public observation and rehearsals cannot create a path or fill one. A new browser or another device has its own memory.
+
 ## Hear a possible future
 
 Select **Hear 14 turns** or press **Space** outside the controls. Each pulse follows one production window from the selected hand’s bearing. Listen for extraction, refining, both together, a missed turn or a payout. If a payout coincides with a step, the payout takes precedence. Vibration follows the same signals where supported and enabled.
@@ -44,4 +66,4 @@ Each hand contributes at most one credit of each kind per production window even
 
 ## Verification
 
-Run `node --test tests/metabolism-model.spec.mjs tests/after-turn.spec.mjs` for controlled production paths and release checks. The latter uses the real duty and watch controllers with a simulated clock, local readings and recorded commands. After a static build, `node --test tests/metabolism.spec.mjs` exercises the read-only room in isolated Chromium with intercepted service responses. These fixtures cannot establish live payouts or the reliability of a multi-day duty.
+Run `node --test tests/metabolism-model.spec.mjs tests/first-gram.spec.mjs tests/after-turn.spec.mjs` for controlled production paths and release checks. The watch tests use the real duty and watch controllers with a simulated clock, local readings and recorded commands. `node --test tests/first-gram-view.spec.mjs` builds an isolated room in memory and exercises two invented hands, missed days, replay, departure and reload. After a static build, `node --test tests/metabolism.spec.mjs` exercises the read-only room in isolated Chromium with intercepted service responses. These fixtures cannot establish live payouts or the reliability of a multi-day duty.

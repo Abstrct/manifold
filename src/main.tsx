@@ -43,6 +43,7 @@ import { isInnerRoom, isBecoming } from './model'
 const Becoming = lazy(() => import('./becoming'))
 import { useFirstLight } from './first-light'
 import { useEclipseCapture } from './eclipse-capture'
+import { useFirstGram } from './first-gram-track'
 import { useOreMemory } from './ore-track'
 const Second = lazy(() => import('./second'))
 import { Watch } from './reach-expect'
@@ -358,6 +359,7 @@ function App({ replay, listen, muted }: { replay: () => void; listen: boolean; m
   }
   const light = useFirstLight(ctx, panel === 'birth')
   useOreMemory(ctx)
+  useFirstGram(ctx)
   useEclipseCapture(ctx)
   const observed = useStudy(ctx)
   useLayoutEffect(() => {
