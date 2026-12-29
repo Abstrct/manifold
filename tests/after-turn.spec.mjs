@@ -291,6 +291,15 @@ function fixture(t, count = 3) {
   return { bodies, m, c, w, d, commands, notes, refresh, sync, pump, advance, begin, arm, receipts }
 }
 
+test('the watch keeps the voices of new hands when the game gives a world its number as a name', async (t) => {
+  const h = fixture(t)
+  Object.assign(h.bodies[0], { name: 'Cinder', planetName: h.bodies[0].planetId })
+  Object.assign(h.bodies[1], { name: 'Briar', planetName: 'Grove' })
+  await h.begin()
+  h.arm(90, ['1-1', '1-2'])
+  assert.deepEqual(h.w.view().active.names, ['Cinder', 'Grove'])
+})
+
 test('an hour-long cut passes to a different rig and a second selected hand, never the third or its unfinished frame', async (t) => {
   const h = fixture(t)
   await h.begin({ ...rule, reserve: 190 })

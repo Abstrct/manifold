@@ -1,5 +1,5 @@
 import type { Source } from './after-turn'
-import { canInstinct, canOperateRig, outstanding, type ProductionHand } from './conductor'
+import { canInstinct, canOperateRig, outstanding, watchName, type ProductionHand } from './conductor'
 import { readPledges, reserveFor, type Pledge } from './collective'
 import { instinctLimit, snapshot, type InstinctPlan } from './instinct-watch'
 import { rig, type Rig } from './energy-path'
@@ -64,7 +64,7 @@ function hand(m: Source, id: string, floor: number, pledges: readonly Pledge[], 
     address: who.address,
     world: p.planetId,
     fleet: p.fleetId,
-    name: p.planetName || p.name || 'Hand ' + (m.identities.indexOf(who) + 1),
+    name: watchName(p, m.identities.indexOf(who)),
     mine,
     refine,
     seconds: p.windowSeconds,

@@ -145,6 +145,15 @@ export type Chord = {
   score: number
 }
 type Candidate = { s: Seat; row: Chord }
+// A new world can report its numeric location as its name until named.
+// Keep the voice heard in Inhabit when the watch takes over.
+export function watchName(p: Player | undefined, slot: number) {
+  return (
+    (p?.planetName && p.planetName !== p.planetId && p.planetName) ||
+    (p?.name && p.name !== p.id && p.name) ||
+    'Hand ' + (slot + 1)
+  )
+}
 const rigs: Rig[] = ['mine', 'refine']
 const safeInt = (n: number, min: number, max: number) => Number.isSafeInteger(n) && n >= min && n <= max
 // Leave room for a pair of frame completions, the mixer, and a returning fleet.
@@ -570,7 +579,13 @@ export class ConductorController {
       : 'No work assigned by this watch.'
   }
   private hand(s: Seat) {
-    return this.m.state.bodies[s.id]?.planetName || 'Hand ' + (1 + (this.run?.seats.indexOf(s) ?? 0))
+    return watchName(
+      this.m.state.bodies[s.id],
+      Math.max(
+        0,
+        this.m.identities.findIndex((i) => i.playerId === s.id),
+      ),
+    )
   }
   // Reserve one observation per new turn in this pool. Rejected offers,
   // same-hand continuations and grants that arrive too late stay silent.
