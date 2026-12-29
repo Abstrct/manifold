@@ -237,7 +237,7 @@ async function open(t) {
       const f = files.find((x) => '/' + x.fileName === url.pathname)
       if (f)
         return route.fulfill({
-          contentType: f.isEntry ? 'application/javascript' : 'text/css',
+          contentType: f.type === 'chunk' ? 'application/javascript' : 'text/css',
           body: f.code ?? f.source,
         })
     }

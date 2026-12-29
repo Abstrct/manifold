@@ -54,6 +54,14 @@ export type PatrolScope = {
   minOre?: number
   permits?: () => boolean
 }
+// Optional tighter limits for a foreground pair in Hunt. A permit can
+// prevent an approach or a seizure. It has no authority over a recall.
+export type PackGuard = {
+  token: string
+  reserve: number
+  minOre: number
+  permits: (actor: Player, target: RaidTarget, stage: 'depart' | 'seize') => boolean
+}
 type Sweep = {
   started: number
   small?: boolean
@@ -191,6 +199,27 @@ export class CampaignController {
   private war?: WarRun
   private releaseGuard?: () => void
   private regroup = new Map<WarLine, () => void>()
+  private packs = new WeakMap<WarRun, PackGuard>()
+  private retirePack(run: WarRun) {
+    const guard = this.packs.get(run)
+    // Keep the token for the measured return view. Drop every reference
+    // to the room, roster and captured conditions when the flight ends.
+    if (guard) guard.permits = () => false
+  }
+  private packAllows(s: Session, actor: Player, target: RaidTarget, stage: 'depart' | 'seize') {
+    if (!s.line || !this.war) return true
+    const pack = this.packs.get(this.war)
+    if (!pack) return true
+    try {
+      return pack.permits(actor, target, stage) === true
+    } catch {
+      return false
+    }
+  }
+  private withdrawPack = (token: string) => {
+    if (token && this.war?.active && this.packs.get(this.war)?.token === token)
+      this.breakWar('I let go of the pack. Return at the first clear exit.')
+  }
 
   private watchGuard(p: Player | undefined) {
     if (
@@ -234,7 +263,7 @@ export class CampaignController {
     const targets = p ? rankTargets(p, this.fleets[id]?.targets ?? [], this.context(id)) : []
     return { id, name: p?.planetName || p?.name || 'Listening', ore: p?.ore ?? 0, hold, reserveHold, targets }
   }
-  private armWar = (draft: WarDraft) => {
+  private armWar = (draft: WarDraft, pack?: PackGuard) => {
     if (
       this.approach ||
       this.war?.active ||
@@ -246,6 +275,20 @@ export class CampaignController {
       !Array.isArray(draft.trace) ||
       !draft.trace.length ||
       draft.trace.length > 2
+    )
+      return false
+    if (
+      pack !== undefined &&
+      (!pack ||
+        typeof pack.token !== 'string' ||
+        !pack.token ||
+        typeof pack.permits !== 'function' ||
+        !Number.isSafeInteger(pack.reserve) ||
+        pack.reserve < 25 ||
+        pack.reserve > 1_000_000_000 ||
+        !Number.isSafeInteger(pack.minOre) ||
+        pack.minOre < 1 ||
+        pack.minOre > 1_000_000)
     )
       return false
     const p = this.mind.state.bodies[draft.reserve]
@@ -279,6 +322,13 @@ export class CampaignController {
         this.records.some((r) => r.disposition === 'unknown' && r.destination === t.planetId)
       )
         return false
+      if (pack) {
+        try {
+          if (t.ore < pack.minOre || pack.permits(actor, t, 'depart') !== true) return false
+        } catch {
+          return false
+        }
+      }
       const branch = actor.substationId
       if (branch && this.safeguards.limit !== null) {
         const count = (planned.get(branch) ?? 0) + 1
@@ -308,6 +358,7 @@ export class CampaignController {
       started,
       until: started + span * 60000,
     }
+    if (pack) this.packs.set(run, { ...pack })
     this.war = run
     this.render()
     void navigator.locks
@@ -332,7 +383,13 @@ export class CampaignController {
         })
         for (const line of lines) {
           if (run.exit) break
-          this.begin(line.id, true, { tag: 'war.' + started, until: run.until, reserve: 0 }, line)
+          const guard = this.packs.get(run)
+          this.begin(
+            line.id,
+            true,
+            { tag: 'war.' + started, until: run.until, reserve: guard?.reserve ?? 0, minOre: guard?.minOre },
+            line,
+          )
           if (this.sessions.get(line.id)?.line !== line) this.breakWar('A fleet is already occupied.')
         }
         await guard
@@ -349,6 +406,7 @@ export class CampaignController {
     )
       return
     this.war.active = false
+    this.retirePack(this.war)
     this.releaseGuard?.()
     this.releaseGuard = undefined
     this.render()
@@ -459,7 +517,10 @@ export class CampaignController {
     for (const s of this.sessions.values()) s.abort.abort()
     this.sessions.clear()
     this.resolving.clear()
-    if (this.war) this.war.active = false
+    if (this.war) {
+      this.war.active = false
+      this.retirePack(this.war)
+    }
     this.releaseGuard?.()
     this.disperse()
   }
@@ -472,6 +533,8 @@ export class CampaignController {
       war: this.war,
       warRow: this.warRow,
       armWar: this.armWar,
+      withdrawPack: this.withdrawPack,
+      readPack: (token: string) => (this.war && this.packs.get(this.war)?.token === token ? this.war : undefined),
       breakWar: this.breakWar,
       listenWar: this.listenWar,
       listenReturn: this.listenReturn,
@@ -1154,7 +1217,10 @@ export class CampaignController {
     const { id } = s
     this.current(s)
     const [actorRead, worldRead] = await this.check(s, () =>
-      Promise.allSettled([readPlayer(id), recheckTarget(this.current(s), target, this.context(id))]),
+      Promise.allSettled([
+        readPlayer(id, s.line && this.war && this.packs.has(this.war) ? { requireKnownOre: true } : undefined),
+        recheckTarget(this.current(s), target, this.context(id)),
+      ]),
     )
     const latest = this.current(s)
     if (actorRead.status !== 'fulfilled' || worldRead.status !== 'fulfilled')
@@ -1205,6 +1271,8 @@ export class CampaignController {
       const gate = this.context(id)
       const veto =
         this.war!.exit ||
+        ((!this.packAllows(s, actor, fresh, 'depart') || !this.packAllows(s, now, fresh, 'depart')) &&
+          'My pack has changed.') ||
         (!this.guardReady(this.war!) && 'I lost my reserve.') ||
         ((!home(now) ||
           this.busy(id) ||
@@ -1265,6 +1333,7 @@ export class CampaignController {
       if (!p) return false
       if (kind === 'move' && planetId === s.home) return true
       if (s.line && (!this.war?.active || this.war.exit || !this.guardReady(this.war))) return false
+      if (!this.packAllows(s, p, target, kind === 'completeRaid' ? 'seize' : 'depart')) return false
       const ctx = this.context(s.id)
       // Re-read pins here. A different tab may have added a friend while
       // this one was waiting for an order, before its storage event arrived.
@@ -1398,6 +1467,8 @@ export class CampaignController {
           this.context(id).policy.minOre !== ctx.policy.minOre)
       )
         continue
+      if (s.line && step.action === 'finish' && !this.packAllows(s, latest, target, 'seize'))
+        this.breakWar('My pack has changed. I am coming home.')
       const recall = step.action === 'recall' || !!(s.line && this.war?.exit)
       if (!recall && step.action !== 'finish') return this.stop(id, 'I lost track of this raid.')
       if (s.line) s.line.phase = 'returning'

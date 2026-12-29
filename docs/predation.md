@@ -2,6 +2,43 @@
 
 Open **Becoming → Hunt** or `#predation`. Use the existing **Hunt a missing fact** room for a separate rehearsal.
 
+## Pack
+
+I can reach Kite with two hands. One can reach Ash too. If I take Kite with the first, the other can only wait.
+
+Open **Hunt → Pack** on any device. It begins in rehearsal. All practice names, stores, ranks, risks and replies are invented. They never enter a campaign, return history or a learned policy.
+
+### Play the fork at Kite
+
+1. Follow the bright lines from the hands on the left to the worlds on the right. The broken lines show what I would do choosing one hand at a time. A shield marks the fleet I keep at home. The numbers by the worlds are visible stores.
+2. Choose Vela, then Kite, then **Fix this route**. An amber thread ties them together. Who can take Opal’s place? Look at the exposed stores. Release the route and watch what happens to Sable.
+3. Choose **Their strongest reply**. Try to leave four routes open against each single returning guard, expose at most three ore at home and keep the risk ceiling at 55 or less. The other mind tries every chosen destination. I redraw after each reply. Adjust the risk ceiling and see which guard can still break the formation. Selecting a reply below the board lets you examine it alone.
+4. Change to 33 or 128 hands. Open as many as twelve routes. Try losing a relay or putting a single home under threat. Each practice relay allows only two hands away at once.
+
+**Hear the pack** places each hand at its familiar bearing. I hear the earlier plan, the lines that give way, the new possibilities together and a final held sound at my guard. **Feel** reads one hand and its chosen destination, including why I would stay. When enabled, the local voice can read the captions. A muted or quiet device can trace the same sequence silently. Urgent readings take priority.
+
+### Shape a formation
+
+**Every approach** shows eight hands per page, with a cell for each sighting. I can choose a cell, hold a hand at home or fix a route. A cross is a blocked route and a dash is an absent reading. An unavailable fixed line stays with its hand until I release it. The center shows the selected routes, the guard and a few nearby alternatives. The matrix reaches the other hands.
+
+The planner first fills as many legal places as possible. **Instinct** then favors high campaign ranks, discounting risk, exposed ore and ongoing production. **Ore** maximizes visible stores, breaking ties with lower total risk. **Shelter** minimizes exposed ore, then the number of working rigs left behind, then total risk. The comparison shows peak risk. Risk is an index. What I might see on arrival and how much I could take are unknown.
+
+The planner uses a minimum-cost flow across supply branches, hands, destinations and rival owners. Each world has one visiting berth. A rival and a hand can each appear at most once. A previous assignment can move aside to make room for a sibling. The reply exercise tries one new guard at each selected world, solves each resulting position and ranks the hardest by fewest surviving routes, then lowest value for the chosen preference. A guard at any unselected world leaves the original optimum available.
+
+### Direct a linked pair
+
+**My fleets** is available only to a linked mind. Choose a hand under **Sweep through**, then **Sweep once**. This uses the normal shared sweep of up to three available hands in a guild. One opening requires another fleet to guard home. Two openings require three different fleets. A sighting lasts at most 90 seconds. A current independent patrol takes a place from the two available for a flight. A supply branch can leave fewer.
+
+Choose a guard and inspect the named routes. Each hand keeps its usual patrol limits. Pack can narrow risk, raise the ore floor and protect more power for this flight. Silence, protected purposes, explicit guard and exploration callings, current duties, unresolved orders, assembly work, a gentle watch and live commitments can hold a hand. I need a current home reading, an active Command Ship, five cycles of charge for departure and enough spare power after promises. A linked guild, known hand, marked ally, guarded or occupied world, incomplete surface or stale reading closes a destination.
+
+**Send … once** is the live instruction. It can risk one or two ships. It uses the existing War controller and one stationary reserve. The fleet and world locks, paired inspection, shared power limits, changed-target checks and final permission checks remain in force. A hypothetical reply disables the instruction. No shot, substitute target, repeated patrol, permission to spend or change to permanent settings follows from this command.
+
+The flight lasts up to twelve minutes, shortened by either hand’s patrol duration. Keep Pack in view. **End approach and seek home**, switching away from Pack, hiding or freezing the page releases unsent approaches. A fleet that has left can still lose its ship. It seeks a verified exit when possible. Closing the browser ends local observation and cannot guarantee a return. Check actual positions before another attempt. An uncertain order is never retried automatically.
+
+Watch or hear the two lines together. A departure in progress means I am awaiting a report. Only a matching terminal report can name a seizure. Home and hull loss can stay unknown. **Study …’s return** opens that hand’s existing Lessons. The room retains no standing authority after the flight.
+
+The Pack tests use inert fixtures and intercepted browser routes. They compare the matching engine with exhaustive search on 180 small positions, exercise the 128-hand board, and follow a synthetic pair through departure, completion, late refusal, withdrawal and missing evidence. No real fleet movement is needed for these checks.
+
 ## Finding an opening
 
 The iris has one point per hand. The selected hand is outlined. Bright green marks a candidate, rose a hold, amber a reading without an open line and blue-grey a lost signal. Numbered worlds appear around the rim as the selected hand sees them. They are selectable. A public observer sees reflected worlds without scouting authority or private campaign history.
@@ -30,7 +67,7 @@ Later returns can reject the candidate. They never select or modify it. A tighte
 
 ## Verification
 
-Run `node --test tests/ambush.spec.mjs tests/predation.spec.mjs tests/predation-view.spec.mjs tests/strategy.spec.mjs tests/campaign-scale.spec.mjs tests/sortie.spec.mjs`. The browser tests block all external traffic. The phone exercise uses the actual Hunt, campaign, and sortie code with synthetic readings for 33 hands. It checks the richest eligible guard, a new ally, a tighter limit, hidden and closed views, the four-sweep ceiling and a reload after return. Its two-ore return is a fixture. A real testnet ambush needs separate evidence.
+Run `node --test --test-concurrency=1 tests/ambush.spec.mjs tests/predation.spec.mjs tests/predation-view.spec.mjs tests/predation-pack.spec.mjs tests/predation-pack-view.spec.mjs tests/strategy.spec.mjs tests/campaign-scale.spec.mjs tests/sortie.spec.mjs`. The browser tests block all external traffic. The phone exercise uses the actual Hunt, campaign, and sortie code with synthetic readings for 33 hands. It checks the richest eligible guard, a new ally, a tighter limit, hidden and closed views, the four-sweep ceiling and a reload after return. Its two-ore return is a fixture. A real testnet ambush or Pack flight needs separate evidence.
 
 ## A single guarded approach
 

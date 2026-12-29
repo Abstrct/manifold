@@ -25,10 +25,11 @@ import Eye from './predation-eye'
 import Challenge from './challenge-view'
 import { DuelView } from './duel-view'
 import { Study } from './predation-study'
+import { PackRoom } from './predation-pack-view'
 import './predation.css'
 
 type Props = { being: Being; quiet: boolean }
-type Mode = 'Openings' | 'Replies' | 'Lessons'
+type Mode = 'Openings' | 'Pack' | 'Replies' | 'Lessons'
 const time = (at: number) =>
   new Date(at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' })
 const place = (row: Row) => row.slot + 1 + ' · ' + row.name
@@ -273,7 +274,14 @@ export default function Predation({ being: b, quiet }: Props) {
   const seen = new Set(rows.flatMap((r) => r.targets.map((t) => t.planetId))).size
   const reachable = new Set(rows.flatMap((r) => r.targets.filter((t) => !t.blocked).map((t) => t.planetId))).size
   const full = !!(target && row?.source === 'mine')
-  const panel: Mode = mode === 'Lessons' && mine ? 'Lessons' : mode === 'Replies' && full ? 'Replies' : 'Openings'
+  const panel: Mode =
+    mode === 'Pack'
+      ? 'Pack'
+      : mode === 'Lessons' && mine
+        ? 'Lessons'
+        : mode === 'Replies' && full
+          ? 'Replies'
+          : 'Openings'
   useEffect(() => {
     if (!focus && row?.body) choose(row.id)
   }, [focus, row?.id, !!row?.body])
@@ -297,7 +305,7 @@ export default function Predation({ being: b, quiet }: Props) {
     if (p !== 'Openings') ambush.stop()
     tab(p)
     top()
-    if (p === 'Lessons') stop()
+    if (p === 'Lessons' || p === 'Pack' || panel === 'Pack') stop()
   }
   const current = target && stamped(target, now)
   const headline = !mine
@@ -315,26 +323,46 @@ export default function Predation({ being: b, quiet }: Props) {
               : count(row) === 1
                 ? 'I see one opening.'
                 : 'I see ' + count(row) + ' openings.'
+  const heading = (
+    <div className="pr-top">
+      <span className="be-brow">
+        <b>Hunt</b> <span>/</span> {mine ? 'My hands' : 'Public observation'} · {views} of {rows.length} in reach
+      </span>
+      <nav aria-label="Hunt">
+        {(['Openings', 'Pack', 'Replies', 'Lessons'] as const).map((item) => (
+          <button
+            key={item}
+            disabled={(item === 'Replies' && !full) || (item === 'Lessons' && !mine)}
+            aria-pressed={panel === item}
+            onClick={() => turn(item)}
+          >
+            {item}
+          </button>
+        ))}
+      </nav>
+    </div>
+  )
+  if (panel === 'Pack')
+    return (
+      <section className="be-page pr-room" aria-label="Hunt" ref={room}>
+        {heading}
+        <PackRoom
+          b={b}
+          quiet={quiet}
+          rows={rows}
+          watch={run}
+          sweep={(id) => start(id, small, false)}
+          stop={stop}
+          study={(id) => {
+            pick(id)
+            turn('Lessons')
+          }}
+        />
+      </section>
+    )
   return (
     <section className="be-page pr-room" aria-label="Hunt" ref={room}>
-      <div className="pr-top">
-        <span className="be-brow">
-          <b>Hunt</b> <span>/</span> {mine ? 'My hands' : 'Public observation'} · {views} of {rows.length} in
-          reach
-        </span>
-        <nav aria-label="Hunt">
-          {(['Openings', 'Replies', 'Lessons'] as const).map((item) => (
-            <button
-              key={item}
-              disabled={(item === 'Replies' && !full) || (item === 'Lessons' && !mine)}
-              aria-pressed={panel === item}
-              onClick={() => turn(item)}
-            >
-              {item}
-            </button>
-          ))}
-        </nav>
-      </div>
+      {heading}
       {b.choice && <Battle b={b} quiet={quiet} watching={watching} />}
       <div className={'pr-main' + (panel !== 'Openings' ? ' pr-short' : '')}>
         <div className="pr-select">
