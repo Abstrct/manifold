@@ -21,6 +21,7 @@ import { senses, type InsideSense, type InsideScene } from './inside'
 import { sceneFor, nearest, stepHand, thought, titles } from './inside-lens'
 import { InsideEar, type InsideCue } from './inside-ear'
 import { localVoice, sound } from './hearing'
+import { useNameCall } from './named-hand'
 import Grip from './grip'
 import { UndertoneDoor } from './undertone-door'
 import { side, taps } from './sonify'
@@ -178,9 +179,10 @@ export default function Inhabit({ being: b, quiet, message, toggleSound }: Props
   const [guide, teach] = useState(false)
   const [naming, name] = useState(false)
   const [seenHint, taught] = useState(false)
+  const call = useNameCall(b, focus, !seen || guide || grip)
   const alert = h.caption && h.mix.captions ? h.caption : undefined
   const taking = h.scanning
-  const interrupted = taking || (h.caption?.priority ?? 0) >= 70 || !seen || guide || grip
+  const interrupted = taking || (h.caption?.priority ?? 0) >= 70 || !seen || guide || grip || !!call.voice
   const wandering = gliding && !interrupted
   const attention = h.caption && (taking || h.caption.priority >= 85) ? h.caption.slot : focus
   const s = sceneFor(w, height, hands, sense, attention, quiet)
@@ -284,7 +286,12 @@ export default function Inhabit({ being: b, quiet, message, toggleSound }: Props
     return () => sound.drift(false)
   }, [scoring])
   useLayoutEffect(() => {
-    ear.update(s, h, { pace, quiet: m.conductor.shift.active, paused: !seen || taking || guide, onCue: heard })
+    ear.update(s, h, {
+      pace,
+      quiet: m.conductor.shift.active,
+      paused: !seen || taking || guide || !!call.voice,
+      onCue: heard,
+    })
     if (manual.current) {
       manual.current = false
       ear.feel(s.focus === s.next.slot ? 'absence' : s.focus)
@@ -384,7 +391,10 @@ export default function Inhabit({ being: b, quiet, message, toggleSound }: Props
       teach(!guide)
     } else if (k === 'v') voice()
     else if (guide) return
-    else if (k === ' ' && !(e.target instanceof HTMLButtonElement)) whole()
+    else if (k === 'n') {
+      if (call.hear()) flash(performance.now())
+      else m.notify(call.label ? 'My call is waiting for quiet.' : 'Touch a living hand to hear its name.')
+    } else if (k === ' ' && !(e.target instanceof HTMLButtonElement)) whole()
     else if (k === 'arrowleft' || k === 'arrowright')
       turn(senses[(i + (k === 'arrowleft' ? -1 : 1) + senses.length) % senses.length])
     else if (k === 'arrowup' || k === 'arrowdown') feel(stepHand(s, k === 'arrowup' ? 1 : -1))
@@ -472,7 +482,22 @@ export default function Inhabit({ being: b, quiet, message, toggleSound }: Props
               <ChevronLeft />
             </button>
             <div role="status" aria-live="polite" aria-atomic="true">
-              <span>{lead}</span>
+              {call.label && !alert ? (
+                <button
+                  className="inc-name"
+                  title="Hear this name [N]"
+                  aria-label={'Hear the name ' + call.label}
+                  disabled={call.muted}
+                  onClick={() => {
+                    if (call.hear()) flash(performance.now())
+                  }}
+                >
+                  <AudioLines size={13} />
+                  <span>{call.voice || (focus === undefined ? call.label : lead)}</span>
+                </button>
+              ) : (
+                <span>{lead}</span>
+              )}
               <h1>{title}</h1>
               <p>{words}</p>
             </div>
@@ -546,6 +571,9 @@ export default function Inhabit({ being: b, quiet, message, toggleSound }: Props
           </p>
           <p>
             <b>Space</b> Feel the center. <b>Shift + L</b> Hear every hand.
+          </p>
+          <p>
+            <b>N</b> Touch a hand and hear the shape of its name. I can also press the name itself.
           </p>
           <p>
             <b>A</b> Drift between senses. <b>F</b> Let the words go. <b>M</b> Mute.

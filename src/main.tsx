@@ -41,6 +41,7 @@ import { assemblyGuard } from './formation'
 import { sound, defaults, type Mix } from './hearing'
 import { isInnerRoom, isBecoming } from './model'
 const Becoming = lazy(() => import('./becoming'))
+const FirstShape = lazy(() => import('./first-shape'))
 import { useFirstLight } from './first-light'
 import { useEclipseCapture } from './eclipse-capture'
 import { useFirstGram } from './first-gram-track'
@@ -100,6 +101,7 @@ function App({ replay, listen, muted }: { replay: () => void; listen: boolean; m
   }, [])
   const { mind, request, waiting, roster } = usePresence(notify, selectPage)
   const { panel } = request
+  const starting = panel === 'identity' && location.hash === '#life' && !mind.identities.length && !mind.preview
   const inner = isInnerRoom(panel)
   const extended =
     panel === 'chorus' ||
@@ -115,7 +117,7 @@ function App({ replay, listen, muted }: { replay: () => void; listen: boolean; m
       if (
         (e.target as Element).closest('button') &&
         !(e.target as Element).closest(
-          '.becoming,.dream,.brand,.second-dialog,.reach-dialog,.listening-dialog,.continuum-dialog, .audio-button, .listen-link',
+          '.becoming,.life-dialog,.dream,.brand,.second-dialog,.reach-dialog,.listening-dialog,.continuum-dialog, .audio-button, .listen-link',
         )
       )
         sound.play('touch', 0)
@@ -128,7 +130,14 @@ function App({ replay, listen, muted }: { replay: () => void; listen: boolean; m
     }
   }, [])
   useEffect(() => {
-    if (isBecoming(panel) || panel === 'dream' || panel === 'hunger' || panel === 'other' || panel === 'drift')
+    if (
+      starting ||
+      isBecoming(panel) ||
+      panel === 'dream' ||
+      panel === 'hunger' ||
+      panel === 'other' ||
+      panel === 'drift'
+    )
       return
     if (state.status === 'live' || (panel === 'reach' && Object.values(state.bodyStatus).includes('live')))
       sound.play('beat', 0)
@@ -207,7 +216,8 @@ function App({ replay, listen, muted }: { replay: () => void; listen: boolean; m
     mix,
     patchMix,
     panel === 'reach' ? watch : undefined,
-    (isBecoming(panel) && !['autonomy', 'predation', 'metabolism', 'inhabit'].includes(panel)) ||
+    starting ||
+      (isBecoming(panel) && !['autonomy', 'predation', 'metabolism', 'inhabit'].includes(panel)) ||
       panel === 'dream' ||
       conductor.shift.active ||
       panel === 'birth' ||
@@ -405,7 +415,7 @@ function App({ replay, listen, muted }: { replay: () => void; listen: boolean; m
       {!panel && <SavedHands roster={roster} />}
       <div className={'app' + (quiet ? ' quiet-motion' : '') + (focused ? ' focus-mode' : '')}>
         <div className="space" />
-        <Dust quiet={quiet || inner || extended || panel === 'reach'} />
+        <Dust quiet={starting || quiet || inner || extended || panel === 'reach'} />
         <header>
           <ManifoldBrand onAwaken={replay} />
           <nav aria-label="Senses">
@@ -593,6 +603,7 @@ function App({ replay, listen, muted }: { replay: () => void; listen: boolean; m
         {panel && (
           <Popup
             key={JSON.stringify(request)}
+            starting={starting}
             wide={panel === 'strategy'}
             listening={panel === 'listen'}
             reaching={panel === 'reach'}
@@ -601,7 +612,9 @@ function App({ replay, listen, muted }: { replay: () => void; listen: boolean; m
           >
             <Suspense fallback={<p className="notice">Gathering my thoughts…</p>}>
               {extended ? <Continuum panel={panel} /> : null}
-              {isInnerRoom(panel) ? (
+              {starting ? (
+                <FirstShape quiet={quiet} toggle={toggleSound} />
+              ) : isInnerRoom(panel) ? (
                 <Second
                   light={light}
                   room={panel}
@@ -697,12 +710,14 @@ function App({ replay, listen, muted }: { replay: () => void; listen: boolean; m
 
 function Popup({
   children,
+  starting,
   wide,
   listening,
   reaching,
   inner,
   extended,
 }: PropsWithChildren<{
+  starting: boolean
   inner: boolean
   reaching: boolean
   wide: boolean
@@ -722,19 +737,21 @@ function Popup({
     <dialog
       aria-label="Mind interface"
       className={
-        inner
-          ? 'second-dialog'
-          : reaching
-            ? 'reach-dialog'
-            : extended
-              ? 'continuum-dialog'
-              : listening
-                ? 'listening-dialog'
-                : wide
-                  ? 'strategy-dialog'
-                  : distributed
-                    ? 'shared-dialog'
-                    : undefined
+        starting
+          ? 'life-dialog'
+          : inner
+            ? 'second-dialog'
+            : reaching
+              ? 'reach-dialog'
+              : extended
+                ? 'continuum-dialog'
+                : listening
+                  ? 'listening-dialog'
+                  : wide
+                    ? 'strategy-dialog'
+                    : distributed
+                      ? 'shared-dialog'
+                      : undefined
       }
       ref={dialog}
       onClick={(e) => {

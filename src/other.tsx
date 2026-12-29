@@ -348,6 +348,11 @@ function Encounter({ quiet, muted, train, waking }: Input & { train: () => void 
             {name}
             {location ? ' · ' + location : ''}
           </p>
+          {!memory && (
+            <button className="ot-inhabit" title="Inhabit [I]" onClick={() => m.open('inhabit')}>
+              Inhabit <kbd>I</kbd>
+            </button>
+          )}
         </div>
         <div className="ot-them">
           <small>{memory ? 'Encounter' : sample ? 'Other mind' : 'Unresolved'}</small>

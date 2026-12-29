@@ -139,6 +139,14 @@
   background: var(--sea);
   color: #051517;
 }
+.ot .ot-inhabit {
+  border-color: #8addca52;
+  color: var(--sea);
+  min-height: 39px;
+  margin-top: 12px;
+  pointer-events: auto;
+  background: #091821bb;
+}
 .ot .ot-memory {
   color: #ffcdad;
   border-color: #ef916965;

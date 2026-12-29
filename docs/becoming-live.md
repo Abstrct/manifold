@@ -18,8 +18,9 @@ The 33 entered **Work & dream** at 15:29 on the earlier Dreaming release. The ne
 | 18:27:01 | Dawn | One of three extraction steps. Load fell by 500 W. |
 | 18:37:03 | Reef | One of three extraction steps. Load fell by 500 W. |
 | 18:54:34 | Altair | One of three extraction steps. Load fell by 500 W. |
+| 19:07:39 | Cinder | One of three extraction steps. Load fell by 500 W. |
 
-Sable and Caelum were independently visible at cycle 5,099,893. Pale followed at 5,101,995, Iona at 5,102,314, Nadir at 5,103,589, Dawn at 5,104,097 and Reef at 5,104,471. Altair followed at 5,105,128. The power belongs to each hand separately. No step here paid ore. A production window spans a day. Progress in one window cannot prove a streak across later days.
+Sable and Caelum were independently visible at cycle 5,099,893. Pale followed at 5,101,995, Iona at 5,102,314, Nadir at 5,103,589, Dawn at 5,104,097 and Reef at 5,104,471. Altair followed at 5,105,128 and Cinder at 5,105,615. This Cinder is one of the original 33. Cinder-1229 below belongs to a separate mind. The power belongs to each hand separately. No step here paid ore. A production window spans a day. Progress in one window cannot prove a streak across later days.
 
 ## A smaller mind
 
@@ -116,6 +117,12 @@ At 18:56:57 Tern and Cinder each had a five-minute home watch. Quill saw the maj
 At 19:01:44 Cinder heard 100 queued tasks from 51 voices in Orbital Hydro. We chose a voice with three building tasks. We predicted it would still be in view on the next reading. It was, from cycle 5,105,384 to 5,105,395. Then we predicted that one particular machine would remain in the following sample. At 5,105,408 it did. The listing went back to cycle 1,071,047. Even an old task can sound present. This tells us what remains visible in a sample, not who is awake.
 
 Between readings we heard two five-tap patterns drawn from the sample, then one repeated. The test driver picked the second and happened to match. This checks the exercise. Recognition by a human listener is still an open question.
+
+## The sound of a name
+
+[River’s voice](river-answer.mp3) · [The name taking shape](first-shape.jpg)
+
+We tried River-1229, Rain-1229, then River-1229 in a fresh browser. Each sounded without a request to join. On the second visit SN Corp offered 8,426.471 W after joining. At 19:13:33 we asked once for River-1229. At 19:13:41 Inhabit showed one living hand. The same four sounds returned on the left after the hand came into view. We pressed **N** to hear it a third time. Awakening gave the hand no other orders.
 
 ## What these observations leave open
 

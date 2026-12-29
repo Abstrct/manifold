@@ -151,6 +151,18 @@
   flex: none;
   width: 42px;
 }
+.inc .inc-present button.inc-name {
+  display: inline-flex;
+  gap: 7px;
+  min-height: 32px;
+  width: auto;
+  max-width: 100%;
+  color: var(--inc-accent);
+}
+.inc .inc-present button.inc-name span {
+  letter-spacing: 0.08em;
+  overflow-wrap: anywhere;
+}
 .inc-track {
   display: flex;
   gap: clamp(18px, 3vw, 55px);

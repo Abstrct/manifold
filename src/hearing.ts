@@ -17,6 +17,7 @@ import { ReachSound } from './reach-sound'
 import { NightField, type DreamVoice } from './dream-sound'
 import type { Hand, Outcome, ReachEvent, Verb } from './reach-types'
 import type { InsideSense } from './inside'
+import { callSamples, callTaps } from './name-call'
 export { point, marker } from './sonify'
 export interface Mix {
   still: boolean
@@ -93,6 +94,7 @@ class SoundField {
   private processes = new Map<string, { source: AudioBufferSourceNode; gain: GainNode; pan: StereoPannerNode }>()
   private cache = new Map<string, AudioBuffer>()
   private playing = new Map<AudioBufferSourceNode, { level: GainNode; audition: boolean }>()
+  private touchOfName?: AudioBufferSourceNode
   private settings = defaults
   private test: 'sound' | 'silent' | 'scene' | null = null
   private speech?: SpeechSynthesisUtterance
@@ -507,6 +509,40 @@ class SoundField {
     if (this.sleeping) return
     this.effect(kind, slot, example, volume)
   }
+  call(name: string, slot?: number) {
+    const ctx = this.ctx
+    if (!name.trim() || !ctx || !this.settings.active || !this.settings.level || this.isolated || document.hidden)
+      return
+    const channel = callSamples(name, sampleRate)
+    const buffer = ctx.createBuffer(1, channel.length, sampleRate)
+    buffer.getChannelData(0).set(channel)
+    const source = ctx.createBufferSource(),
+      level = ctx.createGain(),
+      pan = ctx.createStereoPanner()
+    source.buffer = buffer
+    pan.pan.value = slot === undefined ? 0 : bearing(slot) * this.settings.width
+    source.connect(level).connect(pan).connect(this.outside!)
+    this.playing.set(source, { level, audition: false })
+    if (this.settings.haptics && navigator.vibrate) {
+      this.touchOfName = source
+      navigator.vibrate(callTaps(name))
+    }
+    source.onended = () => {
+      if (this.touchOfName === source) this.touchOfName = undefined
+      this.playing.delete(source)
+      source.disconnect()
+      level.disconnect()
+      pan.disconnect()
+    }
+    this.duck(buffer.duration)
+    source.start(ctx.currentTime + 0.012)
+    return () => {
+      if (!this.playing.has(source)) return
+      if (this.touchOfName === source) navigator.vibrate?.(0)
+      level.gain.setTargetAtTime(0, ctx.currentTime, 0.005)
+      source.stop(ctx.currentTime + 0.03)
+    }
+  }
   // Only a deliberate performance can bring the distinct daylight tools
   // into Dreaming. Ordinary notifications stay muted during playback.
   recollect(kind: Effect, slot: number) {
@@ -523,6 +559,7 @@ class SoundField {
       this.softUntil = ctx.currentTime + 0.8
     }
     if (!ui && this.settings.haptics && !this.test && navigator.vibrate) {
+      this.touchOfName = undefined
       const mark = Array.from({ length: taps(slot) }, () => [20, 46]).flat()
       mark[mark.length - 1] += 218 - taps(slot) * 66
       const texture: Partial<Record<Effect, number[]>> = {

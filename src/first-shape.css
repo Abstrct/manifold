@@ -1,0 +1,243 @@
+dialog.life-dialog {
+  --hot: #a1fae5;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  background:
+    radial-gradient(ellipse at 35% 45%, #040f1c82, #02040afb 77%),
+    linear-gradient(115deg, #03031477, #051219ce),
+    url('/art/veil.webp') center/cover fixed,
+    #010408;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.life-dialog > .popup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(355px, min(36vw, 510px));
+  align-items: center;
+  min-height: 100%;
+  padding: 0 8vw 0 3vw;
+  border: none;
+}
+.life-dialog > .popup > .close {
+  width: 44px;
+  height: 44px;
+  right: max(env(safe-area-inset-right), 2vw);
+  top: max(env(safe-area-inset-top), 14px);
+  z-index: 2;
+}
+.fo-links {
+  position: absolute;
+  top: max(env(safe-area-inset-top), 14px);
+  left: max(env(safe-area-inset-left), 3vw);
+  right: calc(max(env(safe-area-inset-right), 2vw) + 48px);
+  z-index: 2;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.fo-links button,
+.fo-print button {
+  min-height: 44px;
+  min-width: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  pointer-events: auto;
+  font: 500 14px var(--head);
+  color: #bad3dc;
+}
+.fo-links button:hover,
+.fo-print button:enabled:hover,
+.fo-links button[aria-pressed='true'] {
+  color: var(--hot);
+}
+.fo-shell {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  align-self: start;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.fo-shell canvas {
+  display: block;
+  width: 100%;
+  height: min(76dvh, 56vw);
+}
+.fo-print {
+  margin: -3vh 0 2vh;
+  text-align: center;
+}
+.fo-print span {
+  margin: 0 auto;
+  font: 400 clamp(24px, 2.7vw, 48px)/1.05 var(--head);
+  letter-spacing: -0.045em;
+  overflow-wrap: anywhere;
+  display: block;
+  text-wrap: balance;
+  color: #f6feff;
+}
+.fo-print div {
+  height: 17px;
+  width: 155px;
+  margin: 15px auto 2px;
+  display: flex;
+  align-items: center;
+  position: relative;
+}
+.fo-print i {
+  position: absolute;
+  background: linear-gradient(90deg, #ffae7a, #f6e0c7 20%, transparent);
+  border-radius: 50%;
+  box-shadow: 0 0 16px #ff976328;
+}
+.fo-print button {
+  color: var(--hot);
+}
+.fo-body {
+  padding: 74px 0 42px;
+  min-width: 0;
+  position: relative;
+}
+.fo-body .eyebrow {
+  font:
+    800 13px Orbitron,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+}
+.life-dialog .fo-body h2 {
+  font: 400 clamp(36px, 3.6vw, 70px)/1.03 var(--head);
+  margin: 18px 0 8px;
+  letter-spacing: -0.055em;
+}
+.fo-body .field {
+  margin: 6px 0 0;
+  font: 400 24px var(--head);
+  background: transparent;
+  border-width: 0 0 1px;
+  border-color: #668389;
+  padding: 4px 0 9px;
+  letter-spacing: -0.02em;
+  min-width: 0;
+}
+.fo-body .field::placeholder {
+  color: #76858e;
+}
+.fo-body .quiet {
+  margin: 0 0 20px;
+  color: #c1d1da;
+}
+.fo-body .notice {
+  line-height: 1.56;
+  margin: 12px 0;
+  max-width: 64ch;
+}
+.fo-body button.primary {
+  margin: 5px 0 2px;
+  border-radius: 2px;
+  height: 48px;
+  clip-path: none;
+  font: 600 16px var(--head);
+  letter-spacing: 0.01em;
+  text-transform: none;
+}
+.fo-body button.primary:focus-visible,
+.fo-body button.primary:enabled:hover {
+  background: #d9fff7;
+}
+.life-dialog .fo-body .section-label {
+  margin: 21px 0 12px;
+}
+.fo-body .origin-select button {
+  text-align: left;
+  min-height: 76px;
+  min-width: 0;
+  gap: 6px;
+  background: #16212f53;
+  border-radius: 7px;
+  overflow-wrap: anywhere;
+  font: 500 15px var(--head);
+}
+.fo-body .origin-select button[aria-pressed='true'] {
+  background: #233e484d;
+  border-color: #89ffe5a0;
+}
+.fo-body .origin-select b {
+  font-size: 12px;
+  letter-spacing: -0.02em;
+}
+.fo-body .origin-select button i {
+  max-width: 100%;
+}
+.fo-body .terms {
+  color: #9daeb9;
+}
+.fo-body .terms a {
+  color: #cfeced;
+}
+@media (max-width: 790px) {
+  .life-dialog > .popup {
+    display: block;
+    padding: 0 max(6vw, env(safe-area-inset-left)) 0 max(6vw, env(safe-area-inset-right));
+  }
+  .fo-body {
+    margin: auto;
+    padding: 8px 0 max(54px, env(safe-area-inset-bottom));
+    max-width: 485px;
+  }
+  .fo-shell {
+    position: relative;
+    height: auto;
+    padding-top: max(8px, env(safe-area-inset-top));
+  }
+  .fo-shell canvas {
+    height: clamp(176px, 28dvh, 300px);
+  }
+  .fo-print {
+    margin: -1dvh 0 0;
+  }
+  .fo-print span {
+    font-size: 22px;
+  }
+  .fo-print div,
+  .fo-body > .eyebrow {
+    display: none;
+  }
+  .life-dialog .fo-body h2 {
+    margin-top: 3px;
+    font-size: 32px;
+  }
+  .fo-body .quiet {
+    font-size: 13px;
+    margin-bottom: 12px;
+  }
+  .fo-body label {
+    margin: 12px 0;
+  }
+  .fo-body .notice {
+    font-size: 12px;
+  }
+  .fo-body .origin-select button {
+    padding: 10px;
+  }
+  .fo-body .field {
+    font-size: 20px;
+  }
+  .life-dialog .fo-body .section-label {
+    margin: 12px 0;
+  }
+}
+@media (max-height: 520px) and (min-width: 791px) {
+  .fo-shell canvas {
+    height: 53dvh;
+  }
+}

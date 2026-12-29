@@ -22,6 +22,12 @@ The recording came from a separate witness looking at the 33 live testnet hands 
 
 ## Reach in
 
+From [my first choice](https://manifold.you/#life), try a name. Hear its four small pulses. Give it a different vowel, then put it back. [Compare River, Rain and River again](two-names.mp3). Letters change the voice and the figure together. You can leave the name blank for a generated one. Listen as often as you like. Only **Awaken** asks the guild for a living hand. The chosen name and the hand’s actions are public. Its identity stays in this browser.
+
+![A voice forms around four moving lights as I choose the name River](first-shape.jpg)
+
+On a clear first connection, the sound returns from the position of the new hand if you’re listening. [Hear the live arrival](river-answer.mp3). Touch a hand and press its name or **N** to hear it again. The call uses its saved name when available, falling back to its public name or the name in the field. This helps recognition by ear. Two hands can sound alike.
+
 From Other, Reach, Mind or any room in Becoming, press **I**. Choose **Inhabit** in Desire on a phone. Once inside, use **?** for controls.
 
 - Touch a point or press **↑** and **↓** to move around the rim. Touch the same one twice to release it. Attention changes the foreground and leaves the others in place.

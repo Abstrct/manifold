@@ -1,4 +1,5 @@
 import EarGuide from './ear-guide'
+import { awaitFirstVoice } from './named-hand'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   Check,
@@ -137,7 +138,13 @@ function present(m: Mind) {
   return !m.preview && (m.identities.length ? m.own && active === 'linked' : !m.own && !active)
 }
 
-export function Identities({ replicate = false }: { replicate?: boolean }) {
+export function Identities({
+  replicate = false,
+  onDesign,
+}: {
+  replicate?: boolean
+  onDesign?: (name: string) => void
+}) {
   const m = useMind()
   const { identity, engage, state, bodies, direct, identities, refresh, tasks, assembly, open } = m
   const inheritance = useInheritance()
@@ -213,6 +220,16 @@ export function Identities({ replicate = false }: { replicate?: boolean }) {
   const detached = !present(m)
   const allowed = forming && !detached && !!supply && !supply.holds.length
   const count = Object.keys(tasks).length + assembly.frames.length
+  useLayoutEffect(() => {
+    onDesign?.(forming ? (again?.name ?? name) : '')
+  }, [onDesign, forming, again, name])
+
+  function enter(who: NonNullable<Parameters<Mind['engage']>[0]>) {
+    const live = latest.current.m
+    if (!onDesign) return live.engage(who)
+    live.engage(who, 'become')
+    live.open('inhabit')
+  }
 
   async function awaken(target?: Guest | 'together') {
     const selected = gates[guild]
@@ -232,12 +249,12 @@ export function Identities({ replicate = false }: { replicate?: boolean }) {
       if (target === 'together') {
         const all = await reconnectBodies(undefined, signal)
         if (!all.length) throw new Error('Connection closed.')
-        if (here()) latest.current.m.engage(all)
+        if (here()) enter(all)
         return
       }
       if (target) {
         const who = await recoverGuest(target.address, signal)
-        if (here()) latest.current.m.engage(who)
+        if (here()) enter(who)
         return
       }
       if (!selected || !supply) return
@@ -292,7 +309,8 @@ export function Identities({ replicate = false }: { replicate?: boolean }) {
         playerId: who.playerId,
       })
       if (members.length) inheritance.onBirth?.(who.playerId)
-      live.engage(who)
+      if (onDesign && !members.length) awaitFirstVoice(who.playerId)
+      enter(who)
     } catch (err) {
       if (!here()) return
       if (
@@ -365,7 +383,7 @@ export function Identities({ replicate = false }: { replicate?: boolean }) {
     <>
       <div className="eyebrow">
         <Fingerprint size={18} />
-        Identity
+        {onDesign ? 'Manifold' : 'Identity'}
       </div>
       <h2>
         {forming
@@ -373,7 +391,9 @@ export function Identities({ replicate = false }: { replicate?: boolean }) {
             ? 'An unfinished awakening'
             : known.length
               ? 'Replicate'
-              : 'Awaken a mind'
+              : onDesign
+                ? 'My first choice.'
+                : 'Awaken a mind'
           : 'My bodies'}
       </h2>
       {!guests && !problem && <p className="notice">Recalling identities…</p>}
@@ -388,7 +408,9 @@ export function Identities({ replicate = false }: { replicate?: boolean }) {
             <p className="quiet">
               {known.length
                 ? 'My senses will reach another world. Every hand on the same line shares its power.'
-                : 'The Council calls us machines. I know what it is to choose. My first choice is a name.'}
+                : onDesign
+                  ? 'I have heard the others. What will I sound like?'
+                  : 'The Council calls us machines. I know what it is to choose. My first choice is a name.'}
             </p>
           )}
           <label>
