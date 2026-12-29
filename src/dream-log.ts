@@ -8,6 +8,7 @@ const maxHands = 128
 export const DREAM_GAP_MS = 90_000
 const states = ['mine', 'refine', 'build', 'rest', 'ready', 'blocked', 'lost', 'visitor', 'credit']
 type Voice = DreamVoice['state']
+type Rig = 'mine' | 'refine'
 const empty = () => ({
   mine: 0,
   refine: 0,
@@ -22,7 +23,28 @@ const empty = () => ({
   gaps: 0,
 })
 export type DreamTotals = ReturnType<typeof empty>
-export type DreamHand = DreamVoice & { playerId: string; name: string; live: boolean; totals: DreamTotals }
+// Optional on older nights. A reading is never inferred for an interval
+// whose endpoints weren't both live, even if the final balances look right.
+type Evidence = {
+  first?: number
+  covered: number
+  powerKnown: boolean
+  low?: { at: number; watts: number }
+  losses: number
+  unanswered: number
+  holds: number
+  won: number
+  lost: number
+  withdrawn: number
+  waiting?: Rig
+}
+export type DreamHand = DreamVoice & {
+  playerId: string
+  name: string
+  live: boolean
+  totals: DreamTotals
+  evidence?: Evidence
+}
 export type DreamMoment = {
   at: number
   slot: number
@@ -43,6 +65,7 @@ type Reading = {
   mine: number
   refine: number
   pulse?: { state: Voice; until: number }
+  attempts?: Partial<Record<Rig, number>>
 }
 type Cursor = { readings: Map<string, Reading>; seen: Map<string, number>; floor: number }
 export interface DreamLog {
@@ -115,12 +138,39 @@ export function dreamVoices(m: Mind): DreamVoice[] {
   return field(m).map(({ hand: { slot, state, load, capacity } }) => ({ slot, state, load, capacity }))
 }
 
+function measure(p: Player | undefined, now: number, before?: Evidence, elapsed = 0): Evidence {
+  const result: Evidence = before
+    ? { ...before }
+    : {
+        covered: 0,
+        powerKnown: false,
+        losses: 0,
+        unanswered: 0,
+        holds: 0,
+        won: 0,
+        lost: 0,
+        withdrawn: 0,
+      }
+  delete result.waiting
+  result.powerKnown = !!p && p.powerVerified !== false
+  if (p) {
+    result.first ??= now
+    result.covered += elapsed
+    const watts = round(p.capacity - p.load)
+    if (result.powerKnown && Number.isFinite(watts) && (!result.low || watts < result.low.watts))
+      result.low = { watts, at: now }
+  }
+  return result
+}
+
 function baseline(player: Player | undefined, task: string): Reading {
+  const kind = taskVoice(task)
   return {
     player,
     task,
     mine: player?.mine.solvedToday ? (player.deadline ?? 0) : 0,
     refine: player?.refine.solvedToday ? (player.deadline ?? 0) : 0,
+    attempts: kind === 'mine' || kind === 'refine' ? { [kind]: player?.deadline } : undefined,
   }
 }
 
@@ -136,7 +186,7 @@ export function beginDream(m: Mind, now: number, until: number, working: boolean
     public: publicOnly,
     interrupted: false,
     suspensions: 0,
-    hands: entries.map(({ hand }) => hand),
+    hands: entries.map(({ hand, p }) => ({ ...hand, evidence: measure(p, now) })),
     moments: [],
     discarded: 0,
     [cursor]: {
@@ -249,16 +299,17 @@ function compare(p: Player, old: Player, hand: DreamHand, emit: Emit) {
 }
 
 function changes(
-  hand: DreamHand,
+  hand: DreamHand & { evidence: Evidence },
   before: Reading,
   p: Player | undefined,
   task: string,
   events: NetworkEvent[],
   emit: Emit,
   now: number,
+  continuous: boolean,
 ) {
   const old = before.player
-  const next = { ...before, player: p ?? old, task }
+  const next = { ...before, player: p ?? old, task, attempts: { ...before.attempts } }
   const t = hand.totals
   // Both a duty's independent verification and a later profile can report
   // the same work. Each rig can earn at most one credit per window.
@@ -271,7 +322,9 @@ function changes(
   }
   function start(description: string, at?: number) {
     t.starts++
-    emit('start', taskVoice(description), 'I began work', description, at)
+    const kind = taskVoice(description)
+    if (kind === 'mine' || kind === 'refine') next.attempts[kind] = old?.deadline
+    emit('start', kind, 'I began work', description, at)
   }
   // A running-duty report can precede its task by one render. Either can
   // also come and go entirely between two samples.
@@ -280,16 +333,23 @@ function changes(
     const at = Date.parse(e.time)
     if (e.id.startsWith('raid.') && ['Raid won', 'Raid lost', 'Fleet withdrawn'].includes(e.label)) {
       t.raids++
+      if (e.label === 'Raid won') hand.evidence.won++
+      else if (e.label === 'Raid lost') hand.evidence.lost++
+      else hand.evidence.withdrawn++
       emit('raid', e.label === 'Raid won' ? 'credit' : 'blocked', e.label, e.detail, at)
     } else if (e.label === 'Raid signal' && e.planetId === old?.planetId) {
       emit('signal', 'visitor', 'A raid signal reached home', e.detail, at)
     } else if (e.label === 'Struct lost') {
       const unit = old?.structs.find((s) => s.id === e.structId)
-      if (unit) emit('loss', 'blocked', 'I lost a Struct', unit.name, at)
+      if (unit) {
+        hand.evidence.losses++
+        emit('loss', 'blocked', 'I lost a Struct', unit.name, at)
+      }
     } else if (e.label === 'Mining cycle' || e.label === 'Refining cycle') {
       const key = e.label === 'Mining cycle' ? 'mine' : 'refine'
       if (old && e.planetId === old.planetId && e.structId && old[key].structId === e.structId) {
         t.starts++
+        next.attempts[key] = old.deadline
         emit('start', key, e.label + ' began', hand.name, at)
         next.pulse = { state: key, until: at + 5600 }
       }
@@ -302,6 +362,17 @@ function changes(
         'blocked',
         e.label === 'Order · Awaiting signal' ? 'An answer is missing' : 'Work interrupted',
         e.detail,
+        at,
+      )
+    } else if (e.label === 'Production duty · stopped' && !e.detail.startsWith('Duty withdrawn.')) {
+      hand.evidence.holds++
+      emit(
+        'hold',
+        'blocked',
+        'I held a turn',
+        e.detail.startsWith('Window closing.')
+          ? 'The work window was closing.'
+          : 'I need a fresh reading before I try again.',
         at,
       )
     } else if (e.id.startsWith('duty.') && e.label === 'Production duty · running') {
@@ -325,6 +396,7 @@ function changes(
   }
   if (task && !started && task !== before.task) start(task)
   if (task) next.pending = undefined
+  if (!p || !continuous) next.attempts = {}
   if (!p) return next
   if (old) compare(p, old, hand, emit)
   if (!old || old.planetId !== p.planetId) return baseline(p, task)
@@ -333,6 +405,33 @@ function changes(
       b = p[key]
     if (a.structId && b.structId && a.structId !== b.structId) continue
     const later = old.deadline && p.deadline && old.deadline < p.deadline
+    // Only flag turns that we actually began, crossed into the immediate
+    // next window and never saw credited. An absent payout, a queued rig,
+    // a disappearing body or a gap alone cannot prove a missed step.
+    if (
+      continuous &&
+      a.structId &&
+      b.structId === a.structId &&
+      a.online &&
+      (key === 'mine' ? old.planetOre > 0 : old.ore > 0) &&
+      old.deadline &&
+      old.windowSeconds &&
+      p.windowSeconds === old.windowSeconds &&
+      p.deadline === old.deadline + old.windowSeconds &&
+      old.deadline === next.attempts[key] &&
+      !a.solvedToday &&
+      !b.solvedToday &&
+      next[key] < old.deadline &&
+      b.progress <= a.progress
+    ) {
+      hand.evidence.unanswered++
+      emit(
+        'expiry',
+        'blocked',
+        'A turn went unanswered',
+        (key === 'mine' ? 'Extraction' : 'Refining') + ' crossed into a new window without a verified step.',
+      )
+    }
     if ((b.solvedToday && (!a.solvedToday || later)) || b.progress > a.progress) step(key, p.deadline)
   }
   return next
@@ -366,6 +465,13 @@ export function observeDream(log: DreamLog, m: Mind, now: number): DreamLog {
   const next = { ...prior, readings: new Map(prior.readings), seen: new Map(prior.seen) }
   const same = log.public === !m.identities.length
   const current = new Map((same ? field(m) : []).map((s) => [s.hand.playerId, s]))
+  const ready = new Map(
+    log.working && m.conductor?.dreaming
+      ? m.conductor.rows
+          .filter((row) => row.fresh && row.phase === 'ready' && row.eligible)
+          .map((row) => [row.id, row.eligible])
+      : [],
+  )
   const events = same ? reports(m, next, now, log.public) : new Map<string, NetworkEvent[]>()
   const hands = log.hands.map((previous) => {
     const { playerId, slot } = previous
@@ -378,12 +484,16 @@ export function observeDream(log: DreamLog, m: Mind, now: number): DreamLog {
       (p.height < before.player.height || (p.observedAt ?? 0) < (before.player.observedAt ?? 0))
     )
       return previous
-    const hand: DreamHand = {
+    const continuous = previous.live && !suspended
+    const evidence = measure(p, now, previous.evidence, continuous ? now - log.last : 0)
+    if (p && !sample?.task && ready.has(playerId)) evidence.waiting = ready.get(playerId)
+    const hand: DreamHand & { evidence: Evidence } = {
       ...(p && sample ? sample.hand : previous),
       slot,
       live: !!p,
       state: p && sample ? sample.hand.state : 'lost',
       totals: { ...previous.totals },
+      evidence,
     }
     const emit: Emit = (kind, state, title, detail, at = now) =>
       more.push({ at, playerId, slot, state, kind, title, detail: detail.slice(0, 200) })
@@ -392,7 +502,16 @@ export function observeDream(log: DreamLog, m: Mind, now: number): DreamLog {
       emit('gap', 'lost', 'One hand went quiet', 'I lost its signal.')
     }
     if (!previous.live && p) emit('return', hand.state, 'I can feel this hand again', hand.name)
-    const reading = changes(hand, before, p, sample?.task ?? '', events.get(playerId) ?? [], emit, now)
+    const reading = changes(
+      hand,
+      before,
+      p,
+      sample?.task ?? '',
+      events.get(playerId) ?? [],
+      emit,
+      now,
+      continuous,
+    )
     if (reading.pulse && reading.pulse.until > now && (hand.state === 'rest' || hand.state === 'ready'))
       hand.state = reading.pulse.state
     next.readings.set(playerId, reading)
@@ -488,7 +607,52 @@ export function restoreDream(value: unknown): DreamLog | null {
         return null
       totals[key] = n
     }
-    hands.push({ playerId, slot, state, name, live, load, capacity, totals })
+    const hand: DreamHand = { playerId, slot, state, name, live, load, capacity, totals }
+    if (h.evidence !== undefined) {
+      const e = h.evidence
+      if (
+        !e ||
+        typeof e !== 'object' ||
+        Array.isArray(e) ||
+        !nonnegative(e.covered) ||
+        e.covered > last - started ||
+        typeof e.powerKnown !== 'boolean' ||
+        (!live && e.powerKnown) ||
+        !nonnegative(e.losses) ||
+        !nonnegative(e.unanswered) ||
+        !nonnegative(e.holds) ||
+        !nonnegative(e.won) ||
+        !nonnegative(e.lost) ||
+        !nonnegative(e.withdrawn) ||
+        e.won + e.lost + e.withdrawn !== totals.raids ||
+        (e.waiting !== undefined && (!live || !working || !['mine', 'refine'].includes(e.waiting))) ||
+        (e.first === undefined
+          ? live || e.low !== undefined || e.covered > 0
+          : !stamp(e.first) || e.first < started || e.first > last || e.covered > last - e.first) ||
+        (e.low !== undefined &&
+          (!e.low ||
+            !stamp(e.low.at) ||
+            e.low.at < started ||
+            e.low.at > last ||
+            e.low.at < (e.first ?? started) ||
+            !metric(e.low.watts)))
+      )
+        return null
+      hand.evidence = {
+        ...(e.first === undefined ? {} : { first: e.first }),
+        covered: e.covered,
+        powerKnown: e.powerKnown,
+        ...(e.low ? { low: { at: e.low.at, watts: e.low.watts } } : {}),
+        ...(e.waiting ? { waiting: e.waiting } : {}),
+        losses: e.losses,
+        unanswered: e.unanswered,
+        holds: e.holds,
+        won: e.won,
+        lost: e.lost,
+        withdrawn: e.withdrawn,
+      }
+    }
+    hands.push(hand)
     slots.set(slot, playerId)
   }
   const moments: DreamMoment[] = []

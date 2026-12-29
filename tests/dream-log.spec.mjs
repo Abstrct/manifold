@@ -4,23 +4,27 @@ import { readFileSync } from 'node:fs'
 import { compileFunction } from 'node:vm'
 import ts from 'typescript'
 
-function load(name, perception) {
+function load(name, perception, recorder, storage) {
   const source = readFileSync(new URL('../src/' + name + '.ts', import.meta.url), 'utf8')
   const { outputText } = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   })
   const api = {}
-  compileFunction(outputText, ['exports', 'require', 'localStorage'])(api, (path) => {
-    assert.equal(path, './perception')
-    return perception
-  })
+  compileFunction(outputText, ['exports', 'require', 'localStorage'])(
+    api,
+    (path) => {
+      if (path === './dream-log') return recorder
+      assert.equal(path, './perception')
+      return perception
+    },
+    storage,
+  )
   return api
 }
 const perception = load('perception')
-const { beginDream, observeDream, endDream, restoreDream, dreamSummary, dreamVoices, DREAM_GAP_MS } = load(
-  'dream-log',
-  perception,
-)
+const recorder = load('dream-log', perception)
+const { beginDream, observeDream, endDream, restoreDream, dreamSummary, dreamVoices, DREAM_GAP_MS } = recorder
+const { summarizeNight, distillNight, passageLimit, morningLimit } = load('dream-memory', perception, recorder)
 const [echo] = JSON.parse(readFileSync(new URL('../src/echoes.json', import.meta.url), 'utf8'))
 const a = {
   ...echo,
@@ -281,4 +285,240 @@ test('invalid storage cannot become a voice or an executable session', () => {
     edit(corrupted)
     assert.equal(restoreDream(corrupted), null)
   }
+})
+
+test('coverage excludes both sides of a gap and power pressure only considers known readings', () => {
+  const absent = { ...a, id: '1-423' }
+  const both = (one = a, status = 'live') => {
+    const m = mind([one, absent])
+    m.state.bodyStatus[absent.id] = status
+    return m
+  }
+  const first = start(both({ ...a, powerVerified: false, load: 99999 }, 'stale'))
+  const heard = observeDream(first, both({ ...a, capacity: 560 }, 'stale'), 2000)
+  assert.equal(summarizeNight(heard).coverage, 0.5)
+  assert.equal(summarizeNight(heard).unheard, 1)
+  const back = observeDream(heard, both(), 3000)
+  const full = observeDream(back, both(), 4000)
+  assert.equal(summarizeNight(full).coverage, 4 / 6)
+  const gap = observeDream(full, both(a, 'stale'), 5000)
+  const last = observeDream(gap, both(), 6000)
+  const saved = restoreDream(JSON.parse(JSON.stringify(endDream(last, 6000))))
+  const s = summarizeNight(saved)
+  assert.equal(s.coverage, 0.6)
+  assert.equal(s.unheard, 0)
+  assert.equal(s.live, 2)
+  assert.equal(s.gaps, 1)
+  assert.equal(s.overloaded, 1)
+  assert.equal(s.tight, 1)
+  assert.equal(s.closest.watts, -15)
+  assert.equal(s.closest.at, 2000)
+  assert.equal(s.closest.slot, saved.hands[0].slot)
+  assert.equal(s.elapsed, 5000)
+  const unverified = start(mind([{ ...a, powerVerified: false }]))
+  assert.equal(summarizeNight(unverified).closest, undefined)
+  assert.equal(summarizeNight(unverified).coverage, undefined)
+})
+
+test('unconfirmed turns require an attempted rig spanning consecutive observed windows without credit', () => {
+  const working = mind()
+  working.tasks[a.id] = { name: 'Extracting ore' }
+  const tried = observeDream(start(), working, 2000)
+  const later = mind([{ ...a, deadline: 120 }])
+  later.conductor = { dreaming: true, rows: [{ id: a.id, fresh: true, phase: 'ready', eligible: 'mine' }] }
+  const turn = observeDream(tried, later, 61000)
+  const s = summarizeNight(turn)
+  assert.equal(s.unanswered, 1)
+  assert.equal(s.waiting, 1)
+  assert.equal(s.mine, 0)
+  assert.deepEqual(kinds(turn), ['start', 'expiry'])
+  assert.equal(summarizeNight(observeDream(turn, later, 62000)).unanswered, 1)
+  const silent = mind()
+  silent.state.bodyStatus[a.id] = 'stale'
+  const broken = observeDream(observeDream(tried, silent, 4000), mind(), 8000)
+  const verified = observeDream(tried, mind([{ ...a, mine: { ...a.mine, solvedToday: true } }]), 15000)
+  for (const watch of [start(), broken, verified]) {
+    assert.equal(summarizeNight(observeDream(watch, later, 61000)).unanswered, 0)
+  }
+  for (const change of [
+    { deadline: 180 },
+    { planetId: '2-9999' },
+    { mine: { ...a.mine, structId: '5-80' } },
+    { mine: { ...a.mine, structId: undefined } },
+    { mine: { ...a.mine, progress: 1 } },
+    { mine: { ...a.mine, solvedToday: true } },
+  ]) {
+    const sample = mind([{ ...a, deadline: 120, ...change }])
+    assert.equal(summarizeNight(observeDream(tried, sample, 61000)).unanswered, 0)
+  }
+  for (const row of [{ fresh: false }, { phase: 'busy' }, { eligible: undefined }]) {
+    const m = { ...later, conductor: { dreaming: true, rows: [{ ...later.conductor.rows[0], ...row }] } }
+    assert.equal(summarizeNight(observeDream(tried, m, 61000)).waiting, 0)
+  }
+})
+
+test('under a minute carries credited work, pressure, unanswered orders, visitors, losses and the final chord', () => {
+  const [ship] = a.structs
+  const next = mind([
+    {
+      ...a,
+      mine: { ...a.mine, solvedToday: true },
+      refine: { ...a.refine, solvedToday: true },
+      ore: 1,
+      alpha: 20,
+      load: a.capacity + 25,
+      visitor: '9-1003',
+      structs: [{ ...ship, hp: ship.hp - 2 }],
+    },
+  ])
+  next.memories = [
+    event('duty.' + a.id + '.1450.stopped', 'Production duty · stopped', 'Window closing.', 1450),
+    event('duty.' + a.id + '.1470.stopped', 'Production duty · stopped', 'Duty withdrawn.', 1470),
+    event('own-' + a.id + '-1500', 'Order · Interrupted', 'Refining ore'),
+    ...['Raid won', 'Raid lost', 'Fleet withdrawn'].map((name, i) => ({
+      ...event('raid.' + a.id + '.' + (a.height + i), name, '', 1510 + i),
+      height: a.height + i,
+    })),
+  ]
+  next.state.events = [{ ...event('s', 'Struct lost', '', 1600), structId: ship.id }]
+  const saved = endDream(observeDream(start(), next, 2000), 2500, true)
+  const trimmed = restoreDream({ ...saved, discarded: saved.moments.length, moments: [] })
+  const s = summarizeNight(trimmed)
+  assert.deepEqual(
+    [s.won, s.lost, s.withdrawn, s.raids, s.losses, s.damage, s.holds, s.interruptions],
+    [1, 1, 1, 3, 1, 2, 1, 1],
+  )
+  const brief = distillNight(trimmed)
+  assert.equal(brief.length, 9)
+  assert.ok(brief.length * passageLimit + 3900 <= morningLimit && morningLimit < 60000)
+  assert.deepEqual(
+    brief.map((b) => b.lead?.state),
+    ['mine', 'refine', 'credit', 'blocked', 'blocked', 'visitor', 'blocked', undefined, undefined],
+  )
+  const spoken = brief.map((b) => b.spoken).join(' ')
+  for (const text of [
+    '1 mining step',
+    '1 refining step',
+    'Ore up',
+    '25 watts short',
+    'order interrupted',
+    '1 arrival',
+    '1 won',
+    '1 lost',
+    '1 withdrawn',
+    '1 Struct lost',
+    'broke off',
+    '1 of 1',
+  ])
+    assert.ok(spoken.includes(text), spoken)
+  assert.deepEqual(brief.at(-2).voices, [])
+  assert.equal(brief.at(-1).voices.length, 1)
+  assert.equal(brief.at(-1).voices[0].state, 'visitor')
+  assert.equal(JSON.stringify(brief).includes('private'), false)
+  for (const patch of [
+    { first: 3000 },
+    { covered: 2000 },
+    { losses: -1 },
+    { holds: 0.5 },
+    { won: 900 },
+    { low: { at: 0, watts: 0 } },
+    { waiting: 'fight' },
+  ]) {
+    const invalid = structuredClone(saved)
+    Object.assign(invalid.hands[0].evidence, patch)
+    assert.equal(restoreDream(invalid), null)
+  }
+})
+
+function archive(limit = Infinity) {
+  const raw = new Map()
+  const storage = {
+    getItem: (k) => raw.get(k) ?? null,
+    setItem(k, data) {
+      if (k.includes('.archive.') && data.length > limit) throw new Error('Full')
+      raw.set(k, data)
+    },
+    removeItem: (k) => raw.delete(k),
+  }
+  return { raw, ...load('dream-archive', perception, recorder, storage) }
+}
+
+test('legacy v1 survives rotation, abandoned checkpoints break off, and open watches stay out of readNights', () => {
+  const { raw, readNights, saveNight, unfinishedNight } = archive()
+  const m = mind()
+  const key = 'echo.dream.v1.' + a.id
+  const old = endDream(observeDream(start(), m, 2000), 2000)
+  delete old.hands[0].evidence
+  raw.set(key, JSON.stringify(old))
+  const legacy = summarizeNight(readNights(m)[0])
+  for (const field of ['closest', 'tight', 'coverage', 'unheard', 'unanswered', 'waiting', 'holds', 'lost'])
+    assert.equal(legacy[field], undefined)
+  const first = beginDream(m, 3000, 9000, true)
+  assert.ok(saveNight(a.id, first, true))
+  assert.deepEqual(readNights(m), [old])
+  assert.equal(unfinishedNight(m).last, 3000)
+  assert.equal(unfinishedNight(m).interrupted, true)
+  assert.equal(JSON.parse(raw.get(key)).ended, undefined)
+  const second = endDream(beginDream(m, 5000, 9000, false), 5000)
+  assert.ok(saveNight(a.id, second, true))
+  assert.deepEqual(
+    readNights(m).map((n) => [n.started, n.interrupted]),
+    [
+      [5000, false],
+      [3000, true],
+      [1000, false],
+    ],
+  )
+  assert.equal(unfinishedNight(m), null)
+  assert.ok(saveNight(a.id, second, true))
+  assert.equal(readNights(m).length, 3)
+})
+
+test('bounded local history isolates public and linked rosters and only forgets visible nights', () => {
+  const { raw, readNights, saveNight, forgetNights, nightLimit } = archive()
+  const linked = mind()
+  const both = mind([a, { ...a, id: '1-221' }])
+  const open = mind([a], true)
+  const record = (m, i) => endDream(beginDream(m, 1000 * i, 1000 * i + 10000, true), 1000 * i)
+  for (let i = 1; i <= 20; i++) assert.ok(saveNight(a.id, record(linked, i), true))
+  assert.equal(readNights(linked).length, nightLimit)
+  assert.equal(readNights(linked)[0].started, 20000)
+  assert.ok(saveNight('public', record(open, 1), true))
+  assert.equal(saveNight('public', record(both, 10), true), false)
+  assert.ok(saveNight(a.id, record(both, 21), true))
+  assert.equal(readNights(linked).length, nightLimit - 1)
+  assert.equal(readNights(both).length, nightLimit)
+  assert.equal(readNights(open).length, 1)
+  assert.deepEqual(readNights({ ...open, preview: false }), [])
+  assert.ok(forgetNights(linked, 20000))
+  assert.equal(readNights(linked)[0].started, 19000)
+  assert.ok(forgetNights(linked))
+  assert.deepEqual(readNights(linked), [])
+  assert.equal(readNights(both).length, 1)
+  assert.equal(readNights(open).length, 1)
+  assert.ok(forgetNights(both, 21000))
+  assert.ok(forgetNights(open))
+  assert.equal(raw.size, 0)
+})
+
+test('history storage sheds the oldest details before losing totals and refuses to overwrite the last watch on quota failure', () => {
+  let changing = start()
+  for (let i = 1; i <= 120; i++) changing = observeDream(changing, mind([{ ...a, ore: i }]), 1000 + i * 1000)
+  const prior = endDream(changing, changing.last)
+  const later = beginDream(mind(), 150000, 250000, true)
+  const compact = archive(8000)
+  assert.ok(compact.saveNight(a.id, prior, true))
+  assert.ok(compact.saveNight(a.id, later, true))
+  const [retained] = compact.readNights(mind())
+  assert.equal(retained.moments.length, 24)
+  assert.equal(retained.discarded, 96)
+  assert.equal(summarizeNight(retained).ore, 120)
+  const full = archive(1)
+  assert.ok(full.saveNight(a.id, prior, true))
+  assert.equal(full.saveNight(a.id, later, true), false)
+  assert.deepEqual(full.readNights(mind()), [prior])
+  full.raw.set('echo.dream.archive.v1.' + a.id, '[null,{},{"bad":"entry"}]')
+  assert.deepEqual(full.readNights(mind()), [prior])
+  full.raw.set('echo.dream.v1.' + a.id, 'not a record')
+  assert.deepEqual(full.readNights(mind()), [])
 })

@@ -107,13 +107,15 @@ Commands act directly. The interface never asks for wallet approval or displays 
 
 A fresh browser at [#dream](https://manifold.you/#dream) follows the public chorus. Each hand occupies its own place in stereo. Extraction has a rough bite, refining opens into a higher rush of air and a lost signal falls silent. Power draw changes the speed of each machine. The mix breathes once every 8.4 seconds. Ordinary alerts, speech and vibration fall away. An observer can hear signals that arrive publicly. A different browser’s private work queue stays private.
 
-1. Start with **1 min** to set your volume. A new watch replaces the previous local Dream for that mind. The default length is eight hours, with a maximum of twelve.
+1. Start with **1 min** to set your volume. Each mind retains up to 14 watches in this browser. The default length is eight hours, with a maximum of twelve.
 2. **Listen only** leaves any existing work alone. **Work & dream** needs linked hands, fresh readings, no conflicting jobs and an exclusive watch. Up to two workers rotate through eligible rigs and unfinished frames across the first 33 linked hands. The watch respects protected power, commitments and quiet hours. It starts no patrols, new frames or fuel burns.
 3. Leave the window open. On the Mac launcher, **Keep Mac awake** asks macOS to prevent idle system sleep for this watch. The display can sleep. Leave the lid open. On browsers offering **Keep screen awake**, keep the tab visible. If the request fails or the device sleeps, coverage can break.
 4. Choose **Go dark** or wait 30 seconds. The field goes black and stops drawing. Tap to reveal controls. **M** toggles sound. **Wake now** or **Esc** stops the watch. **Shift + X** stops all unsent work in this tab. Orders already sent can still arrive.
 5. When time runs out the field stays dark and goes quiet. There is no alarm. Tap for **First light**. **Feel the night** or **Space** replays observed changes followed by the last reading from each hand. A local English voice, when available, can speak the names and events during replay. Use **All moments** to revisit individual signals.
 
-**Last dream** reopens the latest record in the same profile. The record stores per-hand totals and up to 768 recent moments. It distinguishes starts, credited steps, changes in stores, visits, lost readings and interruptions. Production credits are steps toward a yield. A lost signal carries no proof of what happened in the gap. Page exit, freeze or over 90 seconds without a pulse ends the watch. A crash may leave only the last checkpoint. Reloading and replaying never start work.
+**Last dream** reopens the latest record in the same profile. Press **B** at first light for the short replay. Use **Nights in memory** to compare two watches or forget a night. [Dreaming](docs/dreaming.md) explains what each measure means and how much detail stays on this device.
+
+The record stores per-hand totals and up to 768 recent moments. It distinguishes starts, credited steps, changes in stores, visits, lost readings and interruptions. Production credits are steps toward a yield. A lost signal carries no proof of what happened in the gap. Page exit, freeze or over 90 seconds without a pulse ends the watch. A crash may leave only the last checkpoint. Reloading and replaying never start work.
 
 ## Continuum
 

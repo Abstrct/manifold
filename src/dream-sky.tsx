@@ -133,8 +133,8 @@ function horizon(c: Brush, w: number, h: number, r: number, dawn: boolean) {
   }
 }
 
-type Field = { voices: DreamVoice[]; focus?: number; dawn: boolean; quiet: boolean }
-function orbit(c: Brush, r: number, t: number, { voices, focus, dawn }: Field) {
+type Field = { voices: DreamVoice[]; chorus?: DreamVoice[]; focus?: number; dawn: boolean; quiet: boolean }
+function orbit(c: Brush, r: number, t: number, { voices, focus, chorus, dawn }: Field) {
   const accent = dawn ? '#ffc18e' : '#89f6f6'
   c.strokeStyle = accent
   for (const [size, a] of [
@@ -156,7 +156,10 @@ function orbit(c: Brush, r: number, t: number, { voices, focus, dawn }: Field) {
     c.rotate(tau / 216)
   }
   c.globalAlpha = 1
-  for (const v of voices) {
+  const group = chorus && new Map(chorus.map((v) => [v.slot, v]))
+  for (const hand of voices) {
+    const heard = group?.get(hand.slot)
+    const v = heard ?? hand
     const p = point(v.slot)
     const a = Math.atan2(p.y / (v.slot < 2 ? 265 : 228), p.x / 291)
     const hot = focus === v.slot
@@ -167,36 +170,41 @@ function orbit(c: Brush, r: number, t: number, { voices, focus, dawn }: Field) {
         ? '#ff96b2'
         : v.state === 'blocked'
           ? '#ff9968'
-          : busy
-            ? '#fff0ac'
-            : v.state === 'rest'
-              ? '#a9acff'
-              : accent
+          : heard && v.state === 'mine'
+            ? '#99eee8'
+            : heard && v.state === 'refine'
+              ? '#ffca76'
+              : busy
+                ? '#fff0ac'
+                : v.state === 'rest'
+                  ? '#a9acff'
+                  : accent
     const pulse = 0.5 + 0.5 * Math.sin(t * 0.75 + v.slot * 2.4)
     c.save()
     c.rotate(a)
-    c.globalAlpha = focus != null && !hot ? 0.45 : 1
+    const presence = group && !heard ? 0.13 : focus != null && !hot ? 0.45 : 1
+    c.globalAlpha = presence
     c.strokeStyle = color
     c.fillStyle = color
     if (v.state !== 'lost' || hot) {
-      const bloom = hot ? 32 : (busy ? 15 : 8) + pulse * 7
+      const bloom = hot ? 32 : (heard ? 24 : busy ? 15 : 8) + pulse * 7
       light(c, r, 0, bloom, bloom, color + 'aa')
-      c.lineWidth = hot ? 1.65 : 0.7
-      c.globalAlpha *= hot ? 1 : busy ? 0.66 : 0.35
+      c.lineWidth = hot ? 1.65 : heard ? 1.25 : 0.7
+      c.globalAlpha *= hot || heard ? 1 : busy ? 0.66 : 0.35
       c.beginPath()
       c.moveTo(r * 0.64, 0)
       c.bezierCurveTo(r * 0.8, -r * 0.09, r * 0.88, 0, r, 0)
       c.stroke()
-      c.globalAlpha = focus != null && !hot ? 0.5 : 1
-      circle(c, r, 0, hot ? 4.2 : (busy ? 2.6 : 1.6) + pulse * 0.8)
+      c.globalAlpha = presence
+      circle(c, r, 0, hot ? 4.2 : (heard ? 3.3 : busy ? 2.6 : 1.6) + pulse * 0.8)
       c.fill()
       c.fillStyle = '#fff'
       circle(c, r, 0, hot ? 2.4 : 1.05)
       c.fill()
     }
-    if (hot || busy || v.state === 'lost') {
+    if (hot || heard || busy || v.state === 'lost') {
       c.lineWidth = 0.9
-      circle(c, r, 0, hot ? 10 : 4.8)
+      circle(c, r, 0, hot ? 10 : heard ? 7 : 4.8)
       c.stroke()
     }
     c.restore()
@@ -254,7 +262,7 @@ export function DreamSky(props: Field) {
   const key = props.voices.map((v) => v.slot + v.state).join('/')
   useEffect(() => {
     repaint.current()
-  }, [key, props.focus])
+  }, [key, props.focus, props.chorus])
   return (
     <div className="dm-sky" aria-hidden="true">
       <canvas ref={back} />
