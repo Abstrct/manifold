@@ -207,7 +207,7 @@ export default function Inheritance({ being, nursery }: { being: Being; nursery:
   )
   const working = ancestor?.body
   const advanced = when !== 'power' && (!signOf(ancestor, when) || working?.[when].solvedToday !== false)
-  const watch = rule ? Math.max(0, Math.ceil((rule.until - now) / 60000)) : 0
+  const watch = rule ? Math.max(0, Math.ceil((rule.until - Math.max(rule.at, now)) / 60000)) : 0
   const nextName = answer?.name || rule?.name || name || 'A new hand'
   return (
     <section className="be-page in-page">

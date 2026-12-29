@@ -4,7 +4,7 @@ import { joinGuest, listGuests, orderError } from './orders'
 import type { Being } from './being'
 import { read, isBecoming, type BecomingRoom } from './model'
 import { entrust } from './lineage'
-import { entry, evaluateGrowth, sameFamily, type Gate, type Invitation, type Origin } from './growth'
+import { entry, evaluateGrowth, sameFamily, signOf, type Gate, type Invitation, type Origin } from './growth'
 import { reserveFor, readPledges } from './collective'
 import { birthRoom } from './birth-safety'
 import { vocation, type Calling } from './will'
@@ -21,6 +21,7 @@ export function growthReserve({ m, choice }: Being) {
 }
 
 type Waiting = {
+  firstCut?: string
   rule: Invitation
   carry: boolean
   abort: AbortController
@@ -29,7 +30,7 @@ type Waiting = {
   sending: boolean
 }
 type Answer = { name: string; child: string; parent: string; at: number; inherited: Calling }
-function useEntrance(origin: Origin, enabled: boolean) {
+export function useEntrance(origin: Origin, enabled: boolean) {
   const [entrance, update] = useState<Gate>()
   const [absent, failed] = useState(false)
   const [cycle, retry] = useState(0)
@@ -128,6 +129,10 @@ export function useInvitation(being: Being, room: BecomingRoom) {
       t - w.last <= 90000 &&
       t < w.rule.until &&
       t >= w.rule.at &&
+      (!w.firstCut ||
+        (hands.length === 1 &&
+          signOf(hands[0], 'mine') === w.firstCut &&
+          (w.rule.when === 'mine' || hands[0].body?.mine.solvedToday === true))) &&
       read<string>('active', '') === 'linked' &&
       sameFamily(
         w.rule,
@@ -246,19 +251,39 @@ export function useInvitation(being: Being, room: BecomingRoom) {
     const interval = window.setInterval(step, 1200)
     return () => clearInterval(interval)
   }, [rule])
-  function ask(r: Invitation, follow = false) {
+  function ask(r: Invitation, follow = false, from?: { firstCut: string }) {
+    const parent = being.hands[0]
+    const second =
+      !!from?.firstCut &&
+      from.firstCut === signOf(parent, 'mine') &&
+      being.hands.length === 1 &&
+      parent.id === r.parent &&
+      r.reserve >= 575 &&
+      room === 'inhabit' &&
+      follow &&
+      being.m.identities.length === 1 &&
+      being.m.identities[0].playerId === r.parent &&
+      being.m.identities[0].guildId === r.origin &&
+      r.minimum === 575 &&
+      r.family.length === 1 &&
+      r.family[0] === r.parent &&
+      r.inherited === 'mine' &&
+      ((r.when === 'mine' && r.key === from.firstCut && parent.body?.mine.solvedToday === false) ||
+        (r.when === 'power' && parent.body?.mine.solvedToday === true && parent.body.mine.progress > 0)) &&
+      !answer
     if (
       pending.current ||
       !navigator.locks?.request ||
       !being.linked ||
       being.choice.observeOnly ||
-      room !== 'inheritance' ||
-      location.hash !== '#inheritance' ||
+      (room !== 'inheritance' && !second) ||
+      location.hash !== '#' + room ||
       document.hidden ||
       r.origin !== origin
     )
       return
     const w: Waiting = {
+      firstCut: second ? from?.firstCut : undefined,
       rule: r,
       carry: follow,
       abort: new AbortController(),
@@ -292,6 +317,7 @@ export function useInvitation(being: Being, room: BecomingRoom) {
       .catch(() => {
         if (pending.current === w) release('I could not hold this place. No further invitation will follow.')
       })
+    return true
   }
   function reset() {
     if (!pending.current) {

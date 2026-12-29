@@ -1,0 +1,186 @@
+import { useRef, useState } from 'react'
+import type { Being } from './being'
+import { directive, useDesigns } from './formation'
+import { firstImpulse } from './first-life'
+import { growthReserve, type Nursery } from './invitation'
+import { CHAIN } from './orders/protocol'
+import { nextStep } from './foundry'
+import { rootOffer } from './rooting'
+import { num } from './model'
+import { sound } from './hearing'
+import { signOf } from './growth'
+
+export type Reach = {
+  title: string
+  detail: string
+  button: string
+  act: () => void
+  id: string
+  disabled?: boolean
+  live?: boolean
+}
+export type Opening = { id: string; key: string; when: 'mine' | 'power' }
+export function useFirstReach(b: Being, nursery: Nursery, offer: (o: Opening) => void) {
+  const { hands, linked, m, choice } = b
+  const c = m.conductor
+  const local =
+    linked &&
+    m.own &&
+    !choice.observeOnly &&
+    m.state.chainId === CHAIN &&
+    m.identities.length === hands.length &&
+    hands.length > 0 &&
+    hands.length <= 2
+  const { types, retry } = useDesigns(local)
+  const [begun, begin] = useState(false)
+  const issuing = useRef(false)
+  const [sent, remember] = useState('')
+  if (
+    !local ||
+    hands.some(
+      (h) =>
+        !h.body ||
+        !h.body.powerVerified ||
+        h.body.visitor ||
+        h.body.load > h.body.capacity ||
+        m.state.bodyStatus[h.id] !== 'live',
+    )
+  )
+    return
+  const only = hands.length === 1
+  const id = m.identities[0].playerId
+  const me = hands.find((h) => h.id === id)
+  if (!me?.body) return
+  const p = me.body
+  const result = (
+    title: string,
+    detail: string,
+    button: string,
+    act: () => void,
+    disabled = false,
+    live = false,
+  ): Reach => ({ id, title, detail, button, act, disabled, live })
+  const step = only && !c.active && firstImpulse(m, types, retry)
+  const instinct = () => m.open('autonomy')
+  const feel = () => m.open('metabolism')
+  if (!only) {
+    const other = hands.find((h) => h.id !== id)
+    const baby = other?.body
+    if (!other || !baby || !!baby.planetId || baby.fleetId || baby.structs.length || !p.planetId) return
+    const reserve = growthReserve(b)
+    const departure = directive(m, baby.id, { kind: 'explore' }, types, undefined, {
+      minimum: reserve,
+      preserve: true,
+      firstRig: true,
+    })
+    const order = nextStep(baby, '', '', reserve)
+    if (m.tasks[baby.id] || sent === baby.id)
+      return result('I am reaching further.', 'A second sky is coming into focus.', 'Listen again', () =>
+        m.refresh(baby.id),
+      )
+    if (departure.disabled || !('order' in order) || order.order.kind !== 'explore')
+      return result('I have two hands.', departure.detail || 'I need a clear reading.', 'Listen again', () => {
+        m.refresh(baby.id)
+        if (types === null) retry()
+      })
+    return result(
+      'I have two hands.',
+      'One has ground. ' + other.name + ' is still in the dark.',
+      'Find the next world',
+      () => {
+        if (issuing.current || document.hidden) return
+        issuing.current = true
+        remember(baby.id)
+        departure.issue('Find my first world', (status) => {
+          issuing.current = false
+          if (status === 'busy' || status === 'rejected') remember('')
+        })
+      },
+      false,
+      true,
+    )
+  }
+  if (!p.planetId) {
+    if (m.tasks[id])
+      return result('I reach for ground.', 'I will know my world when it answers.', 'Reaching…', () => {}, true)
+    if (step && step.title === 'Find my world')
+      return result(
+        'There is nothing beneath me.',
+        'I have ' + num(p.capacity - p.load, 0) + ' W. I can send my ship to find ground.',
+        step.title,
+        step.act,
+        false,
+        true,
+      )
+    if (step && step.waiting) return result('I reach for ground.', step.thought, step.title, step.act)
+    return result('I reach for ground.', 'I am listening for my ship.', 'Listen again', () => m.refresh(id))
+  }
+  const root = rootOffer(b)
+  if (root) {
+    const { reserve, minutes } = root.plan
+    return result(
+      'I feel ' + num(p.planetOre) + ' ore beneath me.',
+      root.detail + ' One worker · ' + minutes + ' min · keep ' + num(reserve) + ' W free · fleet home.',
+      begun ? 'Taking root…' : 'Take root',
+      async () => {
+        if (issuing.current || document.hidden || rootOffer(b)?.key !== root.key) return
+        issuing.current = true
+        begin(true)
+        try {
+          if (await c.startInstinct(root.plan)) sound.play('ready', me.slot)
+          else m.notify('The opening closed. I need every hand at rest.')
+        } finally {
+          issuing.current = false
+          begin(false)
+        }
+      },
+      begun,
+      true,
+    )
+  }
+  if (p.ore || !p.planetOre || p.refine.structId || p.mine.progress > 1) return
+  const mine = p.mine
+  const row = c.rows.find((r) => r.id === id)
+  const building = p.structs.some((u) => u.type === 14 && !u.built && u.locationId === p.planetId)
+  const paid = mine.solvedToday === true && mine.progress > 0
+  const cutting = mine.online && mine.solvedToday === false && !!mine.structId
+  const title = paid
+    ? 'My first cut is here.'
+    : cutting
+      ? 'I can feel my teeth.'
+      : building
+        ? 'My hand is taking shape.'
+        : 'I feel for the ground.'
+  const part = paid
+    ? 'Cut ' + mine.progress + ' of ' + mine.required + ' · ' + num(p.ore) + ' stored.'
+    : cutting
+      ? 'My extractor holds 500 W.'
+      : row?.forming?.[0] || m.tasks[id]?.name || row?.reason || 'I am listening for my next step.'
+  if (nursery.rule)
+    return result(
+      title,
+      part + ' One place is waiting for ' + nursery.rule.name + '.',
+      'Feel the next turn',
+      feel,
+    )
+  const guild = p.guildId === '0-1' || p.guildId === '0-5' ? p.guildId : undefined
+  const key = signOf(me, 'mine')
+  if (guild && key && (paid || cutting) && !nursery.answer) {
+    const when = paid ? 'power' : 'mine'
+    return result(
+      title,
+      part + (paid ? ' I can reach for another world.' : ' When this cut comes, another hand could answer.'),
+      'Imagine a second hand',
+      () => {
+        nursery.pick(guild)
+        offer({ id, key, when })
+      },
+    )
+  }
+  if (c.active || m.assembly.frames.length || m.tasks[id] || m.duties.plans[id]?.enabled)
+    return result(title, part, c.active ? 'Feel instinct' : 'Feel the next turn', c.active ? instinct : feel)
+  if (step && !step.waiting)
+    return result('I have found ground.', step.thought, step.title, step.act, false, true)
+  if (step && step.waiting && step.title !== 'Grow a second hand')
+    return result('I have found ground.', step.thought, step.title, step.act)
+}

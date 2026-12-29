@@ -21,6 +21,9 @@ import { senses, type InsideSense, type InsideScene } from './inside'
 import { sceneFor, nearest, stepHand, thought, titles } from './inside-lens'
 import { InsideEar, type InsideCue } from './inside-ear'
 import { localVoice, sound } from './hearing'
+import { useFirstReach, type Opening } from './first-reach'
+import type { Nursery } from './invitation'
+import SecondName from './second-name'
 import { useNameCall } from './named-hand'
 import Grip from './grip'
 import { UndertoneDoor } from './undertone-door'
@@ -28,7 +31,7 @@ import { side, taps } from './sonify'
 import { paint } from './inside-field'
 import './inhabit.css'
 
-type Props = { being: Being; quiet: boolean; message: string; toggleSound: () => void }
+type Props = { being: Being; nursery: Nursery; quiet: boolean; message: string; toggleSound: () => void }
 const label = (n: number) => String(n).padStart(2, '0')
 const clocks = [0.5, 1, 2] as const
 const hues = { whole: '#9bffea', hunger: '#ffbf7f', power: '#99caff', touch: '#ffc3af', absence: '#d4baff' }
@@ -160,7 +163,7 @@ function Retina({
   )
 }
 
-export default function Inhabit({ being: b, quiet, message, toggleSound }: Props) {
+export default function Inhabit({ being: b, nursery, quiet, message, toggleSound }: Props) {
   const { m, hands, linked } = b
   const { hearing: h } = m
   const [ear] = useState(() => new InsideEar())
@@ -179,16 +182,23 @@ export default function Inhabit({ being: b, quiet, message, toggleSound }: Props
   const [guide, teach] = useState(false)
   const [naming, name] = useState(false)
   const [seenHint, taught] = useState(false)
-  const call = useNameCall(b, focus, !seen || guide || grip)
+  const [opening, imagine] = useState<Opening>()
+  const call = useNameCall(b, focus, !seen || guide || grip || !!opening)
+  const impulse = useFirstReach(b, nursery, imagine)
   const alert = h.caption && h.mix.captions ? h.caption : undefined
   const taking = h.scanning
-  const interrupted = taking || (h.caption?.priority ?? 0) >= 70 || !seen || guide || grip || !!call.voice
+  const interrupted =
+    taking || (h.caption?.priority ?? 0) >= 70 || !seen || guide || grip || !!call.voice || !!opening
   const wandering = gliding && !interrupted
   const attention = h.caption && (taking || h.caption.priority >= 85) ? h.caption.slot : focus
   const s = sceneFor(w, height, hands, sense, attention, quiet)
   const feeling = thought(s, hands, linked)
-  const title = alert ? alert.name : feeling.title
-  const words = alert ? alert.detail : feeling.detail
+  const life =
+    !opening && !guide && !grip && !gliding && !taking && sense === 'whole' && focus === undefined && !alert
+      ? impulse
+      : undefined
+  const title = alert ? alert.name : (life?.title ?? feeling.title)
+  const words = alert ? alert.detail : (life?.detail ?? feeling.detail)
   const lead = alert ? 'Signal · ' + label(alert.slot + 1) : feeling.lead
   const prev = useRef(h.history[0])
   const open = m.open
@@ -228,7 +238,7 @@ export default function Inhabit({ being: b, quiet, message, toggleSound }: Props
   const scoring =
     wandering && reading && h.mix.ambience > 0 && h.mix.balance < 1 && !h.mix.still && !m.conductor.shift.active
   const speaking = naming && reading && !interrupted && !m.conductor.shift.active && !h.mix.still
-  const readingKey = speaking ? sense + '/' + (focus ?? '') : ''
+  const readingKey = speaking ? sense + '/' + (focus ?? '') + '/' + (life?.button ?? '') : ''
   const hint =
     reading && cue && h.mix.captions && !alert && !taking && !m.conductor.shift.active
       ? timbre[cue.kind] +
@@ -264,7 +274,7 @@ export default function Inhabit({ being: b, quiet, message, toggleSound }: Props
     if (!readingKey || h.relayGate.speaking) return
     // Read one snapshot per deliberate movement. A fluctuating reading
     // should never keep starting the same phrase over again.
-    const line = [feeling.lead, feeling.title, feeling.detail]
+    const line = (life ? [life.title, life.detail, life.button] : [feeling.lead, feeling.title, feeling.detail])
       .map((v) => v.replaceAll(' · ', ', ').replace(/(\d) W\b/g, '$1 watts'))
       .join(' ')
     const stop = sound.readThought(line)
@@ -289,7 +299,7 @@ export default function Inhabit({ being: b, quiet, message, toggleSound }: Props
     ear.update(s, h, {
       pace,
       quiet: m.conductor.shift.active,
-      paused: !seen || taking || guide || !!call.voice,
+      paused: !seen || taking || guide || !!call.voice || !!opening,
       onCue: heard,
     })
     if (manual.current) {
@@ -375,9 +385,21 @@ export default function Inhabit({ being: b, quiet, message, toggleSound }: Props
     grasp(on)
     box.current?.focus({ preventScroll: true })
   }
+  function leaveName() {
+    imagine(undefined)
+    box.current?.focus({ preventScroll: true })
+  }
   function key(e: React.KeyboardEvent) {
     if (e.altKey || e.ctrlKey || e.metaKey || e.repeat || e.defaultPrevented) return
     const k = e.key.toLowerCase()
+    if (opening) {
+      if (k === 'escape') {
+        e.preventDefault()
+        e.stopPropagation()
+        leaveName()
+      }
+      return
+    }
     const i = senses.indexOf(sense)
     if (grip && !['arrowup', 'arrowdown'].includes(k)) return
     if (k === 'g') gesture(true)
@@ -416,10 +438,10 @@ export default function Inhabit({ being: b, quiet, message, toggleSound }: Props
     >
       <Retina
         scene={s}
-        press={(slot) => (bare ? seeLess() : feel(slot))}
+        press={(slot) => (opening ? undefined : bare ? seeLess() : feel(slot))}
         pulse={pulse}
         measure={size}
-        whole={whole}
+        whole={opening ? () => {} : whole}
       />
       <div className="inc-top">
         {!bare && (
@@ -444,8 +466,8 @@ export default function Inhabit({ being: b, quiet, message, toggleSound }: Props
               <Square size={15} />
             </button>
           )}
-          {!bare && !grip && <DreamDoor place="become" />}
-          {!bare && !grip && (
+          {!bare && !grip && !opening && <DreamDoor place="become" />}
+          {!bare && !grip && !opening && (
             <button
               aria-label="Controls"
               aria-expanded={guide}
@@ -455,7 +477,7 @@ export default function Inhabit({ being: b, quiet, message, toggleSound }: Props
               ?
             </button>
           )}
-          {!grip && (
+          {!grip && !opening && (
             <button aria-label={bare ? 'Show controls' : 'Hide controls'} title="Focus [F]" onClick={seeLess}>
               {bare ? <Eye size={18} /> : <EyeOff size={18} />}
             </button>
@@ -475,8 +497,11 @@ export default function Inhabit({ being: b, quiet, message, toggleSound }: Props
           quiet={quiet}
         />
       )}
-      {!bare && !grip && (
-        <div className="inc-bottom">
+      {opening && (
+        <SecondName being={b} nursery={nursery} opening={opening} slot={s.next.slot} close={leaveName} />
+      )}
+      {!bare && !grip && !opening && (
+        <div className="inc-bottom" data-first={!!life}>
           <div className="inc-present">
             <button aria-label="Previous bearing" onClick={() => feel(stepHand(s, -1))}>
               <ChevronLeft />
@@ -552,14 +577,26 @@ export default function Inhabit({ being: b, quiet, message, toggleSound }: Props
                 <Hand size={15} /> Grip
               </button>
             )}
-            <button onClick={() => open(go)} className="inc-go">
-              {action}
+            <button
+              key={life?.button || go}
+              disabled={life?.disabled}
+              onClick={() => {
+                if (life) {
+                  if (life.live && document.hidden) return
+                  life.act()
+                  flash(performance.now())
+                } else open(go)
+              }}
+              className="inc-go"
+              data-command={!!life?.live}
+            >
+              {life?.button ?? action}
               <ArrowUpRight size={15} />
             </button>
           </div>
         </div>
       )}
-      {!bare && !guide && !grip && (!seenHint || hint) && (
+      {!bare && !guide && !grip && !opening && (!seenHint || hint) && (
         <div className="inc-hint">{hint || 'Touch a hand or press the center'}</div>
       )}
       {guide && !bare && (

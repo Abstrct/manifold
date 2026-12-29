@@ -8,7 +8,8 @@ import { build } from 'vite'
 const mount = `
 import {createRoot} from 'react-dom/client'
 import { useInvitation } from './invitation'
-import { invite } from './growth'
+import { invite,signOf } from './growth'
+import SecondName from './second-name'
 import { CHAIN } from './orders/protocol'
 import './inheritance.css'
 const root=createRoot(document.getElementById('test'))
@@ -17,7 +18,7 @@ localStorage.setItem('echo.active',JSON.stringify('linked'))
 const events=window.log=[]
 const players=id=>({id,name:id,guildId:origin,load:id===child?25:575,capacity:3600,powerVerified:true,
   observedAt:Date.now(),personalCapacity:0,substationId:'4-1',planetId:id===parent?'2-1':'',structs:[],
-  mine:{solvedToday:!!window.credit,structId:'5-6',online:!window.credit},refine:{},deadline:window.deadline})
+  mine:{progress:window.credit?1:0,solvedToday:!!window.credit,structId:window.machine||'5-6',online:!window.credit},refine:{},deadline:window.deadline})
 window.deadline=Math.floor(Date.now()/1000)+86400
 window.fetch=async url=>{
  if(url.endsWith('guild/0-5'))return Response.json({Guild:{id:origin,entrySubstationId:'4-1'}})
@@ -43,9 +44,12 @@ function View(){
  const b={m,hands,linked:true,now:Date.now(),choice:{plan:{reserve:120}},adjust:fn=>events.push(fn({}).roles[child])}
  const nursery=useInvitation(b,room)
  const strip=useCarriedBirth(b,nursery,room)
+ const [opening,set]=useState()
+ window.imagine=()=>{m.open('inhabit');set({when:window.credit?'power':'mine',key:signOf(hands[0],'mine'),id:parent})}
+ const form=opening&&<SecondName being={b} nursery={nursery} opening={opening} close={()=>set(undefined)} slot={1}/>
  const ask=keep=>nursery.ask(invite({origin,station:'4-1',parent,minimum:575,reserve:120,when:'mine',inherited:'mine',name:'Wander'},hands),keep)
  return <><b id="state">{nursery.rule?'waiting':nursery.answer?'answered':nursery.gate?'ready':'idle'}</b>
- <p>{nursery.note}</p><button onClick={()=>ask(true)}>Carry</button><button onClick={()=>ask(false)}>Stay</button>{strip}</>
+ <p>{nursery.note}</p><button onClick={()=>ask(true)}>Carry</button><button onClick={()=>ask(false)}>Stay</button>{strip}{form}</>
 }
 root.render(<View/>)
 `
@@ -182,6 +186,69 @@ test('Leaving a local invitation, hiding a portable one, rest and delayed withdr
       [],
       how,
     )
+  }
+  assert.deepEqual(errors, [])
+})
+test('a second name stays local until a deliberate invitation for this exact turn', async (t) => {
+  const { p, errors } = await stage(t)
+  await p.goto('https://nursery.test/#inheritance')
+  await p.locator('#state').filter({ hasText: 'ready' }).waitFor()
+  await p.evaluate(() => window.imagine())
+  await p.getByLabel('Second name', { exact: true }).fill('Rain')
+  const send = p.getByRole('button', { name: 'Invite after this cut' })
+  await p.locator('.sn-power').waitFor()
+  assert.ok(await send.isEnabled())
+  await p.evaluate(() => {
+    window.credit = true
+    window.redraw()
+  })
+  await p.getByText('This turn changed.', { exact: false }).waitFor()
+  assert.ok(await send.isDisabled())
+  assert.equal(await p.getByText('Invite one hand now').count(), 0)
+  assert.deepEqual(await p.evaluate(() => window.log), [])
+  await p.getByRole('button', { name: 'Return' }).click()
+  await p.evaluate(() => {
+    window.credit = false
+    window.redraw()
+  })
+  await p.evaluate(() => window.imagine())
+  await p.getByLabel('Second name', { exact: true }).fill('Rain')
+  await send.click()
+  const strip = p.getByRole('complementary', { name: 'One birth' })
+  await strip.waitFor()
+  assert.doesNotMatch(await strip.innerText(), /61 min/)
+  await p.evaluate(() => {
+    window.machine = '5-88'
+    window.credit = true
+    window.redraw()
+  })
+  await strip.waitFor({ state: 'detached' })
+  assert.deepEqual(await p.evaluate(() => window.log.filter((x) => x === 'sent')), [])
+  assert.deepEqual(errors, [])
+})
+test('the same hand can invite after a new step or explicitly invite now on an already earned one', async (t) => {
+  const { p, errors } = await stage(t)
+  for (const paid of [false, true]) {
+    await p.goto('about:blank')
+    await p.goto('https://nursery.test/#inheritance')
+    await p.locator('#state').filter({ hasText: 'ready' }).waitFor()
+    await p.evaluate((v) => {
+      window.credit = v
+      window.redraw()
+    }, paid)
+    await p.evaluate(() => window.imagine())
+    await p.getByLabel('Second name', { exact: true }).fill('Rain')
+    await p.getByRole('button', { name: paid ? 'Invite one hand now' : 'Invite after this cut' }).click()
+    if (!paid) {
+      await p.getByText(/waiting for a new extraction/).waitFor()
+      assert.deepEqual(await p.evaluate(() => window.log), [])
+      await p.evaluate(() => {
+        window.credit = true
+        window.redraw()
+      })
+    }
+    await p.getByText('Reaching', { exact: true }).waitFor()
+    assert.deepEqual(await p.evaluate(() => window.log.slice(0, 3)), ['checked', 'sent', 'joined 1-98'])
   }
   assert.deepEqual(errors, [])
 })

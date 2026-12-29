@@ -56,7 +56,7 @@ export function useCarriedBirth(being: Being, nursery: Nursery, room: BecomingRo
     previous.current = rule
   }, [rule, answer, away, carry, note])
   if (!carry || !away || (!rule && !fresh)) return null
-  const wait = rule ? Math.max(0, Math.ceil((rule.until - now) / 60000)) : 0
+  const wait = rule ? Math.max(0, Math.ceil((rule.until - Math.max(rule.at, now)) / 60000)) : 0
   return (
     <aside className="in-thread" aria-label="One birth" data-sight={room === 'inhabit'}>
       <button type="button" onClick={() => m.open('inheritance')}>

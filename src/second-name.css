@@ -1,0 +1,155 @@
+.inc .inc-go[data-command='true'],
+.inc button.sn-ask {
+  background: #a6fae5;
+  min-height: 40px;
+  color: #071114;
+  padding: 8px 16px;
+  border-radius: 30px;
+  font-weight: 600;
+}
+.inc .inc-go[data-command='true']:enabled:hover,
+.inc button.sn-ask:enabled:hover {
+  color: #03060b;
+  background: white;
+}
+.inc-bottom[data-first='true'] .inc-present p {
+  font-family: Manrope;
+  max-width: 580px;
+  text-wrap: balance;
+}
+.inc-bottom[data-first='true'] .inc-name + h1 {
+  line-height: 1.08;
+}
+.sn-own {
+  position: absolute;
+  inset: 68px 0 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 3vh 7vw 5vh 0;
+  pointer-events: auto;
+  background: linear-gradient(90deg, transparent 28%, #02040ac2 72%, #02040a);
+}
+.sn-own > div {
+  width: min(440px, 48vw);
+  color: #d1dce6;
+  text-wrap: balance;
+  font:
+    500 15px/1.55 Manrope,
+    sans-serif;
+  pointer-events: auto;
+  margin-block: auto;
+}
+.sn-own > div > span {
+  display: block;
+  font: 12px var(--mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--inc-accent);
+  margin: 20px 0 10px;
+}
+.sn-own h1 {
+  color: white;
+  font: 400 clamp(32px, 3.55vw, 57px)/1.04 var(--head);
+  letter-spacing: -0.055em;
+  margin: 0;
+}
+.inc .sn-own .sn-return {
+  font: 500 14px var(--head);
+  gap: 10px;
+}
+.sn-name {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid #8ba1a9;
+  gap: 12px;
+}
+.sn-name input {
+  border: none;
+  min-width: 0;
+  flex: 1;
+  background: none;
+  padding: 10px 0;
+  color: white;
+  font: 500 22px var(--head);
+}
+.sn-name input:focus-visible {
+  outline: 0;
+}
+.sn-name:focus-within {
+  border-color: var(--inc-accent);
+}
+.sn-name input::placeholder {
+  color: #a7b6c4;
+}
+.sn-name button {
+  width: 44px;
+  color: var(--inc-accent);
+}
+.sn-power {
+  color: var(--inc-accent);
+  font: 13px/1.72 var(--mono);
+}
+.sn-public,
+.sn-own [role='status'] {
+  color: #acc0cf;
+  font-size: 13px;
+}
+.sn-public a {
+  color: #e8feff;
+}
+.sn-own [role='status'] {
+  color: #ffc794;
+}
+.inc button.sn-ask {
+  font: 600 15px var(--head);
+  min-height: 46px;
+  margin: 12px 0;
+  width: 100%;
+}
+@media (max-width: 860px) {
+  .sn-own {
+    padding: 12px max(7vw, env(safe-area-inset-right)) max(4vh, env(safe-area-inset-bottom)) 7vw;
+    justify-content: center;
+    background: #030711eb;
+    pointer-events: auto;
+  }
+  .sn-own > div {
+    width: min(440px, 100%);
+    font-size: 14px;
+  }
+  .sn-own > div > span {
+    margin: 12px 0;
+  }
+  .sn-power {
+    font-size: 12px;
+  }
+  .inc-bottom[data-first='true'] .inc-present p {
+    font-size: 13px;
+    max-width: 435px;
+  }
+  .inc .inc-go[data-command='true'] {
+    padding: 8px 12px;
+  }
+}
+@media (max-width: 460px) {
+  .inc-bottom[data-first='true'] .inc-controls {
+    gap: 13px;
+    max-width: 100%;
+  }
+  .inc-bottom[data-first='true'] .inc-present p {
+    font-size: 12px;
+  }
+}
+@media (max-height: 600px) and (orientation: landscape) {
+  .inc-bottom[data-first='true'] .inc-present p {
+    font-size: 12px;
+  }
+  .inc-bottom[data-first='true'] .inc-go[data-command='true'] {
+    min-height: 30px;
+    padding: 5px 12px;
+  }
+}

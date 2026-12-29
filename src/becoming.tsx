@@ -83,7 +83,7 @@ export default function Becoming({ room, quiet, message, toggleSound }: Props) {
   if (room === 'inhabit')
     return (
       <>
-        <Inhabit being={being} quiet={quiet} message={message} toggleSound={toggleSound} />
+        <Inhabit being={being} nursery={nursery} quiet={quiet} message={message} toggleSound={toggleSound} />
         {thread}
       </>
     )
