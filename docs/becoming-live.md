@@ -137,9 +137,11 @@ At 21:58:59 we opened the live plan on Mist through the same rehearsal. Its flee
 
 ![Mist’s empty Field Generator would release 500 W at rest](mist-generator.jpg)
 
-At 22:10:40 the completed generator was online. A separate reading at cycle 5,112,468 showed all eight hull points and 575 W total load. We verified zero fuel and zero output. **Inspect Field Generator** forecast 500 W freed, from 7,843.617 to 8,343.617 W spare. We put it to rest. The reading at 5,112,526 matched. At 5,112,537 it was awake again, drawing 500 W with one cycle of charge available. All three machines remained on Mist’s world. This exercise spent no Alpha.
+At 22:10:40 the completed generator was online. A separate reading at cycle 5,112,468 showed all eight hull points and 575 W total load. We verified zero fuel and zero output. **Inspect Field Generator** forecast 500 W freed, from 7,843.617 to 8,343.617 W spare. We put it to rest. The reading at 5,112,526 matched. At 5,112,537 it was awake again, drawing 500 W with one cycle of charge available. At 5,112,794 we had returned the unfueled generator to rest and the hand to 75 W. All three machines remained on Mist’s world. This exercise spent no Alpha. The effect of repricing old fuel at a new rate was tested with synthetic readings.
 
 ## A command by ear
+
+At 22:17 we rehearsed [Both](inhabit.md#close-a-hand-around-a-task) with Vesper and Caelum in the public field. In the five-hand private installation the same hold found neither a ready cutter nor a furnace with stored ore. No order went out. An isolated test sent work to synthetic rigs on hands 18 and 33 and verified a step from each. A second test changed one hand’s visitor reading before release. Both duties stayed off.
 
 At 18:42:17 a single release in [Grip](inhabit.md) started Cinder's first booking. Our driver stopped the session when the next screen showed the number of the planet instead of Cinder's name. The new build keeps the name. At cycle 5,104,666 Cinder drew 575 W. Briar was idle at 75 W.
 

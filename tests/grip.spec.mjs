@@ -16,6 +16,22 @@ test('Grip stays in rehearsal on a public installation and only answers a delibe
   await btn('Grip').tap()
   const stage = (s) => p.locator('.grip[data-stage="' + s + '"]').waitFor()
   await stage('free')
+  const both = btn('Hold to extract and refine')
+  assert.ok(await both.isVisible())
+  await p.keyboard.down('b')
+  await stage('draw')
+  assert.match(await p.locator('.grip h1').innerText(), /One to cut/)
+  await stage('lift')
+  assert.equal(await p.locator('.grip-targets [data-part]').count(), 2)
+  assert.equal(await p.locator('.grip-targets path').count(), 6)
+  await p.keyboard.up('b')
+  await stage('answer')
+  assert.match(await p.locator('.grip h1').innerText(), /Practice only. Stone in one hand/)
+  await both.hover()
+  await p.mouse.down()
+  await stage('draw')
+  await p.mouse.up()
+  await stage('free')
   await key('e')
   await stage('free')
   assert.match(await p.locator('.grip h1').innerText(), /still/)
@@ -27,6 +43,11 @@ test('Grip stays in rehearsal on a public installation and only answers a delibe
   assert.match(await p.locator('.grip h1').innerText(), /Practice only.+valves/)
   await key('ArrowUp')
   await stage('free')
+  assert.equal(await both.count(), 0)
+  await p.keyboard.down('b')
+  await p.keyboard.up('b')
+  await stage('free')
+  assert.match(await p.locator('.grip h1').innerText(), /Let go of this hand/)
   await p.keyboard.down('e')
   await stage('draw')
   assert.equal(await p.locator('.grip-targets circle').count(), 2)
@@ -51,6 +72,8 @@ test('Grip stays in rehearsal on a public installation and only answers a delibe
   await p.mouse.up()
   await stage('answer')
   assert.match(await p.locator('.grip h1').innerText(), /cutters/)
+  await p.locator('.inc-core').tap()
+  await both.waitFor()
   for (const [width, height] of [
     [320, 640],
     [390, 844],
@@ -58,8 +81,10 @@ test('Grip stays in rehearsal on a public installation and only answers a delibe
     [1340, 822],
   ]) {
     await p.setViewportSize({ width, height })
-    const r = await btn('Hold to refine').boundingBox()
-    assert.ok(r.y > 0 && r.y + r.height <= height && r.x + r.width <= width)
+    for (const name of ['Hold to extract', 'Hold to extract and refine', 'Hold to refine']) {
+      const r = await btn(name).boundingBox()
+      assert.ok(r.y > 0 && r.y + r.height <= height && r.x >= 0 && r.x + r.width <= width)
+    }
   }
   await p.keyboard.down('e')
   await key('Escape')

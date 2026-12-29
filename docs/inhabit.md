@@ -91,9 +91,15 @@ A quick release, losing focus, sliding outside the pad, pressing **Esc** or hold
 
 ## Close a hand around a task
 
-Press **G** or choose **Hunger → Grip**. Try it once as a witness. Hold **E** to extract or **R** to refine. The two large pads do the same thing. Two pulses pull inward. When the high note sounds and the pad fills with light, let go. The answer comes from the bearing of the first hand. In practice, the lights and sounds are imagined.
+Press **G** or choose **Hunger → Grip**. Try it once as a witness. Hold **E** to extract or **R** to refine. Each pad carries the same gesture. Two pulses pull inward. When the high note sounds and the pad fills with light, let go. The answer comes from the bearing of the first hand. In practice, the lights and sounds are imagined.
 
 With your hands linked, the same release gives one production step to each responding hand. Without a focus, up to two may answer among the first 33 hands. Touch a particular hand before holding to reach only it. Its siblings can keep working. If it loses power or the window closes, nobody takes its place. A ready rig can book 500 W. Your reserve, existing commitments and smaller worker limit still apply. No ship, construction or birth is part of a grip.
+
+![Two different tools meet at the center in Grip practice](both.jpg)
+
+[Hear the gesture twice](both.mp3). Start in the whole field with two or more hands. Hold the center pad **Both** or press and hold **B**. Stone answers from the first hand. Heat answers from the second. When they meet in the center, release on the high note. Listen for the rough cutter, then the hiss in the other hand.
+
+With linked hands, this gesture asks one to cut and another to refine its stored ore. Both must have an opening and there must be room for two workers. Before either duty begins, both hands must still match the gesture. Once released, the duties check their worlds separately. A late visitor can prevent one while the other continues. The sound of the release tells you what you asked for. Listen for the lock or snap to know a step came back.
 
 Let go early, drag away, press **Esc** or hold for 7.6 seconds to cancel. A change of focus, interruption or switch to another tab also lets go. **G** closes the controls. A duty already given continues under its own deadline. **Shift + X** stops further work. The sound of a hand taking up work is distinct from an earned step.
 

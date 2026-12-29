@@ -391,6 +391,26 @@ test('a verified activation can wait for its first legal cycle without another b
   assert.equal(m.duties.plans[p.id].credits, 1)
 })
 
+test('Both binds a cutter and a different stocked furnace to one gesture and expires after one release', async () => {
+  const { m, bodies, duties, sent } = fixture(33)
+  bodies[32].ore = 1
+  activate(bodies[32], 'refine')
+  activate(bodies[17], 'mine')
+  const press = captureReach(m, 'both', true, { workers: 2, reserve: 25 })
+  assert.deepEqual(press.ids, ['1-18', '1-33'])
+  assert.deepEqual(sent, [])
+  assert.equal(m.duties.active, 0)
+  assert.deepEqual(commitReach(m, press, 'both', true).started, ['1-18', '1-33'])
+  assert.deepEqual(commitReach(m, press, 'both', true).started, [])
+  await flush()
+  assert.deepEqual(sent, [
+    ['1-18', 'mine', '5-18'],
+    ['1-33', 'refine', '5-133'],
+  ])
+  assert.equal(duties.view().plans['1-33'].credits, 1)
+  assert.equal(duties.view().plans['1-18'].credits, 1)
+})
+
 test('a lost bearing keeps its place without admitting a hidden extra hand', () => {
   const { m, bodies } = fixture(33)
   modules['./perception'].reserveSlots(['1-99', ...bodies.map((b) => b.id)])
@@ -702,4 +722,57 @@ test('a first booking can start from the empty player slot only after the chosen
     await flush()
     assert.deepEqual(sent, blocked ? [] : [[p.id, 'activate', '5-1']])
   }
+})
+
+test('Both needs room for two tools and can never broaden one focused hand or cross the 33rd link', () => {
+  const { m, bodies } = fixture(34)
+  const room = { reserve: 25, workers: 2 }
+  const press = (scope = room) => captureReach(m, 'both', true, scope)
+  bodies[33].ore = 1
+  assert.deepEqual(press().ids, [])
+  bodies[1].ore = 1
+  assert.deepEqual(press().ids, ['1-1', '1-2'])
+  assert.deepEqual(press({ ...room, workers: 1 }).ids, [])
+  assert.deepEqual(press({ ...room, id: '1-2' }).ids, [])
+  assert.deepEqual(press({ ...room, reserve: 26 }).ids, [])
+  assert.deepEqual(captureReach(m, 'both', true).ids, [])
+  assert.deepEqual(captureReach(m, 'both', false, room).ids, [])
+  assert.deepEqual(commitReach(m, press(), 'mine', true).started, [])
+  assert.deepEqual(commitReach(m, captureReach(m, 'mine', true, room), 'both', true).started, [])
+  cancelReach(press())
+  assert.equal(m.duties.active, 0)
+})
+
+test('a change to either bound hand before release withdraws both. No sibling substitutes', async () => {
+  for (const change of [
+    ({ p }) => (p.visitor = '9-9'),
+    ({ bodies }) => (bodies[1].visitor = '9-9'),
+    ({ bodies }) => bodies[1].capacity--,
+    ({ bodies }) => (bodies[1].ore = 0),
+    ({ m }) => (m.identities[1].permissions = '0'),
+    ({ m }) => (m.tasks['1-4'] = { name: 'Extracting ore' }),
+    ({ m }) => (m.state.bodyStatus['1-1'] = 'stale'),
+  ]) {
+    const f = fixture(4)
+    f.bodies[1].ore = f.bodies[2].ore = 1
+    const press = captureReach(f.m, 'both', true, { workers: 2, reserve: 25 })
+    assert.deepEqual(press.ids, ['1-1', '1-2'])
+    change(f)
+    assert.deepEqual(commitReach(f.m, press, 'both', true).started, [], String(change))
+    await flush()
+    assert.deepEqual(f.sent, [])
+  }
+})
+
+test('both requests recheck their own home after release and a failed furnace leaves the other free to work', async () => {
+  const { m, bodies, sent } = fixture(4)
+  bodies[1].ore = bodies[2].ore = 1
+  const press = captureReach(m, 'both', true, { workers: 2, reserve: 25 })
+  modules['./network'].readPlayer = async (id) => ({
+    ...structuredClone(m.state.bodies[id]),
+    visitor: id === '1-2' ? '9-21' : '',
+  })
+  assert.deepEqual(commitReach(m, press, 'both', true).started, ['1-1', '1-2'])
+  await flush()
+  assert.deepEqual(sent, [['1-1', 'activate', '5-1']])
 })

@@ -12,17 +12,20 @@ import { rig, wakeBlocked, type Rig } from './energy-path'
 // Only this press can use the captured choices. A copied or released scope is inert.
 export type ReachScope = Readonly<{ ids: readonly string[]; reason: string }>
 type Choice = {
+  key: Rig
   id: string
   until: number
   score: number
   permits: NonNullable<DutyScope['permits']>
 }
-type Press = { at: number; key: Rig; reserve: number; base: number; workers?: number; choices: Choice[] }
+type Press = { at: number; key: Rig | 'both'; reserve: number; base: number; workers?: number; choices: Choice[] }
 type Narrow = { id?: string; reserve: number; workers: number }
 const presses = new WeakMap<ReachScope, Press>()
 
 function production(verb: string) {
   switch (verb.toLowerCase()) {
+    case 'both':
+      return 'both'
     case 'extract':
     case 'mine':
       return 'mine'
@@ -105,6 +108,7 @@ function bind(owner: Identity, p: Player, key: Rig, reserve: number): Choice | u
   }
   const promised = reserveFor(readPledges(), id)
   return {
+    key,
     id,
     until: deadline * 1000,
     score: (online ? 1 : 0) + progress / required,
@@ -197,17 +201,36 @@ export function captureReach(m: Mind, verb: string, live: boolean, narrow?: Narr
   if (!slots) return { ids: [], reason: 'All my working hands are occupied.' }
   const base = m.conductor.options.reserve
   const reserve = Math.max(base, narrow?.reserve ?? 0)
-  const choices: Choice[] = []
-  const eligible = ready(m, key)
-  for (const owner of m.identities) {
-    if (narrow?.id !== undefined && owner.playerId !== narrow.id) continue
-    const p = m.state.bodies[owner.playerId]
-    if (!p || !eligible.has(owner.playerId)) continue
-    const choice = bind(owner, p, key, reserve)
-    if (choice?.permits(m, p)) choices.push(choice)
+  function candidates(rig: Rig) {
+    const choices: Choice[] = []
+    const eligible = ready(m, rig)
+    for (const owner of m.identities) {
+      if (narrow?.id !== undefined && owner.playerId !== narrow.id) continue
+      const p = m.state.bodies[owner.playerId]
+      if (!p || !eligible.has(owner.playerId)) continue
+      const choice = bind(owner, p, rig, reserve)
+      if (choice?.permits(m, p)) choices.push(choice)
+    }
+    return choices.sort((a, b) => b.score - a.score)
   }
-  choices.sort((a, b) => b.score - a.score)
-  const selected = choices.slice(0, slots)
+  let selected: Choice[]
+  if (key === 'both') {
+    if (!narrow || narrow.id !== undefined || slots < 2)
+      return { ids: [], reason: 'I need two free workers and both hands in reach.' }
+    const cutter = candidates('mine')[0]
+    const furnace = candidates('refine').find((x) => x.id !== cutter?.id)
+    if (!cutter || !furnace)
+      return {
+        ids: [],
+        reason:
+          !cutter && !furnace
+            ? 'I need a ready cutter and a second hand ready to refine.'
+            : !cutter
+              ? 'I need another hand ready to cut.'
+              : 'I need another hand ready to refine stored ore.',
+      }
+    selected = [cutter, furnace]
+  } else selected = candidates(key).slice(0, slots)
   if (!selected.length) return { ids: [], reason: 'No free hands can take this work yet.' }
   const scope = Object.freeze({ ids: Object.freeze(selected.map((c) => c.id)), reason: '' })
   presses.set(scope, { at: Date.now(), key, reserve, base, workers: narrow?.workers, choices: selected })
@@ -231,21 +254,38 @@ export function commitReach(m: Mind, scope: ReachScope, verb: string, live: bool
   if (reason) return { started, message: reason }
 
   const slots = free(m, press.workers)
-  const { key, reserve } = press
+  const { reserve } = press
   const workers = m.duties.active + slots
-  const eligible = ready(m, key)
-  for (const { id, permits, until } of press.choices) {
+  const eligible = new Map([...new Set(press.choices.map((c) => c.key))].map((k) => [k, ready(m, k)]))
+  const remains = (c: Choice) => {
+    const p = m.state.bodies[c.id]
+    return p && eligible.get(c.key)?.has(c.id) && c.permits(m, p)
+  }
+  // Hear both before either admission. After that each hand still has its
+  // own independent final checks. Never replace a lost partner or tool.
+  if (press.key === 'both' && (slots < 2 || !press.choices.every(remains))) return { started, message }
+  for (const choice of press.choices) {
     if (started.length >= slots) break
-    const p = m.state.bodies[id]
-    if (!p || !eligible.has(id) || !permits(m, p)) continue
+    const { id, key, permits, until } = choice
+    if (!remains(choice)) {
+      if (press.key === 'both') break
+      continue
+    }
     const admitted = m.duties.start(
       id,
       { mode: key, first: key, reserve, windows: 1 },
       { tag: 'reach.' + press.at + '.' + id, until, permits, workers },
     )
     if (admitted) started.push(id)
+    else if (press.key === 'both') break
   }
   if (!started.length) return { started, message }
+  if (press.key === 'both')
+    return {
+      started,
+      message:
+        started.length === 2 ? 'I asked one hand to cut and another to refine.' : 'Only the cutter answered.',
+    }
   const hands = started.length === 1 ? 'One hand takes' : started.length + ' hands take'
-  return { started, message: hands + (key === 'mine' ? ' up extraction.' : ' up refining.') }
+  return { started, message: hands + (press.key === 'mine' ? ' up extraction.' : ' up refining.') }
 }

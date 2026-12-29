@@ -172,3 +172,91 @@
     font-size: 17px;
   }
 }
+.grip[data-verb='both'] {
+  --tone: #d5c4ff;
+  --gold: #f7e6ff;
+}
+.grip button[data-grip='both'] svg {
+  color: #dbcaff;
+}
+.grip button[data-grip='both'] i {
+  background: linear-gradient(90deg, #ffb47c, #e8d2ff, #82f5dd);
+}
+.grip-bottom strong {
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.grip-pads[data-pair='true'] {
+  width: min(540px, 100%);
+}
+.grip-pads[data-pair='true'] button {
+  flex: 1;
+  min-width: 0;
+}
+.grip .gp-stone,
+.grip-targets [data-part='0'] {
+  color: #ffb47c;
+  --gold: #ffb47c;
+  --tone: #ffb47c;
+}
+.grip .gp-heat,
+.grip-targets [data-part='1'] {
+  color: #82f5dd;
+  --gold: #82f5dd;
+  --tone: #82f5dd;
+}
+.grip-targets path {
+  stroke: var(--gold);
+  stroke-width: 1.2;
+  fill: none;
+  opacity: 0.55;
+  filter: drop-shadow(0 0 4px var(--tone));
+}
+.grip-targets path:nth-of-type(2) {
+  stroke-width: 2;
+  opacity: 0.96;
+}
+.grip[data-stage='draw']:not(.grip-still) .grip-targets path {
+  stroke-dasharray: 1;
+  animation: grip-pull 0.7s ease-out both;
+}
+.grip[data-stage='draw']:not(.grip-still) .grip-targets [data-part='1'] path {
+  animation-delay: 0.66s;
+}
+.grip[data-stage='answer']:not(.grip-still) .grip-targets path {
+  stroke-dasharray: 0.16 1;
+  animation: grip-send 1.2s ease-out both;
+}
+.grip[data-stage='answer']:not(.grip-still) .grip-targets [data-part='1'] path {
+  animation-delay: 0.42s;
+}
+@keyframes grip-pull {
+  from {
+    stroke-dashoffset: -1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes grip-send {
+  from {
+    stroke-dashoffset: 0.17;
+  }
+  to {
+    stroke-dashoffset: -1;
+  }
+}
+@media (max-width: 525px) {
+  .grip-pads[data-pair='true'] kbd {
+    display: none;
+  }
+  .grip-pads[data-pair='true'] button[data-grip] {
+    font-size: 14px;
+    padding-inline: 4px;
+  }
+}
+@media (max-width: 360px) {
+  .grip-pads[data-pair='true'] button[data-grip] svg {
+    width: 15px;
+  }
+}
