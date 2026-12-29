@@ -51,6 +51,8 @@ export interface Production {
   required: number
   online: boolean
   solvedToday: boolean
+  hasSolved?: boolean
+  solvedDay?: string
   structId?: string
   activationBlocker?: string
   submissionBlocker?: string
@@ -59,6 +61,7 @@ export interface Production {
 
 export interface Player extends Member {
   height: number
+  productionHeight?: number // immutable cycle of the last full production reading
   planetId: string
   planetName: string
   fleetId: string
@@ -79,6 +82,7 @@ export interface Player extends Member {
   windowSeconds?: number
   observedAt?: number // milliseconds of profile read, independent of clock ticks
   powerVerified?: boolean // no fallback values in an automated power decision
+  inventoryVerified?: boolean // no fallback quantities in a remembered balance
   load: number // W
   charge: number // blocks since last action
   structs: Struct[]
@@ -151,13 +155,16 @@ interface StructData {
   Struct: { id: string; type: string; operatingAmbit: string; slot: Value; locationId: string }
   structAttributes: { health: Value; isOnline: boolean; isBuilt: boolean; isDestroyed: boolean }
 }
-interface TypeData {
+export interface TypeData {
   id: string
   class: string
   type: string
   maxHealth: Value
   passiveDraw: Value
   buildDraw: Value
+  buildCharge: Value
+  activateCharge: Value
+  buildLimit?: Value
 }
 interface WorkData {
   window: { height: Value; chainId: string; deadline?: Value; rules?: { windowSeconds: Value } }
@@ -256,7 +263,7 @@ export async function readRoster(guildId: string): Promise<Member[]> {
 
 let catalogue: Promise<Map<string, TypeData>> | undefined
 
-function readTypes() {
+export function readTypes() {
   return (catalogue ??= get<{ StructType: TypeData[] }>(LCD + '/structs/struct_type?pagination.limit=100')
     .then((data) => new Map(data.StructType.map((type) => [type.id, type])))
     .catch((error) => {
@@ -345,6 +352,8 @@ function production({
   required,
   online,
   solvedToday,
+  hasSolved,
+  solvedDay,
   structId,
   activationBlocker,
   submissionBlocker,
@@ -355,6 +364,8 @@ function production({
     required: number(required),
     online,
     solvedToday,
+    hasSolved,
+    solvedDay,
     structId,
     activationBlocker,
     submissionBlocker,
@@ -406,12 +417,16 @@ async function profile(playerId: string, refresh?: ProfileRefresh, requireKnownO
   // A projection is optional. Missing station details must neither invalidate
   // the observed share nor silently turn an unknown cap/load into zero.
   const station = substation?.gridAttributes
-  const known = (value: unknown) => /^\d+$/.test(String(value)) && Number.isSafeInteger(Number(value))
+  const known = (value: unknown) =>
+    (typeof value === 'string' || typeof value === 'number') &&
+    /^\d+$/.test(String(value)) &&
+    Number.isSafeInteger(Number(value))
   return {
     id: row.id,
     name: row.name || row.id,
     guildId: row.guildId,
     height,
+    productionHeight: height,
     planetId: row.planetId,
     planetName: planet?.Planet.name || row.planetId,
     sector: number(planet?.Planet.sector),
@@ -440,6 +455,12 @@ async function profile(playerId: string, refresh?: ProfileRefresh, requireKnownO
     windowSeconds: number(work.window.rules?.windowSeconds) || undefined,
     observedAt,
     powerVerified: ['capacity', 'load', 'structsLoad', 'lastAction'].every((key) => known(grid[key])),
+    inventoryVerified:
+      !!row.planetId &&
+      planet?.Planet.id === row.planetId &&
+      planet.Planet.owner === row.id &&
+      [grid.ore, planet.gridAttributes.ore, playerInventory?.rocks?.amount].every(known) &&
+      [work.mine, work.refine].every((w) => known(w.progress) && known(w.required) && Number(w.required) > 0),
     load: (number(grid.load) + number(grid.structsLoad)) / 1000,
     charge: Math.max(0, height - number(grid.lastAction)),
     structs: await readStructs(planet, fleet, refresh),

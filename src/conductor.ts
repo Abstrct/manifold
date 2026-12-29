@@ -98,10 +98,21 @@ type Seat = {
   completedFrame?: { id: string; at: number }
   charging?: { key: Rig; until: number }
 }
+// A continuation may only reduce the normal Instinct scope. Its clock
+// starts at the original gesture, before any wait for a previous duty.
+export type ProductionHand = Readonly<Pick<Seat, 'id' | 'address' | 'world' | 'fleet' | 'mine' | 'refine'>>
+export type ProductionWatch = Readonly<{
+  signal: AbortSignal
+  until: number
+  hands: readonly ProductionHand[]
+  permits: (source: Source, now: number, starting: boolean) => boolean
+  admitted: (session: number) => void
+}>
 type Run = {
   until: number
   dream?: Readonly<Limits>
   instinct?: InstinctPlan
+  production?: ProductionWatch
   laid: number
   lastRender?: number
   seats: Seat[]
@@ -518,6 +529,7 @@ export function reading(
 export class ConductorController {
   private run?: Run
   private serial = 0
+  private generation = 0
   private relayId = 0
   private options: Limits = standard
   private deferred: readonly string[] = []
@@ -747,8 +759,15 @@ export class ConductorController {
         : noRelays
     return {
       active: !!this.run,
+      current: () => ({
+        generation: this.generation,
+        active: !!this.run,
+        granted: !!this.run?.granted,
+        gentle: this.run?.production?.signal,
+      }),
       dreaming: !!(this.run?.dream && this.run.granted),
       instinct: this.run?.instinct,
+      gentle: this.run?.production?.signal,
       relays,
       relayAudible: this.relayAudible,
       deferred: this.deferred,
@@ -767,6 +786,7 @@ export class ConductorController {
       configure: this.configure,
       start: this.start,
       startInstinct: this.startInstinct,
+      startProduction: this.startProduction,
       outstanding: (s: Pick<Seat, 'id' | 'address'>) => outstanding(this.m, s),
       startDream: this.startDream,
       stopDream: this.stopDream,
@@ -800,6 +820,7 @@ export class ConductorController {
     }
     const now = Date.now()
     if (!run || this.lost(run, now)) return
+    if (!this.permitted(run, now)) return this.finish(run, 'I lost my place on gentle watch.')
     if (now >= run.until || m.preview || !m.identities.length || (run.instinct && m.state.chainId !== CHAIN))
       return this.stop()
     for (const s of run.seats) {
@@ -860,7 +881,29 @@ export class ConductorController {
         return accept(false)
       this.launch(fixed, accept, fixed)
     })
-  private launch(options: Limits, accept?: (granted: boolean) => void, instinct?: InstinctPlan) {
+  private startProduction = (plan: InstinctPlan, only: ProductionWatch) =>
+    new Promise<boolean>((accept) => {
+      const { minutes, workers, reserve } = plan
+      const fixed = snapshot({ minutes, workers, reserve, first: 'refine', frames: 0, rest: false, patrols: 0 })
+      if (!fixed || workers > 2 || minutes > 90 || !only.hands.length || !Number.isSafeInteger(only.until))
+        return accept(false)
+      this.launch(fixed, accept, fixed, only)
+    })
+  private permitted(run: Run, now: number) {
+    const only = run.production
+    if (!only) return true
+    try {
+      return !only.signal.aborted && now < run.until && only.permits(this.m, now, !run.granted)
+    } catch {
+      return false
+    }
+  }
+  private launch(
+    options: Limits,
+    accept?: (granted: boolean) => void,
+    instinct?: InstinctPlan,
+    production?: ProductionWatch,
+  ) {
     if (this.run) return accept?.(false)
     if (
       !inBounds(options, !!accept && !instinct) ||
@@ -875,6 +918,7 @@ export class ConductorController {
     const run: Run = {
       dream: accept && !instinct ? Object.freeze(options) : undefined,
       instinct,
+      production,
       relay: instinct ? { openings: [], claimed: new WeakMap(), events: noRelays } : undefined,
       laid: 0,
       seats: seats(this.m, instinct ? instinctLimit : 33),
@@ -885,10 +929,37 @@ export class ConductorController {
     }
     const ready = instinct ? canInstinct : canDream
     if (accept && !ready(this.m, now)) return accept(false)
+    if (production) {
+      run.until = Math.min(run.until, production.until)
+      if (run.until - now <= 30000 || !this.permitted(run, now)) return accept?.(false)
+      const members = new Map(production.hands.map((h) => [h.id, h]))
+      run.seats = run.seats.filter((s) => members.has(s.id))
+      if (run.seats.length !== production.hands.length) return accept?.(false)
+      for (const s of run.seats) {
+        const h = members.get(s.id)!
+        if (
+          !s.bound ||
+          s.address !== h.address ||
+          s.world !== h.world ||
+          s.fleet !== h.fleet ||
+          !(h.mine || h.refine) ||
+          rigs.some((k) => h[k] && s[k] !== h[k])
+        )
+          return accept?.(false)
+        s.mine = h.mine
+        s.refine = h.refine
+        s.frames = []
+      }
+      production.signal.addEventListener('abort', () => this.finish(run, 'I let the gentle watch go.'), {
+        once: true,
+        signal: run.abort.signal,
+      })
+    }
     this.run = run
+    this.generation++
     if (!run.dream && !run.instinct) this.options = options
     this.note = 'Gathering the chorus.'
-    run.timer = setTimeout(() => this.finish(run, 'The watch ended.'), options.minutes * 60000)
+    run.timer = setTimeout(() => this.finish(run, 'The watch ended.'), run.until - now)
     // stop() must resolve even when the browser has not delivered the lock.
     if (accept) run.abort.signal.addEventListener('abort', () => accept(false), { once: true })
     this.render()
@@ -899,15 +970,29 @@ export class ConductorController {
           if (this.run !== run) return
           if (!lock) return this.finish(run, 'Another view conducts the chorus.')
           const grantedAt = Date.now()
-          if (accept && (dreamGap(grantedAt, now) || grantedAt >= run.until || !ready(this.m, grantedAt)))
+          if (
+            accept &&
+            (dreamGap(grantedAt, now) ||
+              grantedAt >= run.until ||
+              !ready(this.m, grantedAt) ||
+              !this.permitted(run, grantedAt))
+          )
             return this.finish(run, 'My hands changed while I was listening.')
           run.granted = true
           if (this.rhythm || run.dream || run.instinct) {
             this.ledger = { records: [], last: grantedAt }
+            const hands = run.seats.length + (run.seats.length === 1 ? ' hand' : ' hands')
+            const span = options.minutes + (options.minutes === 1 ? ' minute' : ' minutes')
             this.stamp(
               'opened',
-              run.instinct ? 'I took my instincts on watch.' : 'I accepted a bounded watch.',
-              run.seats.length + ' hands · ' + options.minutes + ' minutes at most.',
+              run.production
+                ? 'I took the gentle watch.'
+                : run.instinct
+                  ? 'I took my instincts on watch.'
+                  : 'I accepted a bounded watch.',
+              run.production
+                ? hands + ' · Production only until ' + new Date(run.until).toLocaleTimeString() + '.'
+                : hands + ' · ' + span + ' at most.',
             )
           }
           this.note =
@@ -977,7 +1062,7 @@ export class ConductorController {
 
   private discovering = 0
   private inspectFrames(run: Run, now: number) {
-    if (!this.finishFrame) return
+    if (!this.finishFrame || run.production) return
     const priority = (s: Seat) => {
       const p = this.m.state.bodies[s.id]
       return Number(p && needsRefinery(p, s)) || 0
@@ -1006,7 +1091,7 @@ export class ConductorController {
     }
   }
   private eligibleFrame(s: Seat, p: Player, pledges: readonly Pledge[]) {
-    if (!this.finishFrame) return
+    if (!this.finishFrame || this.run?.production) return
     const rights = this.m.identities.find((x) => x.playerId === s.id && x.address === s.address)?.permissions
     if (!rights) return
     const buffer = this.terms().reserve + reserveFor(pledges, s.id)
@@ -1319,6 +1404,7 @@ export class ConductorController {
       return
     const plan = run.instinct,
       role = plan?.roles?.[s.id]
+    if (run.production && (kind === 'patrol' || !s[kind] || !this.permitted(run, Date.now()))) return
     if (kind === 'patrol' && (run.dream || role === 'guard' || role === 'explore' || plan?.firstTurn === s.id))
       return
     const p = this.m.state.bodies[s.id]
@@ -1345,8 +1431,12 @@ export class ConductorController {
       s.worked++
       s.tried.add(mark(kind, p.deadline))
       const grants = (at: number) =>
-        s.lease?.tag === tag && !s.hold && this.authorized(run, 'production', until, at)
+        s.lease?.tag === tag &&
+        !s.hold &&
+        this.authorized(run, 'production', until, at) &&
+        this.permitted(run, at)
       const scope: DutyScope = { tag, until, permits: () => grants(Date.now()) }
+      if (run.production) scope.admitted = run.production.admitted
       if (run.dream || plan) {
         scope.workers = this.terms(run).workers
         scope.recoverReads = true
@@ -1525,6 +1615,7 @@ export class ConductorController {
     if (!run || !run.granted) return
     const now = Date.now()
     if (this.lost(run, now)) return
+    if (!this.permitted(run, now)) return this.finish(run, 'I lost my place on gentle watch.')
     if (run.instinct && this.m.state.chainId !== CHAIN) return this.stop()
     if (now >= run.until) return this.finish(run, 'The watch ended.')
     const edges = limitsAt(this.rhythm, now, run.until)

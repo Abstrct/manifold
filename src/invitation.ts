@@ -1,16 +1,18 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { CHAIN } from './orders/protocol'
 import { joinGuest, listGuests, orderError } from './orders'
 import type { Being } from './being'
-import { read } from './model'
+import { read, isBecoming, type BecomingRoom } from './model'
 import { entrust } from './lineage'
 import { entry, evaluateGrowth, sameFamily, type Gate, type Invitation, type Origin } from './growth'
 import { reserveFor, readPledges } from './collective'
+import { birthRoom } from './birth-safety'
 import { vocation, type Calling } from './will'
 
 export function growthReserve({ m, choice }: Being) {
   return Math.max(
     choice.plan.reserve,
+    m.afterTurn?.active?.reserve ?? 0,
     m.conductor.active ? m.conductor.options.reserve : 0,
     ...Object.values(m.duties.plans)
       .filter((p) => p.enabled)
@@ -18,9 +20,16 @@ export function growthReserve({ m, choice }: Being) {
   )
 }
 
-type Waiting = { rule: Invitation; abort: AbortController; last: number; lock: boolean; sending: boolean }
+type Waiting = {
+  rule: Invitation
+  carry: boolean
+  abort: AbortController
+  last: number
+  lock: boolean
+  sending: boolean
+}
 type Answer = { name: string; child: string; parent: string; at: number; inherited: Calling }
-export function useEntrance(origin: Origin) {
+function useEntrance(origin: Origin, enabled: boolean) {
   const [entrance, update] = useState<Gate>()
   const [absent, failed] = useState(false)
   const [cycle, retry] = useState(0)
@@ -29,6 +38,7 @@ export function useEntrance(origin: Origin) {
     let timer = 0
     failed(false)
     update(undefined)
+    if (!enabled) return
     async function poll() {
       try {
         const next = await entry(origin, abort.signal)
@@ -49,15 +59,21 @@ export function useEntrance(origin: Origin) {
       abort.abort()
       clearTimeout(timer)
     }
-  }, [origin, cycle])
+  }, [origin, cycle, enabled])
   return { gate: entrance?.guild === origin ? entrance : undefined, absent, retry: () => retry((n) => n + 1) }
 }
 
-export function useInvitation(being: Being, gate?: Gate) {
-  const last = useRef({ being, gate })
-  last.current = { being, gate }
+export function useInvitation(being: Being, room: BecomingRoom) {
   const pending = useRef<Waiting | undefined>(undefined)
   const [rule, stage] = useState<Invitation>()
+  const [origin, pick] = useState<Origin>(being.m.identities[0]?.guildId === '0-1' ? '0-1' : '0-5')
+  const entrance = useEntrance(origin, room === 'inheritance' || !!rule)
+  const gate = entrance.gate
+  const last = useRef({ being, gate, room })
+  useLayoutEffect(() => {
+    last.current = { being, gate, room }
+  })
+  const [carry, setCarry] = useState(false)
   const [note, explain] = useState('')
   const [answer, receive] = useState<Answer>()
   function release(text?: string) {
@@ -76,24 +92,34 @@ export function useInvitation(being: Being, gate?: Gate) {
         ? 'I withdrew my invitation. A hand already on its way may still arrive. Reconnect before asking again.'
         : 'I let the empty place stay empty.',
     )
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const hide = () => {
+      if (document.hidden && pending.current?.carry) withdraw()
+    }
+    document.addEventListener('visibilitychange', hide)
     window.addEventListener('manifold-rest', withdraw)
     window.addEventListener('pagehide', withdraw)
     document.addEventListener('freeze', withdraw)
     return () => {
+      document.removeEventListener('visibilitychange', hide)
       window.removeEventListener('manifold-rest', withdraw)
       window.removeEventListener('pagehide', withdraw)
       document.removeEventListener('freeze', withdraw)
       release()
     }
   }, [])
+  useLayoutEffect(() => {
+    if (room !== 'inheritance' && pending.current && !pending.current.carry) withdraw()
+  }, [room])
   function present(w: Waiting) {
     const { m, linked, hands, choice } = last.current.being
     const t = Date.now()
     return (
       pending.current === w &&
       !w.abort.signal.aborted &&
-      location.hash === '#inheritance' &&
+      (w.carry
+        ? !document.hidden && isBecoming(location.hash.slice(1))
+        : location.hash === '#inheritance' && last.current.room === 'inheritance') &&
       linked &&
       m.own &&
       !choice.observeOnly &&
@@ -123,6 +149,7 @@ export function useInvitation(being: Being, gate?: Gate) {
       present(w) &&
       isFresh &&
       t - latest.at < 20000 &&
+      !birthRoom(m, latest, pledges, t).holds.length &&
       hands.every(
         (a) => a.body && h.bodyStatus[a.id] === 'live' && a.reserved === reserveFor(pledges, a.id, t),
       ) &&
@@ -211,16 +238,36 @@ export function useInvitation(being: Being, gate?: Gate) {
       )
       if (status.decision === 'stop') return release(status.why)
       if (status.decision === 'wait') return explain(status.why)
+      const reason = birthRoom(b.m, g, readPledges(), t).holds[0]
+      if (reason) return explain(reason)
       void arrive(w)
     }
     step()
     const interval = window.setInterval(step, 1200)
     return () => clearInterval(interval)
   }, [rule])
-  function ask(r: Invitation) {
-    if (pending.current || !navigator.locks?.request || !being.linked || being.choice.observeOnly) return
-    const w: Waiting = { rule: r, abort: new AbortController(), last: r.at, sending: false, lock: false }
+  function ask(r: Invitation, follow = false) {
+    if (
+      pending.current ||
+      !navigator.locks?.request ||
+      !being.linked ||
+      being.choice.observeOnly ||
+      room !== 'inheritance' ||
+      location.hash !== '#inheritance' ||
+      document.hidden ||
+      r.origin !== origin
+    )
+      return
+    const w: Waiting = {
+      rule: r,
+      carry: follow,
+      abort: new AbortController(),
+      last: r.at,
+      sending: false,
+      lock: false,
+    }
     pending.current = w
+    setCarry(follow)
     stage(r)
     receive(undefined)
     explain('Listening to every hand…')
@@ -250,7 +297,9 @@ export function useInvitation(being: Being, gate?: Gate) {
     if (!pending.current) {
       receive(undefined)
       explain('')
+      setCarry(false)
     }
   }
-  return { rule, ask, withdraw, answer, note, reset }
+  return { ...entrance, origin, pick, rule, ask, withdraw, answer, note, reset, carry }
 }
+export type Nursery = ReturnType<typeof useInvitation>

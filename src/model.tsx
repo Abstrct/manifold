@@ -52,6 +52,7 @@ export const becomingRooms = [
   'temperament',
   'predation',
   'accord',
+  'undertone',
   'vast',
   'continuity',
   'purpose',
@@ -98,6 +99,7 @@ export interface Mind {
   daylight: ReturnType<typeof import('./daylight').useDaylight>
   sortie: ReturnType<typeof import('./sortie-view').useSortie>
   conductor: ReturnType<typeof import('./conductor').useConductor>
+  afterTurn: ReturnType<typeof import('./after-turn').useAfterTurn>
   duties: ReturnType<typeof import('./energy').useDuties>
   chronicle: ReturnType<typeof import('./continuity').useContinuity>
   stopAll: () => void
@@ -122,6 +124,7 @@ export interface Mind {
     description: string,
     playerId?: string,
     onReturn?: (result: 'busy' | 'confirmed' | 'rejected' | 'pending') => void,
+    stillAuthorized?: (latest: Mind) => boolean,
   ) => void
   watch: (id: string) => void
   notify: (message: string) => void

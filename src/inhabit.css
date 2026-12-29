@@ -252,6 +252,10 @@
 .inc button.inc-voice {
   margin-right: 28px;
 }
+.inc .inc-guild {
+  display: flex;
+  margin-bottom: 12px;
+}
 .inc-message {
   top: 12%;
   text-transform: none;

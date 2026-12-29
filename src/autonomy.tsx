@@ -1,5 +1,6 @@
 import { Cadence } from './cadence-view'
 import { closest } from './cadence'
+import { firstDuty, forecast } from './watch-forecast'
 import { predict } from './metabolism-model'
 import { useInstinctRelay } from './listener'
 import { useState } from 'react'
@@ -69,7 +70,7 @@ export default function Autonomy({ being, quiet }: { being: Being; quiet: boolea
     firstTurn: visible ? first : undefined,
   }
   const favorite = hands.find((h) => h.id === plan.firstTurn)
-  const available = linked && canInstinct(m)
+  const available = linked && !m.afterTurn?.active && canInstinct(m)
   const rows = c.active ? c.rows : linked ? projectInstinct(m, plan) : []
   const assignments = new Map(rows.map((row) => [row.id, row]))
   const current =
@@ -84,6 +85,19 @@ export default function Autonomy({ being, quiet }: { being: Being; quiet: boolea
   const ready = rows.filter((r) => r.phase === 'ready')
   const selected = rows.filter((r) => r.raid)
   const observe = choice.observeOnly && !c.active
+  const glance = available && !c.active && !observe ? forecast(rows, plan, Date.now()) : undefined
+  const beginner =
+    glance &&
+    rows.length === 1 &&
+    self.purpose !== 'garden' &&
+    choice.drive !== 'Silence' &&
+    self.weights.Multiply + self.weights.Consume > 0
+      ? firstDuty(
+          projectInstinct(m, { ...plan, frames: 1, minutes: 90, workers: 1, patrols: 0, rest: false }),
+          bounds,
+          Date.now(),
+        )
+      : undefined
   const lead =
     linked && !c.active && !observe
       ? closest(
@@ -117,7 +131,7 @@ export default function Autonomy({ being, quiet }: { being: Being; quiet: boolea
     )
   }
   async function begin() {
-    if (starting || c.active || observe || !canInstinct(m)) return
+    if (starting || c.active || observe || !available || !canInstinct(m)) return
     setStarting(true)
     say('')
     const began = await c.startInstinct(plan)
@@ -139,13 +153,15 @@ export default function Autonomy({ being, quiet }: { being: Being; quiet: boolea
       ? 'Closing this page or a long interruption ends my watch. Check any fleet still away.'
       : observe
         ? 'I will listen. No new work will begin.'
-        : !available
-          ? !m.identities.length || !vital.total
-            ? 'I need a clear signal from one world.'
-            : 'Let my other work settle. I need one fresh, inhabited world and a free moment.'
-          : !ready.length
-            ? 'I can wait for an opening. I will check again before each action.'
-            : 'I will recheck each opening. Keep this page running for the watch.'
+        : m.afterTurn?.active
+          ? 'I’m keeping a place for my next turn. Withdraw that watch to start another.'
+          : !available
+            ? !m.identities.length || !vital.total
+              ? 'I need a clear signal from one world.'
+              : 'Let my other work settle. I need one fresh, inhabited world and a free moment.'
+            : !ready.length
+              ? 'I can wait for an opening. I will check again before each action.'
+              : 'I will recheck each opening. Keep this page running for the watch.'
   const press = () => m.open('become')
   return (
     <section className="be-page au">
@@ -181,6 +197,22 @@ export default function Autonomy({ being, quiet }: { being: Being; quiet: boolea
                       ? 'I will reach for buried ore. My busiest machines and urgent work come first.'
                       : 'I will favor the next answer within reach. A booking or a streak near its end can take priority.'}
           </p>
+          {beginner && (
+            <div className="au-first">
+              <div className="be-brow">First duty</div>
+              <p>{beginner.detail} Give it 90 minutes, one worker and no patrols. A credit can take longer.</p>
+              <button
+                type="button"
+                className="be-link"
+                onClick={() => {
+                  limit(beginner.bounds)
+                  say('')
+                }}
+              >
+                Plan my first duty <ChevronRight size={15} />
+              </button>
+            </div>
+          )}
           {!c.active && !observe && (
             <div className="au-bounds">
               {range('minutes', 'Watch', 1, 90, 1, ' min')}
@@ -295,6 +327,11 @@ export default function Autonomy({ being, quiet }: { being: Being; quiet: boolea
                   </small>
                 )}
                 {plan.rest && <small>I may rest an unused rig to recover 500 W.</small>}
+                {glance && (
+                  <small className="au-forecast">
+                    <Clock3 aria-hidden size={13} /> Until about {glance.end} · {glance.opening} {glance.timing}
+                  </small>
+                )}
                 {favorite && (
                   <small>
                     {favorite.name} has first turn after urgent work. I can save two minutes for assembly. Its
@@ -342,6 +379,11 @@ export default function Autonomy({ being, quiet }: { being: Being; quiet: boolea
           <p className="be-small" role="status">
             {message || boundary}
           </p>
+          {linked && !c.active && !m.afterTurn?.active && m.duties.active === 1 && (
+            <button className="be-link" onClick={() => m.open('metabolism')}>
+              Follow my current duty <ChevronRight size={15} />
+            </button>
+          )}
           {linked && hands.length > maxHands && (
             <p className="be-small">This watch reaches my first {maxHands} hands.</p>
           )}

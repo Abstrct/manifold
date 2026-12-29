@@ -20,6 +20,7 @@ import { senses, type InsideSense, type InsideScene } from './inside'
 import { sceneFor, nearest, stepHand, thought, titles } from './inside-lens'
 import { InsideEar, type InsideCue } from './inside-ear'
 import { localVoice, sound } from './hearing'
+import { UndertoneDoor } from './undertone-door'
 import { side, taps } from './sonify'
 import { paint } from './inside-field'
 import './inhabit.css'
@@ -521,6 +522,9 @@ export default function Inhabit({ being: b, quiet, message, toggleSound }: Props
           <p>
             Public readings can show a powered rig. Only my own hands can tell me exactly what they’re working on.
           </p>
+          <div className="inc-guild">
+            <UndertoneDoor />
+          </div>
           <button className="inc-voice" aria-pressed={naming} onClick={voice}>
             {naming ? 'Rest the voice' : 'Hear my thoughts'}
           </button>

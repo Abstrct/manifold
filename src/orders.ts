@@ -129,6 +129,21 @@ export async function guildRead<T>(path: string, playerId = defaultId): Promise<
   return session.guild.read<T>(path)
 }
 
+// A listening hand can request its own work or the first page in its
+// community. Keep the source height for comparing successive readings.
+export async function guildWorkRead(
+  playerId: string,
+  guildId: string,
+  scope: 'guild' | 'hand',
+  signal: AbortSignal,
+): Promise<unknown> {
+  const session = connected.get(id(playerId, 1))
+  if (!session || session.identity.guildId !== id(guildId, 0)) throw Error('Community changed.')
+  if (scope !== 'guild' && scope !== 'hand') throw Error('Unknown work reading.')
+  const path = scope === 'guild' ? '/work/guild/' + guildId + '/page/1' : '/work/player/' + playerId
+  return session.guild.snapshot(path, signal)
+}
+
 /** One explicit player command. Cancellation stops work up to the send boundary.
  * After a send we still look for its outcome, even if the view has changed. */
 export async function submitOrder(

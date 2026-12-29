@@ -42,7 +42,8 @@ export function guildSession(identity: Identity, device: Device) {
     return { value: data.access_token, until: Date.now() + (data.expires_in - 60) * 1000 }
   }
 
-  async function read<T>(path: string): Promise<T> {
+  async function snapshot<T>(path: string, signal?: AbortSignal): Promise<Envelope<T>> {
+    signal?.throwIfAborted()
     if (identity.wallet !== 'guest') throw new Error('This guild service needs a guest session.')
     if (!/^\/[a-zA-Z0-9_-]/.test(path) || path.includes('..')) throw new Error('Invalid guild path.')
     if (login && (await login).until <= Date.now()) login = undefined
@@ -51,14 +52,20 @@ export function guildSession(identity: Identity, device: Device) {
       throw error
     })
     const { value } = await login
+    signal?.throwIfAborted()
     if (closed) throw new Error('Connection closed.')
     const doc = await request<Envelope<T>>(endpoint(identity.guildId) + path, undefined, value).catch((error) => {
       if (error instanceof ApiError && error.status === 401) login = undefined
       throw error
     })
+    signal?.throwIfAborted()
     if (closed) throw new Error('Connection closed.')
     if (doc.meta?.data_ready === false) throw new Error('Guild index is catching up.')
-    return doc.data
+    return doc
+  }
+
+  async function read<T>(path: string): Promise<T> {
+    return (await snapshot<T>(path)).data
   }
 
   function close() {
@@ -69,7 +76,7 @@ export function guildSession(identity: Identity, device: Device) {
     login = undefined
   }
 
-  return { read, close }
+  return { read, snapshot, close }
 }
 
 type Member = Pick<Identity, 'playerId' | 'address' | 'guildId'>

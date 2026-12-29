@@ -1,0 +1,288 @@
+// The real workshop, price catalogue reader, controller and dispatch vetoes.
+// No account, persistent browser, signer, worker or outside route exists.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { build } from 'vite'
+import { readFileSync, existsSync } from 'node:fs'
+import { chromium } from '@playwright/test'
+
+const local = 'https://formation.test'
+const fixture = `
+  import {createRoot} from 'react-dom/client'
+  import {MindContext} from './model'
+  import {useActivities} from './activities'
+  import {assemblyGuard} from './formation'
+  import {CHAIN} from './orders/protocol'
+  import {scenario,catalogue} from '../tests/formation-fixture.mjs'
+  import './style.css'
+  import './world.css'
+  const root=createRoot(document.querySelector('#app'))
+  localStorage.setItem('echo.active','"linked"')
+  window.events=[]
+  window.issued=[]
+  window.prices=0
+  window.fetch=async url=>{
+    if(!url.endsWith('/structs/struct_type?pagination.limit=100'))throw Error('Unexpected read')
+    prices++
+    if(window.unavailable){window.unavailable=false;return new Response('',{status:503})}
+    return Response.json({StructType:catalogue})
+  }
+  window.transport=async(id,order,o)=>{
+    if(!o.stillAuthorized?.())throw Error('Initial hold')
+    if (window.suspend) {
+      await new Promise(resolve=>window.resume=resolve)
+      window.resume=null
+    }
+    if (!o.stillAuthorized() || o.signal.aborted) throw Error('Final hold')
+    issued.push({id,order})
+    return {status:'confirmed',height:231}
+  }
+  window.promise = n=>localStorage.setItem('echo.collective.pledges',JSON.stringify([{...pledge,watts:n}]))
+  function Session() {
+    const activity=useActivities(m,frame=>assemblyGuard(frame,()=>window.live))
+    const actor={...m,task:activity.task,tasks:{...m.tasks,...activity.tasks}}
+    actor.issue=(order,description,id,_,scope)=>{
+      if(!scope?.(window.live)) throw Error('Unscoped order')
+      events.push('directed '+id)
+      if(m.duties.plans[id])m.duties.plans[id].enabled=false
+      m.afterTurn.active=undefined
+      return activity.issue(order,description,id,false,()=>scope(window.live))
+    }
+    window.live=actor
+    const focused={...actor,task:actor.tasks[p.id],identity:owner,state:{...actor.state,player:p},scoped:p.id}
+    return <MindContext.Provider value={focused}>
+      {window.panel && <dialog open><div className="popup">
+        {window.panel==='unit'?<UnitOrders unit={rig}/>:window.panel==='route'?<Route/>:<Build/>}
+      </div></dialog>}
+    </MindContext.Provider>
+  }
+  window.render=()=>root.render(<Session/>)
+  window.setup=(opts={})=>{
+    const s=scenario()
+    Object.assign(window,s)
+    m.state.chainId=CHAIN
+    window.panel=opts.unit?'unit':opts.route?'route':'build'
+    if(opts.detached) Object.assign(p,{planetId:'',fleetId:'',load:25,structs:[]})
+    if(opts.low)p.capacity=550
+    if(opts.fail)window.unavailable=true
+    if(opts.suspend)window.suspend=true
+    if(opts.busy) m.tasks[p.id]={name:'Extracting ore',owner:p}
+    if(opts.peer) {
+      const peer={id:'1-2',name:'Bran',planetId:'2-2'}
+      m.tasks[peer.id]={name:'Extracting ore',owner:peer}
+      m.distributed=true
+      m.identity={...owner,playerId:peer.id,address:'other'}
+      m.identities=[m.identity,owner]
+      m.state.player=peer
+    }
+    if(opts.watch) {
+      m.afterTurn.active={reserve:200}
+      m.duties.plans[p.id]={enabled:true,reserve:110,session:1}
+    }
+    if(opts.held)promise(opts.held)
+    if(opts.unit){
+      if(opts.dormant) Object.assign(rig,{built:true,draw:0})
+      if(opts.gun) Object.assign(rig,{type:8,name:'Mobile Artillery',locationId:p.fleetId,draw:60})
+      p.structs.push(rig)
+      p.load+=rig.draw
+      if(opts.queue){
+        if(opts.waiting)frame.ready=p.height+90
+        m.assembly.here=m.assembly.frames=[frame]
+      }
+    }
+    m.open=route=>{window.panel=null;events.push('opened '+route);render()}
+    m.notify=msg=>events.push(msg)
+    m.refresh=()=>events.push('refreshed')
+    m.save=ev=>events.push(ev.label)
+    m.assembly.track=async()=>events.push('tracked')
+    m.assembly.pause=id=>{m.assembly.here=m.assembly.frames=[];events.push('paused '+id);render()}
+    m.assembly.queue=()=>{}
+    m.assembly.clear=()=>{}
+    render()
+  }
+`
+const empty = `
+ export const submitOrderFor=(id,order,o)=>window.transport(id,order,o)
+ export const submitAssemblyFor=(id,structId,o)=>window.transport(id,{kind:'completeBuild',structId},o)
+ export const checkOrderFor=()=>{throw Error('No pending receipts')}
+ export const orderError=e=>e.message
+`
+async function bundle() {
+  const entry = 'src/directives.tsx'
+  const output = await build({
+    configFile: false,
+    logLevel: 'error',
+    plugins: [
+      {
+        name: 'manual-formation-tests',
+        enforce: 'pre',
+        load(path) {
+          if (path.endsWith('/src/orders.ts')) return empty
+          if (path.endsWith('/' + entry)) return readFileSync(path, 'utf8') + fixture
+        },
+      },
+    ],
+    define: { 'process.env.NODE_ENV': JSON.stringify('production') },
+    build: {
+      lib: { entry, formats: ['es'] },
+      write: false,
+      copyPublicDir: false,
+      outDir: '.private/birth-safety/formation',
+      target: 'es2022',
+    },
+  })
+  return [output].flat().flatMap((r) => r.output)
+}
+const button = (p, name) => p.getByRole('button', { name, exact: typeof name === 'string' })
+const click = (p, name) => button(p, name).click()
+const wait = (p, name) => p.getByText(name).first().waitFor()
+const commands = (p) => p.evaluate(() => issued)
+const event = (p, text) => p.waitForFunction((text) => events.includes(text), text)
+const fits = async (p) =>
+  assert.equal(await p.locator('dialog').evaluate((d) => d.scrollWidth <= d.clientWidth + 1), true)
+
+test('forming a machine or hull on one hand while others work', async (t) => {
+  const files = await bundle()
+  const executablePath = process.env.CHROMIUM_PATH
+  const channel = !executablePath && !existsSync(chromium.executablePath()) ? 'chrome' : undefined
+  const browser = await chromium.launch({ executablePath, channel })
+  t.after(() => browser.close())
+  async function open(t, opts = {}) {
+    const p = await browser.newPage({ viewport: { width: 360, height: 780 }, serviceWorkers: 'block' })
+    p.setDefaultTimeout(10000)
+    const errors = []
+    p.on('pageerror', (e) => errors.push(e.message))
+    t.after(async () => {
+      await p.close()
+      assert.deepEqual(errors, [])
+    })
+    await p.context().route('**/*', (r) => {
+      const url = new URL(r.request().url())
+      if (url.origin !== local) {
+        errors.push(url.origin)
+        return r.abort()
+      }
+      if (url.pathname === '/')
+        return r.fulfill({
+          contentType: 'text/html',
+          body: '<!DOCTYPE html><meta name="viewport" content="width=device-width"><link href="/controls.css" rel="stylesheet"><div id="app"></div><script type="module" src="/view.js"></script>',
+        })
+      if (url.pathname === '/controls.css')
+        return r.fulfill({ contentType: 'text/css', body: files.find((f) => f.fileName.endsWith('.css')).source })
+      if (url.pathname === '/view.js')
+        return r.fulfill({ contentType: 'application/javascript', body: files.find((f) => f.isEntry).code })
+      const asset = files.find((f) => '/' + f.fileName === url.pathname)
+      if (asset) return r.fulfill({ contentType: 'application/javascript', body: asset.code ?? asset.source })
+      return r.abort()
+    })
+    await p.goto(local)
+    await p.evaluate((opts) => setup(opts), opts)
+    return p
+  }
+  await t.test(
+    'a scoped frame keeps the other hand audible and dispatches exactly once at the stated margin',
+    async (t) => {
+      const p = await open(t, { peer: true, held: 45, watch: true })
+      await wait(p, /200 W reserve.*45 W promised/)
+      await wait(p, /gentle watch.*production duty/)
+      await wait(p, /Elsewhere.*Bran.*Extracting ore/)
+      await fits(p)
+      const rows = await p.locator('.formation-line b').allTextContents()
+      assert.deepEqual(rows, ['500 W', '0 W', '500 W', '0 W'])
+      if (process.env.WORKSHOP_PREVIEW === '1') await p.screenshot({ path: '.private/birth-safety/frame.png' })
+      await click(p, 'Build Ore Extractor')
+      await event(p, 'tracked')
+      assert.deepEqual(await commands(p), [
+        { id: '1-7', order: { kind: 'build', typeId: 14, slot: 0, ambit: 'land' } },
+      ])
+    },
+  )
+  await t.test('A new promise after the dialog closes can still veto the build', async (t) => {
+    const p = await open(t, { held: 45, watch: true, suspend: true })
+    await click(p, 'Build Ore Extractor')
+    await p.waitForFunction(() => !!window.resume)
+    await p.locator('dialog').waitFor({ state: 'hidden' })
+    await p.evaluate(() => {
+      promise(46)
+      resume()
+    })
+    await event(p, 'Final hold')
+    assert.deepEqual(await commands(p), [])
+    assert.equal(await p.evaluate(() => events.includes('tracked')), false)
+  })
+  await t.test(
+    'catalogue failure is recoverable and a future hull is priced separately from its frame',
+    async (t) => {
+      const p = await open(t, { fail: true })
+      await click(p, 'Listen again')
+      await wait(p, 'While forming')
+      await p.evaluate(() => {
+        p.capacity = 140
+        render()
+      })
+      await p.getByLabel('Design').selectOption('8')
+      await wait(p, '-10 W')
+      assert.ok(await button(p, 'Build Mobile Artillery').isDisabled())
+      await p.evaluate(() => {
+        p.capacity = 150
+        p.charge = 2
+        render()
+      })
+      await wait(p, /1 more cycle/)
+      await p.evaluate(() => {
+        p.charge = 3
+        render()
+      })
+      await click(p, 'Build Mobile Artillery')
+      await event(p, 'tracked')
+      assert.equal((await commands(p))[0].order.typeId, 8)
+    },
+  )
+  await t.test('a bounded first duty leads to a second hand without releasing the busy one', async (t) => {
+    const p = await open(t, { busy: true })
+    await wait(p, /already working/)
+    assert.ok(await button(p, 'Build Ore Extractor').isDisabled())
+    await click(p, /Grow a second hand/)
+    await event(p, 'opened replicate')
+    assert.deepEqual(await commands(p), [])
+  })
+  await t.test('the first world includes the guard’s draw and can be felt through fleet orders', async (t) => {
+    const p = await open(t, { route: true, detached: true })
+    await wait(p, 'With a Command Ship')
+    assert.equal(await p.locator('.formation-line b').last().textContent(), '745 W')
+    await click(p, 'Explore a world')
+    await event(p, 'Order · Complete')
+    assert.deepEqual(await commands(p), [{ id: '1-7', order: { kind: 'explore' } }])
+  })
+  await t.test('a dormant rig cannot wake on the strength of its zero current draw', async (t) => {
+    const p = await open(t, { unit: true, dormant: true, low: true })
+    await wait(p, '-25 W')
+    assert.ok(await button(p, /^Activate/).isDisabled())
+    await p.evaluate(() => {
+      p.capacity = 575
+      render()
+    })
+    await click(p, /^Activate/)
+    await event(p, 'Order · Complete')
+    assert.deepEqual(await commands(p), [{ id: '1-7', order: { kind: 'activate', structId: '5-19' } }])
+  })
+  await t.test(
+    'a due tracked frame finishes independently of its dialog, bound to the original hand',
+    async (t) => {
+      const p = await open(t, { unit: true, queue: true, peer: true })
+      await event(p, 'Order · Complete')
+      assert.deepEqual(await commands(p), [{ id: '1-7', order: { kind: 'completeBuild', structId: '5-19' } }])
+      assert.equal(await p.evaluate(() => prices), 1)
+    },
+  )
+  await t.test('a delayed hull completion does not spend power newly promised to another mind', async (t) => {
+    const p = await open(t, { unit: true, gun: true, queue: true, suspend: true })
+    await p.waitForFunction(() => !!window.resume)
+    await p.evaluate(() => {
+      promise(646)
+      resume()
+    })
+    await event(p, 'Final hold')
+    assert.deepEqual(await commands(p), [])
+  })
+})

@@ -444,7 +444,8 @@ export function Address({ request, children }: { request: Request; children: Rea
     task: mind.tasks[target] ?? null,
     state: { ...state, player: linked, status: state.bodyStatus[target] || 'connecting' },
     assembly: { ...mind.assembly, here: mind.assembly.frames.filter((f) => f.owner.id === target) },
-    issue: (order, desc, id) => mind.issue(order, desc, id ?? target),
+    issue: (order, desc, id, onReturn, stillAuthorized) =>
+      mind.issue(order, desc, id ?? target, onReturn, stillAuthorized),
     open: (next) => {
       if (!next || ['identity', 'replicate', 'help', 'settings', 'command', 'scout'].includes(String(next)))
         return mind.open(next)

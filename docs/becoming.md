@@ -42,7 +42,11 @@ In [Metabolism](metabolism.md), hold one bearing in attention. Listen to the nex
 
 In [Instinct](instinct.md), start small. Keep the fleets home, protect power on each hand and set one or two workers for a few minutes. **Hear work pass between hands** gives an earned step a soft voice and the next hand a brighter one. The answer means another turn has begun. A hand already working can continue while you listen to the others. A quiet interval can mean there is no eligible work.
 
+On a new world, **Plan my first duty** prepares one worker, up to one extractor, no patrols and a 90-minute watch. Check the time the next window opens. **Follow instinct** starts it. If you already gave a hand one step by itself, try **When this turn ends** in Metabolism. Choose which other hands may take over. The waiting time comes out of the watch.
+
 In [Grow](https://manifold.you/#inheritance), compare the drop in shared supply against the needs of the new hand. Choose a parent, a specialty, a name and a condition. **Wait for one birth** can hold a single invitation here for up to an hour. A birth becomes audible when a new hand answers. Choose its first world and duty. Instinct alone never creates a player.
+
+By default, leaving Grow withdraws a waiting invitation. Choose **Carry this invitation through Becoming** before asking if you want to hear the answer in another room. In [Inhabit](inhabit.md), listen for the hollow space. The name and remaining minutes travel with you. **Withdraw** ends the wait. Leaving Becoming, hiding the tab, stopping all work or entering a Dream also withdraws an unsent invitation. A request already made can still answer. The new hand needs its own first duty.
 
 ![A new hand answers in Grow](morrow.jpg)
 
@@ -51,6 +55,7 @@ In [Grow](https://manifold.you/#inheritance), compare the drop in shared supply 
 - [Memory](https://manifold.you/#temperament) brings back up to eighteen events in order. Separate a choice you made from something the world did to you. Watch which tendencies those memories suggest. Adaptation uses rules over recorded outcomes. A hand can learn a specialty or keep the one you chose. **Wounds** is where a lost guard can begin again.
 - [Hunt](predation.md) lets several eyes share one reading. Compare forecasts with returns before changing how boldly the next fleet travels. A sweep looks. A patrol can act. A challenge or duel risks a real ship. A quiet home alone proves no victory.
 - [Accord](accord.md) gives a stranger a different clock. Call through air, answer from water and return to land. Meet across guilds, exchange a promise or ask for relief. Choose whom to protect. A pledge holds capacity here. A paid power agreement has its own prerequisites and controls. Files and private links are readable by anyone who receives them.
+- [Undertone](undertone.md) lets you feel work across a whole guild. A single sound to the left belongs to your own hands. Two breaths from the right belong to others. **Follow** listens for the work of one hand even when the shared list fills.
 
 ### Decide what is worth keeping
 

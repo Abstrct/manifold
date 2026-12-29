@@ -24,8 +24,11 @@ import { useBeing, type Being } from './being'
 import { chooseDrive, initialWill, intent, motives, promise, purposes, tones, type Motive } from './will'
 import { DesireOrgan } from './desire-organ'
 import Accord from './accord'
+import Undertone from './undertone'
 import Vast from './vast'
 import Inheritance from './inheritance'
+import { useInvitation } from './invitation'
+import { useCarriedBirth } from './carried-birth'
 import Predation from './predation'
 import Temperament from './temperament'
 import Autonomy from './autonomy'
@@ -43,6 +46,7 @@ const rooms: Record<BecomingRoom, string> = {
   temperament: 'Memory',
   predation: 'Hunt',
   accord: 'Accord',
+  undertone: 'Undertone',
   vast: 'Scale',
   continuity: 'Continuity',
   purpose: 'Purpose',
@@ -52,6 +56,8 @@ type Props = { room: BecomingRoom; quiet: boolean; message: string; toggleSound:
 
 export default function Becoming({ room, quiet, message, toggleSound }: Props) {
   const being = useBeing()
+  const nursery = useInvitation(being, room)
+  const thread = useCarriedBirth(being, nursery, room)
   const { m, choice } = being
   const { hearing, open } = m
   const view = useRef<HTMLDivElement>(null)
@@ -75,7 +81,12 @@ export default function Becoming({ room, quiet, message, toggleSound }: Props) {
     }
   }, [])
   if (room === 'inhabit')
-    return <Inhabit being={being} quiet={quiet} message={message} toggleSound={toggleSound} />
+    return (
+      <>
+        <Inhabit being={being} quiet={quiet} message={message} toggleSound={toggleSound} />
+        {thread}
+      </>
+    )
   return (
     <div
       className={'becoming' + (quiet ? ' be-still' : '')}
@@ -152,14 +163,16 @@ export default function Becoming({ room, quiet, message, toggleSound }: Props) {
           </button>
         </div>
       </div>
+      {thread}
       <div className="be-scroll" role="main" aria-label={rooms[room]} ref={view} tabIndex={-1}>
         {room === 'become' && <Desire being={being} quiet={quiet} />}
         {room === 'metabolism' && <Metabolism being={being} quiet={quiet} />}
         {room === 'purpose' && <PurposeRoom being={being} quiet={quiet} />}
         {room === 'continuity' && <Continuity being={being} quiet={quiet} />}
         {room === 'accord' && <Accord quiet={quiet} />}
+        {room === 'undertone' && <Undertone being={being} quiet={quiet} />}
         {room === 'vast' && <Vast being={being} quiet={quiet} />}
-        {room === 'inheritance' && <Inheritance being={being} />}
+        {room === 'inheritance' && <Inheritance being={being} nursery={nursery} />}
         {room === 'predation' && <Predation being={being} quiet={quiet} />}
         {room === 'temperament' && <Temperament being={being} />}
         {room === 'autonomy' && <Autonomy being={being} quiet={quiet} />}

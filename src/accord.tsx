@@ -37,6 +37,7 @@ import Handoff from './accord-handoff'
 import { useParcel } from './accord-delivery'
 import { dismissParcel } from './accord-inbox'
 import type { Letter } from './accord-transfer'
+import { UndertoneDoor } from './undertone-door'
 import './accord.css'
 
 const rooms = ['Signal', 'Promises', 'Circle', 'Relief', 'Market', 'Trade'] as const
@@ -646,6 +647,7 @@ function Encounter(a: Entry) {
                 {!practice && (
                   <small>Movement alone cannot tell me their intent. A mark carries their promise.</small>
                 )}
+                {!practice && !pending && <UndertoneDoor />}
               </section>
             ) : room === 'Promises' ? (
               <Promises {...lens} />

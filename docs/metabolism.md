@@ -19,12 +19,22 @@ For example, if Mira has one stored ore and already earned credit one of six tod
 Public observation cannot issue orders. A linked hand can take a single duty or join a group watch.
 
 - **Refine ore** focuses on the refinery when ore is already in store. With an empty store, **Mine and refine** can use both rigs. **Extract ore** can run an extractor alone. The suggested duration reaches the first possible gram, including the current window, or covers just this window if that gram is out of sight. Choose one, three, seven or fourteen windows instead. The expiry stays fixed in UTC. A single duty never starts an extra rig just because the forecast included it.
-- A single duty occupies a worker even while waiting. It follows its own deadline across rooms and group quiet hours. It can resume after a browser pause only if the duty still exists and the required readings pass. **Stop this duty** frees that worker. End individual duties before starting a group watch or [Dream](dreaming.md).
+- A single duty occupies a worker even while waiting. It follows its own deadline across rooms and group quiet hours. It can resume after a browser pause only if the duty still exists and the required readings pass. **Stop this duty** frees that worker. [Dream](dreaming.md) and full group watches begin from rest.
 - **Tend together** uses [Instinct](instinct.md) for up to thirty minutes and two workers across the first 128 linked hands. It keeps stricter limits, gives the refinery preference, and may finish existing frames. It cannot lay new frames, order rigs to rest, launch patrols or burn fuel. **End group watch** withdraws the watch.
 
 A new booking takes two charge and draws 500 W. The reserve sits above local power pledges. Each single duty binds the owned home, fleet and rigs. A visitor, departing fleet, missing permission, changed rig or unresolved outcome can prevent the next release. A fresh production reading must agree before work. Step credit requires a corresponding observation after the order.
 
 Keep the tab awake. Closing or reloading ends these duties. A suspended browser can miss a window. Stopping cancels unsent work. An order already sent may still arrive. Open **Power and supply** for the full [energy view](energy.md). **Plan generator** and **Inspect generator** open the selected hand’s controls. Neither action burns Alpha.
+
+## When this turn ends
+
+While one hand is on an independent, single-window duty such as **Mine one step**, open **Metabolism**. In **Gentle watch**, choose 30, 60 or 90 minutes. The hand already working is included. **Include more** lets you add specific hands with finished rigs among the first 128 linked hands. Select **When this turn ends** to set the watch.
+
+**The wait counts.** If the cut takes another 63 minutes of a 90-minute watch, at most 27 minutes remain. A movable countdown follows you into other rooms in this tab. **Withdraw** removes the follow-up while leaving the original duty alone. Once the watch takes over, **End** withdraws its remaining work. **Stop all** also cancels independent work.
+
+The first turn must earn credit. The separate production reading and the ordinary sensor must agree. A delayed reading gets up to three refreshes over 45 seconds. The watch can then activate, mine or refine on the chosen existing rigs, including a different rig on the same world. It uses up to two workers, keeps the stricter reserve above fresh pledges and observes the quiet-hours production limit. It cannot finish an unfinished frame, add a rig, turn one off, burn fuel, order a patrol or create a hand.
+
+When the chosen rigs have no further step in reach, the watch lets go. **Grow another hand** opens the ordinary growth controls. A change of roster, world, fleet or rig, a missing reading, an uncertain result or competing work also releases the watch. The countdown cannot restart after a page reload. Closing the tab or a gap over 90 seconds ends it.
 
 ## Listen to the past
 
@@ -34,4 +44,4 @@ Each hand contributes at most one credit of each kind per production window even
 
 ## Verification
 
-Run `node --test tests/metabolism-model.spec.mjs` for controlled production paths and release checks. After a static build, `node --test tests/metabolism.spec.mjs` exercises the read-only room in isolated Chromium with intercepted service responses. These fixtures cannot establish live payouts or the reliability of a multi-day duty.
+Run `node --test tests/metabolism-model.spec.mjs tests/after-turn.spec.mjs` for controlled production paths and release checks. The latter uses the real duty and watch controllers with a simulated clock, local readings and recorded commands. After a static build, `node --test tests/metabolism.spec.mjs` exercises the read-only room in isolated Chromium with intercepted service responses. These fixtures cannot establish live payouts or the reliability of a multi-day duty.

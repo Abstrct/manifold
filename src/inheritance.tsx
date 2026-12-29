@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, AudioLines, ChevronRight, Fingerprint, Leaf, Orbit, RotateCcw, Square } from 'lucide-react'
-import { growthReserve, useInvitation, useEntrance } from './invitation'
+import { growthReserve, type Nursery } from './invitation'
 import type { Being } from './being'
-import { headroom, invite, needs, origins, signOf, type Origin, type Trigger } from './growth'
+import { headroom, invite, needs, origins, signOf, type Trigger } from './growth'
 import { designation } from './birth-model'
 import { liveHands } from './reach-model'
 import { nextStep } from './foundry'
@@ -111,21 +111,20 @@ function Spiral({
   )
 }
 
-export default function Inheritance({ being }: { being: Being }) {
+export default function Inheritance({ being, nursery }: { being: Being; nursery: Nursery }) {
   const { m, linked, hands, choice, now, self } = being
-  const family = m.identities
-  const [origin, pick] = useState<Origin>(family[0]?.guildId === '0-1' ? '0-1' : '0-5')
+  const { origin, pick, gate, absent, retry, rule, ask, withdraw, answer, note, reset, carry } = nursery
+  const [follow, keep] = useState(false)
   const [name, designate] = useState('')
   const [parent, chooseParent] = useState('')
   const [minimum, need] = useState<(typeof needs)[number]>(575)
   const [when, wait] = useState<Trigger>('power')
-  const [inherited, pass] = useState<Calling>(choice.plan.first === 'refine' ? 'refine' : 'mine')
+  const [specialty, pass] = useState<Calling>(choice.plan.first === 'refine' ? 'refine' : 'mine')
+  const inherited = answer?.inherited ?? rule?.inherited ?? specialty
   const [calling, listen] = useState(false)
   const [reached, reach] = useState(false)
   const [sounded, replay] = useState('')
-  const { gate, absent, retry } = useEntrance(origin)
-  const { rule, ask, withdraw, answer, note, reset } = useInvitation(being, gate)
-  const ancestor = hands.find((h) => h.id === parent) || hands[0]
+  const ancestor = hands.find((h) => h.id === (answer?.parent ?? rule?.parent ?? parent)) || hands[0]
   const fresh = hands.find((h) => h.id === answer?.child)
   const baby = fresh?.body
   const remembered = !!baby && baby.guildId === origin && baby.id === answer?.child
@@ -179,7 +178,8 @@ export default function Inheritance({ being }: { being: Being }) {
   function begin() {
     if (!draft || started || answer) return
     if (m.hearing.active) listen(true)
-    ask(draft)
+    ask(draft, follow)
+    keep(false)
   }
   const motion = baby && nextStep(baby, '', '', reserve)
   const grounded = !!baby?.planetId
@@ -197,7 +197,7 @@ export default function Inheritance({ being }: { being: Being }) {
   const working = ancestor?.body
   const advanced = when !== 'power' && (!signOf(ancestor, when) || working?.[when].solvedToday !== false)
   const watch = rule ? Math.max(0, Math.ceil((rule.until - now) / 60000)) : 0
-  const nextName = answer?.name || name || 'A new hand'
+  const nextName = answer?.name || rule?.name || name || 'A new hand'
   return (
     <section className="be-page in-page">
       <div className="be-brow">
@@ -255,9 +255,17 @@ export default function Inheritance({ being }: { being: Being }) {
               {started && (
                 <>
                   <p className="be-small">
-                    I will listen for up to {watch} more {watch === 1 ? 'minute' : 'minutes'}. Leaving stops an
-                    unsent invitation. A hand already in motion can still arrive.
+                    I will listen for up to {watch} more {watch === 1 ? 'minute' : 'minutes'}.{' '}
+                    {carry
+                      ? 'I can roam Becoming and Inhabit. Hiding this tab, dreaming or leaving Becoming stops the invitation.'
+                      : 'Leaving Grow stops the invitation.'}{' '}
+                    A hand already in motion can still arrive.
                   </p>
+                  {carry && (
+                    <button className="be-link" onClick={() => m.open('inhabit')}>
+                      Feel the empty place <ChevronRight size={16} />
+                    </button>
+                  )}
                   <button className="be-button" onClick={withdraw}>
                     Withdraw invitation
                   </button>
@@ -345,7 +353,9 @@ export default function Inheritance({ being }: { being: Being }) {
                 </div>
                 <p className="be-small">
                   {room
-                    ? room.sharing + ' of these hands share this supply. The drop applies to each of them.'
+                    ? room.sharing === 1
+                      ? 'One hand shares this supply. I will feel the drop there.'
+                      : room.sharing + ' of these hands share this supply. The drop applies to each of them.'
                     : absent
                       ? 'This guild is out of reach.'
                       : 'Feeling for the entrance…'}
@@ -412,6 +422,18 @@ export default function Inheritance({ being }: { being: Being }) {
                 </div>
               ) : null}
               {room?.holds[0] && <p className="in-risk">{room.holds[0]}</p>}
+              {linked && !choice.observeOnly && (
+                <label className="in-follow">
+                  <input type="checkbox" checked={follow} onChange={(e) => keep(e.target.checked)} />
+                  <span>
+                    Carry this invitation through Becoming
+                    <small>
+                      I can explore these rooms and Inhabit while I wait. Hiding the tab, closing Becoming or
+                      dreaming withdraws it.
+                    </small>
+                  </span>
+                </label>
+              )}
               {linked && (
                 <p className="be-small">
                   {choice.observeOnly

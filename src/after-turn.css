@@ -1,0 +1,57 @@
+.after-turn {
+  position: fixed;
+  bottom: calc(60px + env(safe-area-inset-bottom));
+  right: max(12px, env(safe-area-inset-right));
+  z-index: 480;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: calc(100vw - 24px);
+  color: #a9f3de;
+  background: #071613f5;
+  border: 1px solid #8dfbdd50;
+  box-shadow: 0 6px 24px #020b0ea6;
+  border-radius: 30px;
+  font-size: 13px;
+}
+.after-turn[data-high='true'] {
+  bottom: auto;
+  top: calc(68px + env(safe-area-inset-top));
+}
+.after-turn time {
+  font:
+    500 12px/1 'IBM Plex Mono',
+    monospace;
+  color: #ffffff;
+}
+.after-turn button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: inherit;
+  gap: 5px;
+  padding: 0 12px;
+  height: 44px;
+  font: inherit;
+  border-radius: inherit;
+}
+.after-turn button:first-child {
+  color: #c5cdda;
+}
+.after-turn button:last-child {
+  background: #a9f3de19;
+}
+.after-turn button:hover,
+.after-turn button:focus-visible {
+  color: #fff;
+  background: #a9f3de35;
+}
+@media (max-width: 380px) {
+  .after-turn {
+    gap: 5px;
+    font-size: 12px;
+  }
+  .after-turn > svg {
+    display: none;
+  }
+}

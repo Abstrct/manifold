@@ -1,0 +1,187 @@
+// Use the actual browser lock, growth policy, nursery and carried status.
+// A fake call records attempts. This page has no path to guest storage or a guild.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { existsSync, readFileSync } from 'node:fs'
+import { chromium } from '@playwright/test'
+import { build } from 'vite'
+const mount = `
+import {createRoot} from 'react-dom/client'
+import { useInvitation } from './invitation'
+import { invite } from './growth'
+import { CHAIN } from './orders/protocol'
+import './inheritance.css'
+const root=createRoot(document.getElementById('test'))
+const parent='1-7',child='1-98', origin='0-5'
+localStorage.setItem('echo.active',JSON.stringify('linked'))
+const events=window.log=[]
+const players=id=>({id,name:id,guildId:origin,load:id===child?25:575,capacity:3600,powerVerified:true,
+  observedAt:Date.now(),personalCapacity:0,substationId:'4-1',planetId:id===parent?'2-1':'',structs:[],
+  mine:{solvedToday:!!window.credit,structId:'5-6',online:!window.credit},refine:{},deadline:window.deadline})
+window.deadline=Math.floor(Date.now()/1000)+86400
+window.fetch=async url=>{
+ if(url.endsWith('guild/0-5'))return Response.json({Guild:{id:origin,entrySubstationId:'4-1'}})
+ if(!url.endsWith('substation/4-1'))throw Error('Unexpected read')
+ return Response.json({Substation:{id:'4-1',deletion_pending:false},gridAttributes:{
+   capacity:4000000,load:0,connectionCount:1,connectionCapacityMaximum:'0',connectionCapacity:3600000}})
+}
+function View(){
+ const [room,go]=useState('inheritance'),[,paint]=useState(0)
+ const update=window.redraw=()=>paint(v=>v+1)
+ const ids=window.engaged?[parent,child]:[parent]
+ const hands=ids.map((id,slot)=>({id,slot,body:slot&&!window.witness?undefined:players(id),free:2800,reserved:0}))
+ const m={
+  identities:ids.map(playerId=>({playerId,address:'mock',guildId:origin})), own:true,preview:false,
+  state:{chainId:CHAIN,bodyStatus:Object.fromEntries(ids.map(id=>[id,'live'])),time:new Date().toISOString(),bodies:Object.fromEntries(hands.map(h=>[h.id,h.body])),height:500},
+  duties:{plans:{}},campaign:{fleets:{}},tasks:{},
+  conductor:{options:{reserve:100},shift:{},outstanding:()=>false},
+  hearing:{active:true,relayGate:{interrupt(){}},mix:{}},
+  open:window.go=value=>{location.hash=value;go(value)},
+  engage(identity){events.push('joined '+identity.playerId);window.engaged=true;update()},
+  notify:msg=>events.push(msg),save:e=>events.push(e.label)
+ }
+ const b={m,hands,linked:true,now:Date.now(),choice:{plan:{reserve:120}},adjust:fn=>events.push(fn({}).roles[child])}
+ const nursery=useInvitation(b,room)
+ const strip=useCarriedBirth(b,nursery,room)
+ const ask=keep=>nursery.ask(invite({origin,station:'4-1',parent,minimum:575,reserve:120,when:'mine',inherited:'mine',name:'Wander'},hands),keep)
+ return <><b id="state">{nursery.rule?'waiting':nursery.answer?'answered':nursery.gate?'ready':'idle'}</b>
+ <p>{nursery.note}</p><button onClick={()=>ask(true)}>Carry</button><button onClick={()=>ask(false)}>Stay</button>{strip}</>
+}
+root.render(<View/>)
+`
+const orders = `
+export const listGuests=async()=>[{playerId:'1-7',name:'older'}],orderError=()=> 'closed'
+export async function joinGuest(name,guildId,x,family,guard){
+ window.log.push('checked')
+ await guard.check()
+ if(window.block)await new Promise(done=>window.release=done)
+ if(!guard.current())throw Error('Growth interrupted')
+ window.log.push('sent')
+ return {playerId:'1-98',guildId,name}
+}`
+async function stage(t) {
+  const entry = 'src/carried-birth.tsx'
+  const built = await build({
+    configFile: false,
+    logLevel: 'error',
+    build: { lib: { entry, formats: ['es'] }, write: false, copyPublicDir: false },
+    define: { 'process.env.NODE_ENV': '"production"' },
+    plugins: [
+      {
+        name: 'synthetic-nursery',
+        enforce: 'pre',
+        load(id) {
+          if (id.endsWith('/' + entry)) return readFileSync(id, 'utf8') + mount
+          if (id.endsWith('/src/orders.ts')) return orders
+          if (id.endsWith('/src/lineage.ts')) return 'export const entrust=()=>{}'
+          if (id.endsWith('/src/hearing.ts'))
+            return 'export const sound={reachEvent:(e,slot)=>window.log.push(e+slot)}'
+          if (id.endsWith('/src/collective.ts')) return 'export const readPledges=()=>[],reserveFor=()=>0'
+        },
+      },
+    ],
+  })
+  const files = [built].flat().flatMap((v) => v.output)
+  const script = files.find((v) => v.isEntry).code
+  const sheet = files.find((v) => v.fileName.endsWith('.css')).source
+  const executablePath = process.env.CHROMIUM_PATH
+  const browser = await chromium.launch({
+    executablePath,
+    channel: !executablePath && !existsSync(chromium.executablePath()) ? 'chrome' : undefined,
+  })
+  t.after(() => browser.close())
+  const p = await browser.newPage({ viewport: { width: 320, height: 720 }, serviceWorkers: 'block' })
+  const errors = []
+  p.setDefaultTimeout(7000)
+  p.on('pageerror', (e) => errors.push(e.message))
+  const url = 'https://nursery.test/'
+  await p.route('**/*', (r) => {
+    const path = r.request().url()
+    if (path === url)
+      return r.fulfill({
+        contentType: 'text/html',
+        body: '<div id="test"></div><script type="module" src="/run.js"></script><style>' + sheet + '</style>',
+      })
+    if (path === url + 'run.js') return r.fulfill({ contentType: 'text/javascript', body: script })
+    errors.push('Unexpected request')
+    return r.abort()
+  })
+  const enter = async (keep) => {
+    await p.goto('about:blank')
+    await p.goto(url + '#inheritance')
+    await p.locator('#state').filter({ hasText: 'ready' }).waitFor()
+    await p.getByText(keep ? 'Carry' : 'Stay', { exact: true }).click()
+    await p.getByText(/waiting for a new extraction/).waitFor()
+    await p.evaluate(() => window.go('inhabit'))
+  }
+  return { p, enter, errors }
+}
+test('A carried invitation follows attention and can answer once, only after both credit and a live sighting', async (t) => {
+  const { p, enter, errors } = await stage(t)
+  await enter(true)
+  const dock = p.locator('.in-thread')
+  await dock.waitFor()
+  assert.ok(await dock.evaluate((el) => el.getBoundingClientRect().right <= innerWidth + 1))
+  assert.deepEqual(await p.evaluate(() => window.log), [])
+  await p.evaluate(() => {
+    window.credit = true
+    window.go('autonomy')
+  })
+  await dock.getByText('Reaching').waitFor()
+  assert.deepEqual(await p.evaluate(() => window.log), [
+    'checked',
+    'sent',
+    'joined 1-98',
+    'Mind replicated',
+    'mine',
+  ])
+  await p.evaluate(() => {
+    window.witness = true
+    window.redraw()
+  })
+  await dock.getByText('Answered').waitFor()
+  await p.evaluate(() => window.go('inhabit'))
+  await p.waitForTimeout(1450)
+  assert.deepEqual(await p.evaluate(() => window.log.slice(5)), ['arrival1'])
+  await dock.getByRole('button').click()
+  assert.equal(new URL(p.url()).hash, '#inheritance')
+  assert.deepEqual(errors, [])
+})
+test('Leaving a local invitation, hiding a portable one, rest and delayed withdrawal all stop the original call', async (t) => {
+  const { p, enter, errors } = await stage(t)
+  for (const how of ['local', 'hidden', 'rest', 'dream', 'withdraw']) {
+    await enter(how !== 'local')
+    if (how !== 'local') {
+      await p.evaluate(() => {
+        window.block = true
+        window.credit = true
+        window.redraw()
+      })
+      await p.waitForFunction(() => !!window.release)
+      if (how === 'withdraw') await p.getByRole('button', { name: 'Withdraw invitation' }).click()
+      else
+        await p.evaluate((mode) => {
+          if (mode === 'rest') dispatchEvent(new Event('manifold-rest'))
+          if (mode === 'dream') window.go('dream')
+          if (mode === 'hidden') {
+            Object.defineProperty(document, 'hidden', { value: true, configurable: true })
+            document.dispatchEvent(new Event('visibilitychange'))
+            delete document.hidden
+          }
+        }, how)
+      await p.evaluate(() => window.release())
+    } else
+      await p.evaluate(() => {
+        window.credit = true
+        window.redraw()
+      })
+    await p.locator('.in-thread').waitFor({ state: 'detached' })
+    await p.waitForTimeout(120)
+    assert.deepEqual(
+      await p.evaluate(() => window.log.filter((v) => v === 'sent' || v.startsWith('joined'))),
+      [],
+      how,
+    )
+  }
+  assert.deepEqual(errors, [])
+})

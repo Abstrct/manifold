@@ -1,6 +1,15 @@
 import './accord-inbox'
 import DreamDoor from './dream-door'
-import { lazy, Suspense, useState, useEffect, useRef, useCallback, type PropsWithChildren } from 'react'
+import {
+  lazy,
+  Suspense,
+  useState,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useCallback,
+  type PropsWithChildren,
+} from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   Moon,
@@ -28,6 +37,7 @@ import { pages, type Page, type Mind, MindContext, read, write, num, useMind } f
 import { Address, usePresence, SavedHands } from './presence'
 import { useCampaign } from './campaign'
 import { useActivities } from './activities'
+import { assemblyGuard } from './formation'
 import { sound, defaults, type Mix } from './hearing'
 import { isInnerRoom, isBecoming } from './model'
 const Becoming = lazy(() => import('./becoming'))
@@ -45,6 +55,8 @@ import { usePledges } from './collective'
 import { useContinuity } from './continuity'
 import { useDaylight } from './daylight'
 import { useConductor } from './conductor'
+import { useAfterTurn } from './after-turn'
+import { AfterTurnStatus } from './after-turn-status'
 import { useSortie } from './sortie-view'
 const Dream = lazy(() => import('./dream'))
 const Reach = lazy(() => import('./reach'))
@@ -150,7 +162,16 @@ function App({ replay, listen, muted }: { replay: () => void; listen: boolean; m
     [patchMix],
   )
   const base = { ...mind, save, notify }
-  const { tasks: rawTasks, issue, execute, produce, finish, care, stopAll: halt } = useActivities(base)
+  const currentMind = useRef<Mind | null>(null)
+  const {
+    tasks: rawTasks,
+    issue,
+    execute,
+    produce,
+    finish,
+    care,
+    stopAll: halt,
+  } = useActivities(base, (frame) => assemblyGuard(frame, () => currentMind.current))
   const sortie = useSortie({ ...base, tasks: rawTasks, memories, protection })
   const { tasks } = sortie
   const task = tasks[state.player.id] ?? null
@@ -159,6 +180,7 @@ function App({ replay, listen, muted }: { replay: () => void; listen: boolean; m
   const pledges = usePledges()
   const chronicle = useContinuity({ ...base, tasks, campaign, duties, memories }, pledges)
   const conductor = useConductor({ ...base, tasks, campaign, duties, chronicle, memories }, finish, care)
+  const afterTurn = useAfterTurn({ ...base, tasks, campaign, duties, chronicle, memories, conductor, sortie })
   const instinctEnd = conductor.instinct && conductor.active ? conductor.until : undefined
   useEffect(() => {
     if (!instinctEnd) return
@@ -167,6 +189,7 @@ function App({ replay, listen, muted }: { replay: () => void; listen: boolean; m
   }, [instinctEnd, mind.watchUntil])
   function stopAll() {
     window.dispatchEvent(new Event('manifold-rest'))
+    afterTurn.stop()
     sortie.stop()
     conductor.stop()
     campaign.stopAll()
@@ -285,6 +308,7 @@ function App({ replay, listen, muted }: { replay: () => void; listen: boolean; m
     ...base,
     daylight,
     conductor,
+    afterTurn,
     sortie,
     duties,
     chronicle,
@@ -292,7 +316,14 @@ function App({ replay, listen, muted }: { replay: () => void; listen: boolean; m
     shadow,
     hearing,
     campaign,
-    issue: (order, desc, id, onReturn) => {
+    issue: (order, desc, id, onReturn, stillAuthorized) => {
+      const allowed = stillAuthorized
+        ? () => !!currentMind.current && stillAuthorized(currentMind.current)
+        : undefined
+      if (allowed && !allowed()) {
+        onReturn?.('busy')
+        return notify('Something changed. I held this command.')
+      }
       if (distributed && !id) {
         onReturn?.('busy')
         return notify('I need a destination for that order.')
@@ -311,7 +342,7 @@ function App({ replay, listen, muted }: { replay: () => void; listen: boolean; m
       )
         duties.stop(owner)
       if (order.kind === 'explore' && state.bodies[owner]?.planetId) chronicle.preserve(owner)
-      const issued = issue(order, desc, id, panel === 'birth' || panel === 'other' || isBecoming(panel))
+      const issued = issue(order, desc, id, panel === 'birth' || panel === 'other' || isBecoming(panel), allowed)
       if (onReturn) {
         if (!issued) onReturn('busy')
         else
@@ -329,9 +360,16 @@ function App({ replay, listen, muted }: { replay: () => void; listen: boolean; m
   useOreMemory(ctx)
   useEclipseCapture(ctx)
   const observed = useStudy(ctx)
+  useLayoutEffect(() => {
+    currentMind.current = observed
+    return () => {
+      currentMind.current = null
+    }
+  }, [observed])
   if (isBecoming(panel))
     return (
       <MindContext.Provider value={observed}>
+        <AfterTurnStatus watch={afterTurn} />
         <SavedHands roster={roster} />
         <Suspense fallback={<div className="space" />}>
           <Becoming
@@ -347,6 +385,7 @@ function App({ replay, listen, muted }: { replay: () => void; listen: boolean; m
   if (panel === 'dream')
     return (
       <MindContext.Provider value={observed}>
+        <AfterTurnStatus watch={afterTurn} />
         <SavedHands roster={roster} />
         <Suspense fallback={<div className="space" />}>
           <Dream
@@ -368,6 +407,7 @@ function App({ replay, listen, muted }: { replay: () => void; listen: boolean; m
   }
   return (
     <MindContext.Provider value={observed}>
+      <AfterTurnStatus watch={afterTurn} />
       {!panel && <SavedHands roster={roster} />}
       <div className={'app' + (quiet ? ' quiet-motion' : '') + (focused ? ' focus-mode' : '')}>
         <div className="space" />

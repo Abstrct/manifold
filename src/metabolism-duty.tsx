@@ -8,6 +8,7 @@ import { instinctLimit } from './instinct-watch'
 import { gentleWatch, tendRule, type World } from './metabolism-model'
 import { atHome, dutyPrefix, singleScope } from './metabolism-scope'
 import { sound } from './hearing'
+import { AfterTurnOffer } from './after-turn-offer'
 
 const expiry = (ms: number) =>
   new Date(ms).toLocaleString([], {
@@ -72,11 +73,12 @@ export function Duty({ being, world: w, pin }: { being: Being; world: World; pin
   const until =
     p?.deadline && p.windowSeconds && rule ? (p.deadline + (rule.windows - 1) * p.windowSeconds) * 1000 : 0
   const reason = linked ? blocked(being, w, rule) : ''
-  const allReady = linked && !c.active && !pending && !choice.observeOnly && canInstinct(m)
+  const after = m.afterTurn.active
+  const allReady = linked && !c.active && !pending && !choice.observeOnly && !after && canInstinct(m)
   const generator = p?.structs.find((u) => [20, 21, 22].includes(u.type))
   const verb = rule?.mode === 'both' ? 'Mine and refine' : rule?.mode === 'mine' ? 'Extract ore' : 'Refine ore'
   function start() {
-    if (!p || !rule || !linked || pending || tending || blocked(being, w, rule)) return
+    if (!p || !rule || !linked || pending || tending || after || blocked(being, w, rule)) return
     const owner = m.identities.find((who) => who.playerId === p.id)
     if (!owner) return
     const began = d.start(p.id, rule, singleScope(p, owner.address, rule, plan.workers, until, c.outstanding))
@@ -121,7 +123,7 @@ export function Duty({ being, world: w, pin }: { being: Being; world: World; pin
           ) : (
             rule && (
               <>
-                <button className="be-button mt-go" onClick={start} disabled={pending || !!reason}>
+                <button className="be-button mt-go" onClick={start} disabled={pending || !!reason || !!after}>
                   {verb}
                 </button>
                 <label className="mt-choice">
@@ -143,12 +145,14 @@ export function Duty({ being, world: w, pin }: { being: Being; world: World; pin
         </div>
         <div className="mt-one">
           {c.instinct ? (
-            <button className="be-button" onClick={c.stop}>
+            <button className="be-button" onClick={after ? m.afterTurn.stop : c.stop}>
               <Square size={15} />
-              End group watch
+              {after ? 'End gentle watch' : 'End group watch'}
             </button>
           ) : (
-            !c.active && (
+            !c.active &&
+            !after &&
+            d.active !== 1 && (
               <button className="be-button" disabled={!allReady} onClick={all}>
                 <Orbit size={16} />
                 {pending ? 'Gathering…' : 'Tend together · ' + plan.minutes + ' min'}
@@ -171,7 +175,7 @@ export function Duty({ being, world: w, pin }: { being: Being; world: World; pin
                 ' until ' +
                 expiry(until) +
                 '.'}{' '}
-        {note}
+        {note || m.afterTurn.note}
         {!tending && mine && active.planetId === w.player?.planetId && (
           <>
             {' '}
@@ -181,20 +185,26 @@ export function Duty({ being, world: w, pin }: { being: Being; world: World; pin
       </p>
       {!c.active && (
         <p>
-          Keep this tab awake. A single duty holds a worker across rooms and quiet hours, even while waiting. End
-          it before a group watch or Dream. New bookings take 2 charge and 500 W each. Keep{' '}
-          {tending ? active.reserve : plan.reserve} W beyond pledges.
+          A single duty holds a worker across rooms and quiet hours. Dream waits for it to end. New bookings take
+          2 charge and 500 W each.{' '}
+          {tending ? 'This duty keeps ' + active.reserve + ' W' : 'Keep ' + plan.reserve + ' W'} beyond pledges.
         </p>
       )}
-      {!c.active && !tending && (
+      <AfterTurnOffer being={being} expiry={expiry} />
+      {!c.active && !tending && !after && !d.active && (
         <p>
-          Together, up to {plan.workers} {plan.workers === 1 ? 'worker can' : 'workers can'} tend rigs and finish
-          existing frames across{' '}
+          Keep this tab awake. Together, up to {plan.workers} {plan.workers === 1 ? 'worker can' : 'workers can'}{' '}
+          tend rigs and finish existing frames across{' '}
           {m.identities.length > instinctLimit ? 'my first ' + instinctLimit + ' hands' : 'my hands'}. No fuel
           burns or patrols.
         </p>
       )}
       <div className="mt-links">
+        {m.afterTurn.nextLife && !d.active && !c.active && (
+          <button className="be-link" onClick={() => m.open('replicate')}>
+            Grow another hand <ArrowUpRight size={14} />
+          </button>
+        )}
         {p?.planetId && (
           <>
             {!w.path?.extractor && p.planetOre > 0 && (

@@ -2,7 +2,7 @@
 
 29 December 2026, UTC · [Play](https://manifold.you/#become) · [Listening guide](becoming.md)
 
-Three separate groups took part. The original 33 stayed together in one Dream. A smaller mind grew from Tern and Wren to include Morrow and Fennec. A different installation held Cinder, in another guild. All involved were development players under our control on the Structs testnet. No other person was asked to participate.
+The original 33 stayed together in one Dream. A smaller mind grew from Tern and Wren to include Morrow and Fennec. A different installation held Cinder, in another guild. Quill began alone in a fourth installation. The players we directed were development hands under our control on the Structs testnet. No other person was asked to participate.
 
 ## The long watch
 
@@ -24,6 +24,17 @@ Sable and Caelum were independently visible at cycle 5,099,893. Pale followed at
 - **16:51** · Four hands began a 90-minute Instinct watch. Two workers, one possible patrol, 575 W held on each hand, no new frames. A patrol turn is an opportunity to look for an opening. It cannot establish a departure.
 - **17:04:42** · Tern earned an extraction step. Morrow was offered the opening immediately and was working six seconds later. Wren kept its turn. At 17:05:31, cycle 5,101,020, Tern’s load had fallen from 575 W to 75 W. The animated connection and paired sounds for this event were added after this observation.
 - **17:39:38** · Morrow earned a step on the borrowed turn. At 17:42:53, cycle 5,102,424, Tern and Morrow each had one of three steps, both drawing 75 W. Wren still drew 575 W. Neither credit had produced ore.
+- **18:00:42** · Wren earned a step after almost seventy minutes. At 18:01:07, cycle 5,103,109, all three miners showed one of three steps at 75 W each. No stored ore yet.
+
+## The first cut
+
+Quill awoke in SN Corp at 18:00:18 and found a world ten seconds later. **Plan my first duty** offered one worker and one frame. The watch began at 18:02:14. A frame appeared a second later. The extractor finished at 18:03:23 and Quill began cutting at 18:03:24.
+
+At 18:03:45 our test driver mistook the move into Inhabit for a stopped watch and ended the trial. No birth request had been sent. At 18:04:13 Quill resumed with the powered rig and no new frame allowance. At 18:04:31 we left room for Kite for up to an hour, conditional on a new production step.
+
+## Hearing a guild
+
+At 18:08:32 Cinder heard 100 tasks from 51 other hands in Orbital Hydro. Ninety-one were waiting on assembly and nine on extraction. Cinder's own queue was empty. We ended the listening session at 18:09:16. These are samples of open work, with no claim about the number of active workers or successful outcomes.
 
 ## The other clock
 

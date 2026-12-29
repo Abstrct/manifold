@@ -25,6 +25,9 @@ export type DutyScope = {
   tag: string
   until: number
   workers?: number
+  // A tightly scoped watch counts its own admissions synchronously. A
+  // separate duty, even one completed before React renders, breaks the run.
+  admitted?: (session: number) => void
   // Two extra reads per bounded turn, never a repeated command.
   recoverReads?: boolean
   // A short gesture can narrow a duty, never broaden its permissions.
@@ -32,6 +35,8 @@ export type DutyScope = {
 }
 export type Duty = Rule & {
   id: string
+  session: number
+  completion?: 'expired' | 'credited'
   tag?: string
   planetId: string
   slots: Slot[]
@@ -181,6 +186,7 @@ function fresh(m: Source, id: string) {
 export class EnergyDuties {
   private plans: Record<string, Duty> = {}
   private sessions = new Map<string, Session>()
+  private sequence = 0
   constructor(
     private mind: Source,
     private produce: Execute,
@@ -191,23 +197,25 @@ export class EnergyDuties {
     return {
       plans: this.plans,
       active: this.sessions.size,
+      current: this.current,
       start: this.start,
       stop: this.stop,
       stopTagged: this.stopTagged,
       stopAll: this.stopAll,
     }
   }
+  private current = () => ({ active: this.sessions.size, plans: this.plans, sequence: this.sequence })
   private publish(s: Session, patch: Partial<Duty>) {
     if (s.abort.signal.aborted) return
     s.plan = { ...s.plan, ...patch }
     this.plans = { ...this.plans, [s.plan.id]: s.plan }
     this.render()
   }
-  private end(s: Session, reason: string, done = false) {
+  private end(s: Session, reason: string, completion?: Duty['completion']) {
     if (s.abort.signal.aborted) return
     const { id } = s.plan
     this.sessions.delete(id)
-    this.publish(s, { enabled: false, phase: done ? 'complete' : 'stopped', reason })
+    this.publish(s, { enabled: false, phase: completion ? 'complete' : 'stopped', completion, reason })
     s.abort.abort()
     this.memory(s, reason)
   }
@@ -270,6 +278,7 @@ export class EnergyDuties {
     const plan: Duty = {
       ...rule,
       tag: scope?.tag,
+      session: ++this.sequence,
       id,
       planetId: p.planetId,
       slots,
@@ -291,6 +300,7 @@ export class EnergyDuties {
       readsLeft: scope?.recoverReads === true && scope.permits ? 2 : 0,
     }
     this.sessions.set(id, s)
+    scope?.admitted?.(plan.session)
     this.publish(s, {})
     this.memory(s, 'Watching ' + slots.map((t) => t.id).join(' + ') + ' for ' + rule.windows + ' window(s)')
     void navigator.locks
@@ -318,7 +328,7 @@ export class EnergyDuties {
     const p = fresh(this.mind, id)
     if (s.abort.signal.aborted) return
     if (Date.now() >= until) {
-      this.end(s, 'Duty expired.', true)
+      this.end(s, 'Duty expired.', 'expired')
       return
     }
     if (
@@ -386,7 +396,7 @@ export class EnergyDuties {
     const { id, first, slots, until } = s.plan
     if (this.occupied(id)) return this.hold(s, 'Waiting for another order or patrol.')
     if (slots.every((slot) => p[slot.key].solvedToday) && p.deadline && p.deadline * 1000 >= until)
-      return this.end(s, 'All selected work is credited for this window.', true)
+      return this.end(s, 'All selected work is credited for this window.', 'credited')
     const priority = (k: Rig) => (first === 'nearest' ? p[k].required - p[k].progress : first === k ? 0 : 1)
     const ranked = [...slots].sort((a, b) => priority(a.key) - priority(b.key))
     const slot = ranked.find((t) => !condition(p, t.key, this.reserve(s)))
@@ -546,7 +556,7 @@ export class EnergyDuties {
       })
       this.memory(s, s.plan.reason, slot.id)
       if (slots.every((t) => after[t.key].solvedToday) && after.deadline! * 1000 >= until)
-        return this.end(s, 'All selected work is credited for this window.', true)
+        return this.end(s, 'All selected work is credited for this window.', 'credited')
       s.next = Date.now() + 6000
     } finally {
       clearTimeout(timeout)

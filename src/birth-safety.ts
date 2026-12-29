@@ -36,6 +36,7 @@ export function birthRoom(m: Mind, gate: Gate, pledges: readonly Pledge[], now =
     const promised = Math.max(reserveFor(pledges, id, now), reserveFor(stored, id, now))
     const floor = Math.max(
       m.conductor.options.reserve,
+      m.afterTurn?.active?.reserve ?? 0,
       duty?.enabled ? duty.reserve : 0,
       fleet?.enabled ? (m.campaign.policy(id).reserveWatts ?? 0) : 0,
       promised ? 25 : 0,

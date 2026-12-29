@@ -19,7 +19,10 @@ const sensations: Partial<Record<Order['kind'], string>> = {
   shift: 'My field of fire has shifted.',
 }
 type Props = Pick<Mind, 'assembly' | 'state' | 'identity' | 'own' | 'save' | 'notify' | 'open' | 'refresh'>
-export function useActivities({ assembly, state, identity, own, save, notify, open, refresh }: Props) {
+export function useActivities(
+  { assembly, state, identity, own, save, notify, open, refresh }: Props,
+  guardFrame?: (frame: Frame) => Promise<() => boolean>,
+) {
   const [tasks, setTasks] = useState<Tasks>({})
   const busy = useRef(new Map<string, AbortController>())
   const generation = useRef(0)
@@ -30,9 +33,15 @@ export function useActivities({ assembly, state, identity, own, save, notify, op
   }
   useEffect(() => stopAll, [])
   const task = tasks[state.player.id] ?? null
-  function issue(order: Order, description: string, playerId?: string, stay = false) {
+  function issue(
+    order: Order,
+    description: string,
+    playerId?: string,
+    stay = false,
+    stillAuthorized?: () => boolean,
+  ) {
     if (!identity || (playerId === undefined && !own)) return open('identity')
-    return run(order, description, playerId ?? state.player.id, undefined, undefined, stay)
+    return run(order, description, playerId ?? state.player.id, undefined, undefined, stay, stillAuthorized)
   }
   function execute(
     order: Order,
@@ -224,6 +233,11 @@ export function useActivities({ assembly, state, identity, own, save, notify, op
       })
     }
     try {
+      if (background && guardFrame && !stillAuthorized) {
+        stillAuthorized = await guardFrame(background)
+        if (signal.aborted || life !== generation.current || !stillAuthorized())
+          return status('I held the frame. Check its power and resume assembly in Processes.')
+      }
       const options = {
         signal,
         stillAuthorized,

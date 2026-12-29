@@ -1,0 +1,244 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { compileFunction } from 'node:vm'
+import { createRequire } from 'node:module'
+import { readFileSync } from 'node:fs'
+import ts from 'typescript'
+import { catalogue, scenario } from './formation-fixture.mjs'
+
+const types = new Map(catalogue.map((t) => [t.id, t]))
+const game = {
+  './network': { readTypes: async () => types },
+  './model': { read: () => 'linked' },
+  'cosmjs-types/binary': createRequire(import.meta.url)('cosmjs-types/binary'),
+  react: {},
+}
+const store = new Map()
+for (const name of [
+  'orders/protocol',
+  'orders/messages',
+  'collective',
+  'last-ore',
+  'energy-path',
+  'energy',
+  'formation',
+]) {
+  const file = readFileSync(new URL('../src/' + name + '.ts', import.meta.url), 'utf8')
+  const { outputText } = ts.transpileModule(file, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  })
+  const api = {}
+  compileFunction(outputText, ['exports', 'require', 'localStorage'])(api, (path) => game[path], {
+    getItem: (k) => store.get(k) ?? null,
+  })
+  if (name === 'orders/protocol') {
+    api.CHAIN = 'inert'
+    game['./protocol'] = api
+  }
+  game['./' + name] = api
+}
+const { formation, berth, issueFormation, assemblyGuard } = game['./formation']
+const ore = { kind: 'build', typeId: 14, slot: 0, ambit: 'land' }
+const gun = { ...ore, typeId: 8 }
+const shot = (m, order = ore, pledges = [], options = {}) => formation(m, '1-7', order, types, pledges, options)
+const example = (patch = {}) => {
+  store.clear()
+  const s = scenario()
+  Object.assign(s.p, patch)
+  return s
+}
+
+test('a 500 W frame is affordable at exactly 575 W with no obligations, never using promised watts', () => {
+  const { m, p, pledge } = example({ capacity: 575 })
+  const direct = shot(m)
+  assert.ok(direct.consent)
+  assert.deepEqual([direct.available, direct.during, direct.after, direct.awake], [500, 0, 500, 0])
+  assert.equal(shot(m, ore, [pledge]).during, -70)
+  p.capacity = 820
+  m.conductor.active = true
+  m.conductor.options.reserve = 98
+  m.afterTurn.active = { reserve: 200 }
+  m.duties.plans[p.id] = { enabled: true, reserve: 120, session: 7 }
+  const exactly = shot(m, ore, [pledge])
+  assert.ok(exactly.consent)
+  assert.equal(exactly.during, 0)
+  assert.equal(exactly.reserve, 200)
+  assert.equal(exactly.promised, 45)
+  assert.match(exactly.effect, /gentle watch/)
+  assert.match(exactly.effect, /production duty/)
+  const more = shot(m, ore, [{ ...pledge, watts: 46 }])
+  assert.equal(more.during, -1)
+  assert.ok(!more.consent)
+})
+
+test('construction and completion use different live costs and reserve only positive deltas for other frames', () => {
+  const { m, p, rig } = example({ capacity: 140 })
+  const tooClose = shot(m, gun)
+  assert.deepEqual([tooClose.during, tooClose.after], [5, -10])
+  assert.ok(!tooClose.consent)
+  p.capacity = 150
+  assert.ok(shot(m, gun).consent)
+  const artillery = { ...rig, id: '5-8', type: 8, locationId: p.fleetId, draw: 60 }
+  p.structs.push(artillery)
+  p.load = 135
+  p.capacity = 649
+  assert.deepEqual(berth(p, 8, 'land', types).slots, [1, 2, 3])
+  assert.deepEqual(berth(p, 14, 'land', types).slots, [0, 1, 2, 3])
+  const side = shot(m)
+  assert.equal(side.pending, 15)
+  assert.equal(side.during, -1)
+  assert.equal(side.consent, undefined)
+  const finish = shot(m, { kind: 'completeBuild', structId: '5-8' })
+  assert.equal(finish.after, 499)
+  assert.equal(finish.pending, 0)
+  assert.ok(finish.consent)
+  artillery.draw = 59
+  assert.ok(!shot(m).consent)
+})
+
+test('charge, dedicated command berth, control, occupation and limits remain bound to the selected hand', () => {
+  const { m, p, owner, rig } = example({ charge: 2 })
+  assert.ok(shot(m).consent)
+  assert.match(shot(m, gun).hold, /1 more cycle/)
+  assert.ok(!shot(m, { ...ore, ambit: 'space' }).consent)
+  assert.ok(!shot(m, { ...ore, slot: 7 }).consent)
+  p.structs.push({ ...rig, draw: 0, built: true })
+  assert.match(shot(m).hold, /limit/)
+  p.structs.shift()
+  assert.match(shot(m, { ...ore, typeId: 15, slot: 1 }).hold, /Command Ship/)
+  const command = { ...ore, typeId: 1 }
+  assert.ok(shot(m, command).consent)
+  assert.ok(!shot(m, { ...command, slot: 2 }).consent)
+  owner.permissions = '1'
+  assert.ok(!shot(m, command).consent)
+})
+test('unsafe roles, weak readings, changed schedules and pending work veto before release', () => {
+  for (const patch of [
+    (s) => (s.m.preview = true),
+    (s) => (s.m.scoped = '1-9'),
+    (s) => (s.m.duties.plans[s.p.id] = { enabled: true, reserve: 246 }),
+    (s) => (s.p.fleetLocation = '2-8'),
+    (s) => (s.p.visitor = '9-9'),
+    (s) => (s.p.powerVerified = false),
+    (s) => (s.p.observedAt -= 106000),
+    (s) => (s.m.state.time = ''),
+    (s) => (s.m.state.chainId = 'other'),
+    (s) => (s.m.tasks[s.p.id] = { name: 'Extracting ore', owner: s.p }),
+    (s) => (s.m.campaign.fleets[s.p.id] = { enabled: true }),
+    (s) => (s.m.sortie.activeId = s.p.id),
+    (s) => (s.m.conductor.outstanding = () => true),
+    (s) => (s.m.assembly.frames = [s.frame]),
+    (s) => (s.m.memories = [{ playerId: s.p.id, label: 'Order · Awaiting signal' }]),
+    (s) => (s.m.memories = [{ playerId: s.p.id, label: 'Order · Complete', time: s.m.state.time }]),
+  ]) {
+    const s = example()
+    s.m.distributed = true
+    s.m.scoped = s.p.id
+    patch(s)
+    const view = shot(s.m)
+    assert.ok(!view.consent, String(patch))
+    issueFormation(s.m, ore, 'Building', types, [])
+  }
+  const { m, pledge } = example()
+  const promise = { ...pledge, watts: 0, role: 'One relief window' }
+  assert.ok(!shot(m, ore, [promise]).consent)
+  assert.ok(shot(m, ore, [{ ...promise, rehearsal: true }]).consent)
+})
+
+test('a preflight captures the selected owner, even when the visible hand changes after release', () => {
+  const { m, p, owner, pledge } = example()
+  const id = p.id
+  m.duties.plans[id] = { enabled: true, session: 1, reserve: 200 }
+  m.distributed = true
+  m.scoped = id
+  let permits
+  m.issue = (order, description, playerId, _, check) => {
+    assert.deepEqual(order, ore)
+    assert.equal(playerId, id)
+    permits = check
+    m.duties.plans[id].enabled = false
+    m.tasks[id] = { owner: p, name: description }
+  }
+  issueFormation(m, ore, 'Building', types, [pledge])
+  const global = {
+    ...m,
+    identity: { playerId: '1-9' },
+    state: { ...m.state, player: { id: '1-9' } },
+    scoped: undefined,
+  }
+  assert.equal(permits(global), true)
+  store.set('echo.collective.pledges', JSON.stringify([{ ...pledge, watts: 46 }]))
+  assert.equal(permits(global), false)
+  store.clear()
+  assert.equal(permits(global), true)
+  for (const patch of [
+    { visitor: '9-9' },
+    { charge: 1 },
+    { planetId: '2-9' },
+    { fleetId: '9-8' },
+    { capacity: 819.999 },
+    { structs: [...p.structs, { ...p.structs[0], type: 18, locationId: p.planetId }] },
+  ])
+    assert.equal(permits({ ...global, state: { ...global.state, bodies: { [id]: { ...p, ...patch } } } }), false)
+  assert.equal(permits({ ...global, identities: [{ ...owner, address: 'changed' }] }), false)
+  m.duties.plans[id] = { enabled: true, session: 2, reserve: 0 }
+  assert.equal(permits(global), false)
+  m.duties.plans[id].enabled = false
+  m.conductor.generation++
+  assert.equal(permits(global), false)
+})
+
+test('finishing a rig gives back its frame, waking it needs a booking, and work cannot follow another booking', () => {
+  const { m, p, rig, pledge } = example({ load: 575 })
+  p.structs.push(rig)
+  const order = { kind: 'completeBuild', structId: rig.id }
+  const complete = shot(m, order, [pledge])
+  assert.equal(complete.after, 675)
+  assert.equal(complete.awake, 175)
+  assert.ok(complete.consent)
+  rig.built = true
+  rig.draw = 0
+  p.load = 75
+  const wake = { ...order, kind: 'activate' }
+  assert.equal(shot(m, wake, [pledge]).after, 175)
+  p.mine.activationBlocker = 'locked'
+  assert.ok(!shot(m, wake).consent)
+  p.mine.activationBlocker = ''
+  p.capacity = 500
+  assert.ok(!shot(m, wake).consent)
+  p.capacity = 820
+  p.load = 575
+  rig.online = true
+  rig.draw = 500
+  p.mine = { ...p.mine, online: true, attempt: '1', structId: rig.id }
+  const work = { ...order, kind: 'mine' }
+  const view = shot(m, work)
+  assert.ok(view.consent)
+  assert.equal(shot(m, { ...order, kind: 'deactivate' }).after, 745)
+  p.mine.attempt = '2'
+  assert.ok(!shot(m, work, [], { sent: view.consent }).consent)
+  p.mine.solvedToday = true
+  assert.ok(!shot(m, work).consent)
+})
+test('a tracked completion checks its own frame after a manual dialog is gone', async () => {
+  const { m, p, frame, rig, pledge } = example({ capacity: 150, load: 135 })
+  Object.assign(rig, { type: 8, locationId: p.fleetId, draw: 60 })
+  p.structs.push(rig)
+  m.assembly.frames.push(frame)
+  m.tasks[p.id] = { name: 'Assembling', owner: p }
+  const guard = await assemblyGuard(frame, () => m)
+  assert.equal(guard(), true)
+  store.set('echo.collective.pledges', JSON.stringify([pledge]))
+  assert.equal(guard(), false)
+  store.clear()
+  p.visitor = '9-88'
+  assert.equal(guard(), false)
+  p.visitor = ''
+  rig.slot = 2
+  assert.equal(guard(), false)
+  rig.slot = 0
+  assert.equal((await assemblyGuard({ ...frame, ready: p.height + 1 }, () => m))(), false)
+  assert.equal((await assemblyGuard(frame, () => null))(), false)
+  m.duties.plans[p.id] = { enabled: true, session: 6, reserve: 0 }
+  assert.equal(guard(), false)
+})

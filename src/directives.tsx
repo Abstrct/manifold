@@ -1,56 +1,175 @@
-import { useState } from 'react'
-import { Box, Cpu, Hammer, Orbit, Power, Ship, Shield, Crosshair, Eye, Flag } from 'lucide-react'
-import type { Struct } from './network'
+import { useEffect, useState } from 'react'
+import { Box, Cpu, Hammer, Orbit, Power, Ship, Shield, Crosshair, Eye, Flag, Waypoints } from 'lucide-react'
+import { readTypes, type Struct } from './network'
 import { Label, Row, Readout, NeedIdentity, status, useMind, num } from './model'
+import { usePledges } from './collective'
+import {
+  berth,
+  designs,
+  formation,
+  issueFormation,
+  type Catalogue,
+  type Forecast,
+  type FormationOrder,
+} from './formation'
+import './formation.css'
 
-// Structsd 0.24. Names, nominal draw (W), and allowed ambits per Struct type.
 type Ambit = 'land' | 'water' | 'air' | 'space'
-const designs: [number, string, number, Ambit[]][] = [
-  [14, 'Ore Extractor', 500, ['land', 'water']],
-  [15, 'Ore Refinery', 500, ['land', 'water']],
-  [16, 'Orbital Shield Generator', 200, ['space']],
-  [17, 'Jamming Satellite', 600, ['space']],
-  [18, 'Ore Bunker', 750, ['land']],
-  [19, 'Planetary Defense Cannon', 600, ['land', 'water']],
-  [20, 'Field Generator', 500, ['land', 'water']],
-  [21, 'Continental Power Plant', 10000, ['land', 'water']],
-  [22, 'World Engine', 100000, ['land', 'water']],
-  [1, 'Command Ship', 50, ['space', 'air', 'land', 'water']],
-  [2, 'Battleship', 135, ['space']],
-  [3, 'Starfighter', 100, ['space']],
-  [4, 'Frigate', 75, ['space']],
-  [5, 'Pursuit Fighter', 60, ['air']],
-  [6, 'Stealth Bomber', 125, ['air']],
-  [7, 'High Altitude Interceptor', 125, ['air']],
-  [8, 'Mobile Artillery', 75, ['land']],
-  [9, 'Tank', 75, ['land']],
-  [10, 'SAM Launcher', 75, ['land']],
-  [11, 'Cruiser', 110, ['water']],
-  [12, 'Destroyer', 100, ['water']],
-  [13, 'Submersible', 125, ['water']],
-]
+const watts = (value: number) => num(value, 3) + ' W'
+
+function useWorkshop() {
+  const m = useMind()
+  const p = m.state.player
+  const pledges = usePledges()
+  const [types, catalogue] = useState<Catalogue | null>()
+  const [attempt, restart] = useState(0)
+  useEffect(() => {
+    if (!m.own || m.preview) return
+    let current = true
+    catalogue(undefined)
+    void readTypes().then(
+      (data) => {
+        if (current) catalogue(data)
+      },
+      () => {
+        if (current) catalogue(null)
+      },
+    )
+    return () => {
+      current = false
+    }
+  }, [attempt, m.own, m.preview])
+  function plan(order: FormationOrder) {
+    const forecast = formation(m, p.id, order, types, pledges)
+    return {
+      forecast,
+      disabled: !forecast.consent,
+      issue: (description: string) => issueFormation(m, order, description, types, pledges),
+    }
+  }
+  return {
+    m,
+    types,
+    plan,
+    retry() {
+      restart((value) => value + 1)
+      m.refresh(p.id)
+    },
+  }
+}
+
+function FormationPreview({
+  forecast: f,
+  retry,
+  action,
+}: {
+  forecast: Forecast
+  retry: () => void
+  action: string
+}) {
+  const m = useMind()
+  const p = m.state.player
+  const elsewhere = Object.values(m.tasks).filter((task) => task.owner.id !== p.id)
+  const others = elsewhere[0]
+  return (
+    <>
+      {f.available != null && f.after != null && (
+        <div className="formation-sense">
+          <div className="formation-line">
+            <span>Spare now</span>
+            <b>{watts(f.available)}</b>
+          </div>
+          {(!!f.reserve || !!f.promised || !!f.pending) && (
+            <small>
+              {[
+                f.reserve && watts(f.reserve) + ' reserve',
+                f.promised && watts(f.promised) + ' promised',
+                f.pending && watts(f.pending) + ' for other frames',
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </small>
+          )}
+          {(!!f.charge || f.during!=null) && (
+            <small>
+              {f.during!=null && f.draw!=null && watts(f.draw)+' frame · '}
+              {!!f.charge && f.charge+' cycles of charge'+(p.charge>=f.charge?' ready':' needed')}
+            </small>
+          )}
+          {f.during != null && <Margin label="While forming" value={f.during} scale={f.available} />}
+          <Margin label={action} value={f.after} scale={f.available} />
+          {f.awake != null && <Margin label="If I wake it" value={f.awake} scale={f.available} />}
+        </div>
+      )}
+      <div role="status">
+        {f.hold && (
+          <p className="notice problem">
+            {f.hold}{' '}
+            {f.retry && (
+              <button className="text-link" type="button" onClick={retry}>
+                Listen again
+              </button>
+            )}
+          </p>
+        )}
+        {!f.hold && f.effect && <p className="notice formation-effect">{f.effect}</p>}
+        {others && (
+          <p className="notice formation-other">
+            Elsewhere · {others.owner.name || others.owner.id} · {others.name}
+            {elsewhere.length > 1 && ' · +' + (elsewhere.length - 1)}
+          </p>
+        )}
+      </div>
+    </>
+  )
+}
+
+function Margin({ label, value, scale }: { label: string; value: number; scale: number }) {
+  const amount = Math.max(0, Math.min(1, value / Math.max(1, value, scale)))
+  return (
+    <div className={'formation-line' + (value < 0 ? ' formation-short' : '')}>
+      <span>{label}</span>
+      <i aria-hidden="true">
+        <i style={{ width: amount * 100 + '%' }} />
+      </i>
+      <b>{watts(value)}</b>
+    </div>
+  )
+}
+
+function ReachWhileBusy() {
+  const m = useMind()
+  if (m.identities.length !== 1 || !(m.task || m.assembly.here.length)) return null
+  return (
+    <Row
+      title="Grow a second hand"
+      icon={Waypoints}
+      detail="Feel how the supply would divide."
+      action={() => m.open('replicate')}
+    />
+  )
+}
 
 export function Build({ initial = 14 }: { initial?: number }) {
+  const { m, types, plan, retry } = useWorkshop()
   const {
     state: { player: p },
     own,
-    task,
-    issue,
     open,
-  } = useMind()
+  } = m
   const [choice, select] = useState(initial)
-  const [typeId, title, draw, terrains] = designs.find((d) => d[0] === choice)!
+  const [typeId, title, terrains] = designs.find((d) => d[0] === choice) ?? designs[0]
   const [selection, set] = useState<Ambit>('land')
   const ambit = terrains.includes(selection) ? selection : terrains[0]
   const [preferred, choose] = useState(0)
   const fleet = typeId < 14
-  const used = p.structs
-    .filter((u) => u.ambit === ambit && u.type < 14 === fleet && u.type !== 1)
-    .map((s) => s.slot)
-  const exists = p.structs.find((s) => s.type === choice && [1, 14, 15, 17, 19, 20, 21, 22].includes(choice))
-  const available = [0, 1, 2, 3].filter((i) => !used.includes(i))
+  const { slots: available, existing } = berth(p, typeId, ambit, types)
   const slot = available.includes(preferred) ? preferred : available[0]
-  const short = p.capacity - p.load < draw
+  const build = plan(
+    !p.planetId ? { kind: 'explore' } : { kind: 'build', typeId, ambit, slot: typeId === 1 ? 0 : slot },
+  )
+  const guard = p.structs.find((u) => u.type === 1 && u.locationId === p.fleetId)
+  const missing = typeId !== 1 && (!guard || !guard.built || !guard.online || guard.hp <= 0)
   return (
     <>
       <div className="eyebrow">
@@ -62,7 +181,7 @@ export function Build({ initial = 14 }: { initial?: number }) {
         Design
         <select
           className="field"
-          value={choice}
+          value={typeId}
           onChange={(e) => {
             select(+e.target.value)
             choose(0)
@@ -75,74 +194,82 @@ export function Build({ initial = 14 }: { initial?: number }) {
           ))}
         </select>
       </label>
-      <Readout name="Power draw" value={num(draw) + ' W'} />
-      <Readout name="Available" value={num(p.capacity - p.load) + ' W'} />
-      <div className="row equal">
-        <label>
-          Ambit
-          <select className="field" value={ambit} onChange={(e) => set(e.target.value as Ambit)}>
-            {terrains.map((t) => (
-              <option key={t}>{t}</option>
-            ))}
-          </select>
-        </label>
-        {typeId !== 1 && (
-          <label>
-            Position
-            <select className="field" value={slot ?? ''} onChange={(e) => choose(+e.target.value)}>
-              {available.length ? (
-                available.map((i) => (
-                  <option key={i} value={i}>
-                    Slot {i + 1}
-                  </option>
-                ))
-              ) : (
-                <option value="">Full</option>
-              )}
-            </select>
-          </label>
-        )}
-      </div>
+      {p.planetId && !existing && (
+        <>
+          <div className="row equal">
+            <label>
+              Ambit
+              <select className="field" value={ambit} onChange={(e) => set(e.target.value as Ambit)}>
+                {terrains.map((t) => (
+                  <option key={t}>{t}</option>
+                ))}
+              </select>
+            </label>
+            {typeId !== 1 && (
+              <label>
+                Position
+                <select className="field" value={slot ?? ''} onChange={(e) => choose(+e.target.value)}>
+                  {available.length ? (
+                    available.map((i) => (
+                      <option key={i} value={i}>
+                        Slot {i + 1}
+                      </option>
+                    ))
+                  ) : (
+                    <option value="">Full</option>
+                  )}
+                </select>
+              </label>
+            )}
+          </div>
+        </>
+      )}
       {!own ? (
         <NeedIdentity />
       ) : !p.planetId ? (
-        <Row
-          title="Explore a world first"
-          icon={Orbit}
-          action={() => issue({ kind: 'explore' }, 'Exploring a world')}
-        />
-      ) : exists ? (
+        <>
+          <FormationPreview forecast={build.forecast} retry={retry} action="With a Command Ship" />
+          <Row
+            title="Explore a world first"
+            icon={Orbit}
+            disabled={build.disabled}
+            action={() => build.issue('Exploring a world')}
+          />
+        </>
+      ) : existing ? (
         <Row
           title={'Inspect ' + title}
-          detail={'Already linked · ' + status(exists)}
+          detail={'Already linked · ' + status(existing)}
           icon={Box}
-          action={() => open({ unit: exists })}
+          action={() => open({ unit: existing })}
         />
       ) : (
         <>
-          <p className="notice">
-            {short
-              ? 'This design needs more power. Free some capacity first.'
-              : slot === undefined && typeId !== 1
-                ? 'No free positions in this ambit.'
-                : 'I’ll finish assembly when the frame is ready. Keep this window open. My other bodies remain free.'}
-          </p>
-          <button
-            className="primary"
-            disabled={!!task || short || (slot === undefined && typeId !== 1)}
-            onClick={() =>
-              issue({ kind: 'build', typeId, ambit, slot: typeId === 1 ? 0 : slot }, 'Building ' + title)
-            }
-          >
+          <FormationPreview forecast={build.forecast} retry={retry} action="When finished" />
+          {missing &&
+            (guard ? (
+              <Row title="Inspect Command Ship" icon={Ship} action={() => open({ unit: guard })} />
+            ) : (
+              <Row title="Build my Command Ship first" icon={Ship} action={() => select(1)} />
+            ))}
+          {!build.disabled && (
+            <p className="notice formation-next">
+              Keep this window open for assembly.{' '}
+              {(typeId === 14 || typeId === 15) && 'The rig wakes separately.'}
+            </p>
+          )}
+          <button className="primary" disabled={build.disabled} onClick={() => build.issue('Building ' + title)}>
             Build {title}
           </button>
         </>
       )}
+      {own && <ReachWhileBusy />}
     </>
   )
 }
 
 export function UnitOrders({ unit }: { unit: Struct }) {
+  const { m, plan, retry } = useWorkshop()
   const {
     state: { player: p },
     own,
@@ -151,7 +278,7 @@ export function UnitOrders({ unit }: { unit: Struct }) {
     open,
     go,
     assembly,
-  } = useMind()
+  } = m
   const current = p.structs.find((s) => s.id === unit.id)
   const s = current || unit
   const [intent, set] = useState('')
@@ -162,6 +289,9 @@ export function UnitOrders({ unit }: { unit: Struct }) {
   const [layer, shift] = useState<Ambit>('space')
   const powered = s.online
   const producer = s.type === 14 || s.type === 15
+  const power = plan({ kind: !s.built ? 'completeBuild' : powered ? 'deactivate' : 'activate', structId })
+  const work =
+    s.built && producer && powered ? plan({ kind: s.type === 14 ? 'mine' : 'refine', structId }) : undefined
   return (
     <>
       <div className="eyebrow">
@@ -181,6 +311,11 @@ export function UnitOrders({ unit }: { unit: Struct }) {
       ) : (
         <>
           <Label>Directives</Label>
+          <FormationPreview
+            forecast={power.forecast}
+            retry={retry}
+            action={!s.built ? 'When finished' : powered ? 'If I rest it' : 'If I wake it'}
+          />
           {frame ? (
             <Row
               icon={Cpu}
@@ -191,36 +326,35 @@ export function UnitOrders({ unit }: { unit: Struct }) {
           ) : !s.built ? (
             <Row
               title="Finish assembly"
-              disabled={!!task}
+              disabled={power.disabled}
               icon={Hammer}
-              action={() => issue({ kind: 'completeBuild', structId }, 'Finishing ' + s.name)}
+              action={() => power.issue('Finishing ' + s.name)}
             />
           ) : (
             <>
               <Row
                 icon={Power}
-                disabled={!!task}
+                disabled={power.disabled}
                 title={powered ? 'Deactivate' : 'Activate'}
-                detail={powered ? 'Release its power draw' : 'Draw power from my grid'}
-                action={() =>
-                  issue(
-                    { kind: powered ? 'deactivate' : 'activate', structId },
-                    (powered ? 'Deactivating ' : 'Activating ') + s.name,
-                  )
+                detail={
+                  powered
+                    ? producer
+                      ? 'Release this booking. I’ll need a new one to work.'
+                      : 'Release its power draw'
+                    : power.forecast.draw != null
+                      ? (producer ? 'Book ' : 'Draw ') + watts(power.forecast.draw)
+                      : 'Draw power from my grid'
                 }
+                action={() => power.issue((powered ? 'Deactivating ' : 'Activating ') + s.name)}
               />
               {powered && [20, 21, 22].includes(s.type) && <Fuel unit={s} />}
-              {producer && powered && (
+              {work && (
                 <Row
                   icon={Cpu}
                   title={s.type === 14 ? 'Mine ore' : 'Refine ore'}
-                  disabled={!!task}
-                  action={() =>
-                    issue(
-                      { kind: s.type === 14 ? 'mine' : 'refine', structId },
-                      s.type === 14 ? 'Extracting ore' : 'Refining ore',
-                    )
-                  }
+                  disabled={work.disabled}
+                  detail={work.forecast.hold || 'Use this booking. The rig rests after credit.'}
+                  action={() => work.issue(s.type === 14 ? 'Extracting ore' : 'Refining ore')}
                 />
               )}
               {s.type === 1 && <Row icon={Ship} title="Direct fleet" action={() => open('route')} />}
@@ -353,6 +487,7 @@ export function UnitOrders({ unit }: { unit: Struct }) {
               )}
             </>
           )}
+          <ReachWhileBusy />
         </>
       )}
     </>
@@ -360,14 +495,16 @@ export function UnitOrders({ unit }: { unit: Struct }) {
 }
 
 export function Route() {
+  const { m, plan, retry } = useWorkshop()
   const {
     state: { player: p },
     own,
     issue,
     open,
     task,
-  } = useMind()
+  } = m
   const [destination, set] = useState('')
+  const explore = !p.planetId && plan({ kind: 'explore' })
   return (
     <>
       <div className="eyebrow">
@@ -417,12 +554,16 @@ export function Route() {
       />
       {!own ? (
         <NeedIdentity />
-      ) : !p.planetId ? (
-        <Row
-          title="Explore a world"
-          icon={Orbit}
-          action={() => issue({ kind: 'explore' }, 'Exploring a world')}
-        />
+      ) : explore ? (
+        <>
+          <FormationPreview forecast={explore.forecast} retry={retry} action="With a Command Ship" />
+          <Row
+            title="Explore a world"
+            icon={Orbit}
+            disabled={explore.disabled}
+            action={() => explore.issue('Exploring a world')}
+          />
+        </>
       ) : (
         <>
           <p className="notice">
