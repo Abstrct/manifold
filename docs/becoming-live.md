@@ -202,6 +202,26 @@ After fixing the receiving side, we chose the second hand on both devices. At 19
 
 We reopened both installations and chose Kite and Briar in Signal. At 19:47:24 each side saw Kite in air and Briar in water. At 19:47:44 Briar had answered once and followed Kite back to land. At cycle 5,107,115 both guards had six hull, at home on land. Both extractors were still idle.
 
+## Two places on the same beat
+
+[Hear Tern and Wren arrive and return](paired-visit.mp3) · [Play a paired visit](paired-visit.md) · [The remembered crossing](paired-home.jpg)
+
+The four-hand Tend watch ended at 20:13:50. On a separate installation, Cinder and Briar invited Tern and Wren to visit. All four worlds had quiet machines, no stored ore and 25 shield. Morrow stayed home. The visiting mind gave one instruction at 20:14:18.
+
+At 20:14:19 two orders went out. Both fleets arrived at cycle 5,108,104. The visitors heard both guards together in that cycle. The hosts heard them at 5,108,105. A separate reading at 5,108,107 placed Tern at Cinder’s world, Wren at Briar’s, and Morrow on station. Both hosts still had their guards. Their stores were empty.
+
+At 20:15:23 the two automatic recalls went out. The visitors saw both ships home at 5,108,143. Both hosts saw clearance at 5,108,144. We checked all five again at 5,108,149–150. All five were on station with full hull, no visitor and no change to stores. There was no shot or collection. The recording joins the approaches and departures in the visiting mind, omitting 51 seconds of waiting.
+
+In the first playthrough the game spoke world numbers even when it had names. The returning view now recognizes Tern, Wren and Morrow. The old record has no names for the two distant hosts, so they appear by role.
+
+### What one cycle changes
+
+![Tern and Wren can both reach the hypothetical opening. Both real guards still hold.](paired-clock.jpg)
+
+At 20:16:56 the same four hands opened Hunt again. [Timing](paired-visit.md) recalled two cycles from the decision to the two arrivals. On an imaginary 25-shield world, a guard returning at cycle 20 met the visitors at the first possible opening. At 21 either hand could fit. Only one could take the lane.
+
+At 20:17:16 a sweep through Tern read six worlds in two guild searches. On a real 75-shield sighting, a hypothetical return at 98 cycles left an uncertain opening. One more cycle put both hands in time under the same assumption. The actual guard was on station. Both plans held both fleets. The rehearsal made no departure.
+
 ## What these observations leave open
 
 The small mind proves a worker can move on. It cannot establish the performance of a production watch across 128 live hands. The 512- and 1,024-hand fields are perceptual rehearsals. Synthetic checks also cover paid power delivery and interruption, losing a shared supply, carrying memories between devices and replaying a night. A full ore-to-Alpha streak, paid delivery with eligible test players, sustained relief and the feel of physical haptics require separate evidence.
