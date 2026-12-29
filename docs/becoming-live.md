@@ -16,8 +16,9 @@ The 33 entered **Work & dream** at 15:29 on the earlier Dreaming release. The ne
 | 17:39:52 | Iona | One of three extraction steps. Load fell by 500 W. |
 | 18:13:43 | Nadir | One of three extraction steps. Load fell by 500 W. |
 | 18:27:01 | Dawn | One of three extraction steps. Load fell by 500 W. |
+| 18:37:03 | Reef | One of three extraction steps. Load fell by 500 W. |
 
-Sable and Caelum were independently visible at cycle 5,099,893. Pale followed at 5,101,995, Iona at 5,102,314, Nadir at 5,103,589 and Dawn at 5,104,097. The power belongs to each hand separately. No step here paid ore. A production window spans a day. Progress in one window cannot prove a streak across later days.
+Sable and Caelum were independently visible at cycle 5,099,893. Pale followed at 5,101,995, Iona at 5,102,314, Nadir at 5,103,589, Dawn at 5,104,097 and Reef at 5,104,471. The power belongs to each hand separately. No step here paid ore. A production window spans a day. Progress in one window cannot prove a streak across later days.
 
 ## A smaller mind
 
@@ -34,6 +35,14 @@ Sable and Caelum were independently visible at cycle 5,099,893. Pale followed at
 Quill awoke in SN Corp at 18:00:18 and found a world ten seconds later. **Plan my first duty** offered one worker and one frame. The watch began at 18:02:14. A frame appeared a second later. The extractor finished at 18:03:23 and Quill began cutting at 18:03:24.
 
 At 18:03:45 our test driver mistook the move into Inhabit for a stopped watch and ended the trial. No birth request had been sent. At 18:04:13 Quill resumed with the powered rig and no new frame allowance. At 18:04:31 we left room for Kite for up to an hour, conditional on a new production step.
+
+![Kite takes a second place beside Quill. An empty place moves to the top right.](kite.jpg)
+
+[Listen from inside Quill, through the moment Kite answers](kite.mp3)
+
+Quill submitted its step at 18:37:49. The waiting invitation went out once at 18:37:54. Inhabit showed Kite at 18:38:00, after an initial sign-in failed. At 18:38:09 Kite found a world. The 24-second recording captures the actual performance in the browser, with a small gain lift and fades at its edges. Listen for the cutter to fall away and for the answer in the last six seconds.
+
+Cycle 5,104,524 showed both hands on different worlds in the same guild. Quill had one extraction step and no stored ore. Kite had a home, no extractor and no production steps. The decision to grow belonged to Quill's earlier instruction. The invitation consumed no ore.
 
 ## Hearing a guild
 

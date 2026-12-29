@@ -46,7 +46,7 @@ On a new world, **Plan my first duty** prepares one worker, up to one extractor,
 
 In [Grow](https://manifold.you/#inheritance), compare the drop in shared supply against the needs of the new hand. Choose a parent, a specialty, a name and a condition. **Wait for one birth** can hold a single invitation here for up to an hour. A birth becomes audible when a new hand answers. Choose its first world and duty. Instinct alone never creates a player.
 
-By default, leaving Grow withdraws a waiting invitation. Choose **Carry this invitation through Becoming** before asking if you want to hear the answer in another room. In [Inhabit](inhabit.md), listen for the hollow space. The name and remaining minutes travel with you. **Withdraw** ends the wait. Leaving Becoming, hiding the tab, stopping all work or entering a Dream also withdraws an unsent invitation. A request already made can still answer. The new hand needs its own first duty.
+By default, leaving Grow withdraws a waiting invitation. Choose **Carry this invitation through Becoming** before asking if you want to hear the answer in another room. In [Inhabit](inhabit.md), listen for the hollow space. The name and remaining minutes travel with you. **Withdraw** ends the wait. Leaving Becoming, hiding the tab, stopping all work or entering a Dream also withdraws an unsent invitation. A request already made can still answer. The new hand needs its own first duty. [Listen to Quill's actual step and the answer from Kite](kite.mp3) or [see the exact timing](becoming-live.md#the-first-cut).
 
 ![A new hand answers in Grow](morrow.jpg)
 
