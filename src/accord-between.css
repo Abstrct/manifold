@@ -1,0 +1,198 @@
+.ab-doors {
+  display: flex;
+  max-width: 564px;
+  margin: 24px auto 0;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+.ac-room .ac-signal .ab-doors .un-door {
+  flex: 1 1 224px;
+  margin: 0;
+}
+.ab-record {
+  --edge: clamp(14px, 3vw, 28px);
+  background:
+    radial-gradient(65% 50% at 8% 44%, #58cabb10, transparent),
+    radial-gradient(62% 55% at 96% 64%, #f8a76811, transparent), #080f14;
+  border: 1px solid #afd8eb35;
+  border-radius: 16px;
+  padding: 20px var(--edge);
+  width: 100%;
+  min-width: 0;
+  scroll-margin: 20px;
+}
+.ab-record:focus-visible,
+.ab-record .ab-wave:focus-within {
+  outline: 1px solid var(--ac-ice);
+  outline-offset: 3px;
+}
+.ab-record header,
+.ab-transport,
+.ab-mix > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+.ab-record header {
+  text-align: left;
+}
+.ab-record h4 {
+  margin: 0 0 2px;
+  font: 450 clamp(25px, 3vw, 33px)/1 var(--head);
+  letter-spacing: -0.045em;
+}
+.ac-room .ab-record header button {
+  width: 44px;
+  flex-shrink: 0;
+}
+.ab-record header small,
+.ab-record .ab-mix small {
+  color: #acc0ca;
+}
+.ab-moment {
+  margin: 22px auto 3px;
+  font: 450 clamp(18px, 2vw, 21px)/1.25 var(--head);
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+  min-height: 3.8em;
+}
+.ab-moment time,
+.ab-transport span {
+  font: 400 12px/1.45 var(--mono);
+  letter-spacing: 0.03em;
+  color: #bad1dc;
+}
+.ab-moment time {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--ac-ice);
+}
+.ab-wave {
+  position: relative;
+  height: clamp(66px, 12dvh, 105px);
+  margin: 0 8px 9px;
+  background: radial-gradient(ellipse, #a4e9dd0a, transparent 68%);
+}
+.ab-wave svg,
+.ab-wave input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.ab-wave i {
+  position: absolute;
+  top: 5%;
+  bottom: 5%;
+  width: 1px;
+  background: #eefbff;
+  box-shadow: 0 0 9px #cbffffad;
+}
+.ab-wave i::after {
+  content: '';
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  left: -4px;
+  top: calc(50% - 4.5px);
+  background: #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 13px #affff2;
+}
+.ac-room .ab-record input {
+  width: 100%;
+  height: 44px;
+  cursor: pointer;
+  margin: 0;
+  padding: 0;
+  accent-color: #dcfcf8;
+  border: none;
+}
+.ac-room .ab-wave input {
+  height: 100%;
+  opacity: 0;
+}
+.ab-transport {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+.ab-transport span {
+  margin-left: auto;
+}
+.ab-status:not(:empty) {
+  margin-top: 10px;
+  font:
+    480 13px/1.4 Manrope,
+    sans-serif;
+  color: #f6c894;
+}
+.ab-mix {
+  border-top: 1px solid var(--ac-line);
+  margin-top: 18px;
+  padding-top: 18px;
+}
+.ac-room .ab-mix button {
+  padding-inline: 8px;
+  gap: 6px;
+  flex: 1 1 40%;
+}
+.ac-room .ab-mix button:nth-child(2) {
+  flex-basis: 24%;
+}
+.ab-mix button b {
+  font: 400 11px var(--mono);
+  color: var(--ac-ice);
+}
+.ac-room .ab-mix button:last-child b,
+.ac-room .ab-mix button:last-child[aria-pressed='true'] {
+  color: var(--ac-ember);
+}
+.ac-room .ab-mix button:last-child[aria-pressed='true'] {
+  background: #ffb98010;
+  border-color: #ffb98085;
+}
+.ac-room .ab-mix input {
+  appearance: none;
+  background: linear-gradient(90deg, var(--ac-ice), var(--ac-ember)) center / calc(100% - 12px) 2px no-repeat;
+}
+.ab-mix input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  background: #f2fdff;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+}
+@media (max-width: 420px) {
+  .ac-room .ac-signal .ab-transport button {
+    padding-inline: 10px;
+    gap: 5px;
+  }
+  .ab-transport .ac-primary {
+    min-width: 88px;
+  }
+  .ab-transport span {
+    font-size: 11px;
+  }
+  .ab-record {
+    padding-block: 14px;
+  }
+  .ab-mix > div {
+    gap: 4px;
+  }
+  .ac-room .ab-mix button {
+    font-size: 12px;
+    gap: 4px;
+    padding-inline: 4px;
+  }
+  .ab-moment {
+    margin-top: 14px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .becoming:not(.be-still) .ab-wave path {
+    transition: opacity 0.1s linear;
+  }
+}

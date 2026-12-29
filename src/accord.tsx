@@ -41,6 +41,7 @@ import type { Letter } from './accord-transfer'
 import { useReply, ReplyChoice, replyWords, ReplyTrace, replyTime, StopAnswer, voice } from './accord-reply-view'
 import type { Stage } from './accord-reply'
 import { UndertoneDoor } from './undertone-door'
+import Between from './accord-between'
 import './accord.css'
 
 const rooms = ['Signal', 'Promises', 'Circle', 'Council', 'Relief', 'Market', 'Trade'] as const
@@ -763,7 +764,20 @@ function Encounter(a: Entry) {
                 {!practice && (
                   <small>Movement alone cannot tell me their intent. A mark carries their promise.</small>
                 )}
-                {!practice && !pending && !reply.active && <UndertoneDoor />}
+                {!practice && !pending && !reply.active && (
+                  <div className="ab-doors">
+                    {!tray &&
+                      !listening &&
+                      !reply.waiting &&
+                      !frame?.caller &&
+                      !water &&
+                      can?.ambit !== 'land' &&
+                      (!linked || ((!left || left === 'land') && (!right || right === 'land'))) && (
+                        <Between quiet={a.quiet} />
+                      )}
+                    <UndertoneDoor />
+                  </div>
+                )}
               </section>
             ) : room === 'Promises' ? (
               <Promises {...lens} />

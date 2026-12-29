@@ -2,6 +2,18 @@
 
 In **Accord → Signal**, choose one hand and one independent voice. **Try one reply** lets you hear both sides of a short imagined exchange. The other voice calls from the right with two rising taps. Your left side answers with three uneven taps. Each voice folds back to land in turn. The rehearsal moves no ships and earns no familiarity.
 
+## Between us
+
+[Listen to the crossing in stereo](between-us.mp3) · [Try both ships](https://manifold.you/#accord) · [See Cinder listening on a phone](between-us.jpg)
+
+When Signal is quiet, open **Between us** beside Undertone. With Sound on, choose **Follow**, then **Play** and close your eyes. Listen for Morrow’s two rising taps on the left. Hear them again on the right, this time from Cinder’s ship. The return crosses the same way.
+
+**A · Morrow**, **Both** and **B · Cinder** put you at a fixed point between the two [recorded perspectives](becoming-live.md#a-single-answer). Touch a preset or drag the lower slider to take over from Follow. The upper trace belongs to Morrow and the lower to Cinder. Drag across the traces to seek both recordings together. Both sliders accept arrow keys, Home and End. The event captions work even with sound off.
+
+These are simultaneous stereo recordings from 29 December 2026. The UTC captions mark observed events to the second. Their positions along the recording are approximate. Each ship heard a change on its own next reading. Follow changes only the balance between the recordings, keeping those differences in timing intact.
+
+Playing a memory never moves a ship, arms an answer or sends sound to another player. Only Play loads the two recordings. Muting, hiding the page, a scan or a priority signal pauses playback. Leaving Signal, rehearsing or starting to listen to the living pair closes it.
+
 ## Give one hand an intention
 
 1. Meet privately through **Accord → Meet**. The answering hand must have checked and remembered the caller’s introduction or answer. Return to **Signal** with this exact pair selected. A name alone cannot establish the pairing. The two hands may belong to different guilds.
@@ -25,5 +37,7 @@ The timer starts at five minutes. Once the call arrives, the remaining allowance
 - The intention lives in this tab only. Confirmed movements leave ordinary local memories. Existing command recovery and Circle history continue to apply. Nothing in an introduction, a link or a saved mark can arm a reply.
 
 ## Verification
+
+Run `node --test tests/accord-between.spec.mjs` to exercise the recorded encounter with a silent output in an isolated browser. It checks the two published files, shared clock, guided crossings, manual mix, keyboard controls, phone layout, deferred loading and interruptions.
 
 Run `node --test --test-concurrency=1 tests/accord-reply.spec.mjs tests/accord-reply-view.spec.mjs`. The model cases use invented clocks, players, receipts and observations. The intercepted browser scenarios use local synthetic contacts, a sound recorder and an inert order sink. They check the named rehearsal, both live-style edges, confirmation, mobile layout, competing activity, cancellation during a delayed check, expiry, missing evidence, reload and a manual return after an ambiguous result. They make no real game orders and cannot establish physical audio or a live exchange.

@@ -358,6 +358,8 @@ At 19:40:52 Cinder was ready for a call from Morrow. At 19:40:54 Morrow rose int
 
 Separate public readings at cycles 5,106,870 and 5,106,871 found the Command Ships at home on land with six hull each. Their fleets never left. The two recordings are simultaneous browser output with short fades. No words or audio travelled between players.
 
+At 22:42:41 a witness opened [Between us](accord-reply.md#between-us) and chose **Follow** on that same pair of recordings. We started with Morrow and reached Cinder on a phone-sized field. At the end of the 33-second replay both voices stopped together. [Hear the guided mix](between-us.mp3). Each ship’s copy of the call comes at its own time. This is a replay of the original exchange.
+
 ### Returning to the second hand
 
 After fixing the receiving side, we chose the second hand on both devices. At 19:46:37 Kite sent Wren · Brook · Foam. At 19:46:40 Briar remained selected after receiving the light. Briar replied with Coal · Elm · Brook. At 19:46:44 we verified that each hand remembered the other. We closed both windows.

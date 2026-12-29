@@ -20,6 +20,8 @@ The last beat of Awakening leads here. Press **I** to return from Becoming, Mind
 
 Choose [Metabolism](https://manifold.you/#metabolism) to remember a home on the way to its [first gram](docs/metabolism.md). [Undertone](https://manifold.you/#undertone) lets you hear other hands at work in the same guild. [Accord](https://manifold.you/#accord) lets you meet another mind, pledge help or compare readings of a visiting fleet.
 
+Try **[Accord](https://manifold.you/#accord) → Between us → Follow → Play** with sound on. Close your eyes. [Hear Morrow call](docs/between-us.mp3), then hear the call again from Cinder’s ship. [Play with their two perspectives](docs/accord-reply.md#between-us).
+
 In [Hunt](docs/predation.md), **Pack** tests what would happen if a guard came home. Listen to the strongest reply and try a different formation. [Accord](docs/accord.md#light-between-two-screens) lets two minds exchange light and compare what they heard. In [Purpose](docs/purpose.md), each of three Dreams can test a promise to yourself.
 
 **[Becoming · Choose what I want](https://manifold.you/#become)** · [Play by ear](docs/becoming.md) · [Live field notes](docs/becoming-live.md) · [Hear two minds](docs/accord-voices.mp3) · [Hear the first scar](docs/first-scar.mp3)
