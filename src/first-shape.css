@@ -197,10 +197,10 @@ dialog.life-dialog {
   .fo-shell {
     position: relative;
     height: auto;
-    padding-top: max(8px, env(safe-area-inset-top));
+    padding-top: max(38px, calc(env(safe-area-inset-top) + 25px));
   }
   .fo-shell canvas {
-    height: clamp(176px, 28dvh, 300px);
+    height: clamp(132px, 22dvh, 264px);
   }
   .fo-print {
     margin: -1dvh 0 0;
@@ -231,6 +231,10 @@ dialog.life-dialog {
   }
   .fo-body .field {
     font-size: 20px;
+  }
+  .fo-links button {
+    font-size: 13px;
+    gap: 7px;
   }
   .life-dialog .fo-body .section-label {
     margin: 12px 0;

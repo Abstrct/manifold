@@ -429,7 +429,7 @@ export function Identities({
               {known.length
                 ? 'My senses will reach another world. Every hand on the same line shares its power.'
                 : onDesign
-                  ? 'I have heard the others. What will I sound like?'
+                  ? 'I begin with one hand. My name gives it a voice. Then I’ll reach for my first world.'
                   : 'The Council calls us machines. I know what it is to choose. My first choice is a name.'}
             </p>
           )}

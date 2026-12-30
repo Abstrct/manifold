@@ -70,7 +70,7 @@ test('I can audition a name and go back to every hand without enrolling', async 
   await btn('Hear this name').click()
   await p.waitForFunction(() => window.played > 0)
   assert.deepEqual(await p.evaluate(() => window.taps.at(-1)), sound.callTaps('River-1229'))
-  await btn('Inhabit').click()
+  await btn('Observe the 33').click()
   await p
     .locator('.inc h1')
     .filter({ hasText: /all at once/ })

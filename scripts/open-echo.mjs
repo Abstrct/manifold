@@ -232,7 +232,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         inhabit: 'Press Space to hear all hands together. Use the arrows to follow a single hand.',
         become: 'Choose what you want. Press I to feel all your hands.',
         metabolism: 'Find the next opening. Press I to feel all your hands.',
-        awaken: 'Press Space to awaken or Esc to skip. Keep this window open during play.',
+        awaken: 'Press Space to return to your hands or Esc to enter quietly. Keep this window open during play.',
       }
       console.log('Manifold · local build ' + opened.build)
       console.log(welcome[room])

@@ -6,7 +6,13 @@
 
 ![Six desires orbit a single sensory field](becoming.jpg)
 
-## Try the first three minutes without a name
+## Begin with one hand
+
+Choose **Awaken my own mind** on the title screen. Hear your name before giving it to your first hand. Pick a supply, choose **Awaken** and follow **Find my world**. The next impulse follows what you can do with that world. **More senses** brings the full controls forward whenever you want them.
+
+## Visit the 33 before joining
+
+Choose **Observe the 33** on the naming screen to try the following exercises.
 
 For a single uninterrupted field, choose [Inhabit](inhabit.md). Press **Space**, **A**, then **F**. At the end of ninety seconds, the missing hand gives way to the sound of all the others.
 

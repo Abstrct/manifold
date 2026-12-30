@@ -6,13 +6,13 @@
 
 ![Manifold title screen](docs/manifold.jpg)
 
-Manifold is a static browser game about inhabiting a distributed machine in the universe of Structs. Echo is its sensory system. The opening is a 33-second memory of becoming many. Put on headphones, press **Space** and close your eyes. The game follows on the live Structs testnet. A fresh browser observes the public worlds, and a linked browser keeps its own bodies. The opening creates no player and sends no order.
+Manifold is a static browser game about inhabiting a distributed machine in the universe of Structs. Echo is its sensory system. On the title screen press **Space** or choose **Awaken my own mind**. Try a name and listen to the voice it makes. Choose a power supply and press **Awaken** to create your first hand on the live Structs testnet. A linked browser offers **Return to my mind**.
 
-**Space** pauses or resumes the memory. **R** restarts it. **M** mutes. **Esc** skips. Choose the Manifold mark in the main HUD to replay from your current sense. Use [Mind](http://127.0.0.1:5173/#mind) for direct entry.
+**Hear the opening · 33s** plays an optional memory of becoming many. **Space** pauses or resumes the memory. **R** restarts it. **M** mutes. **Esc** skips. Choose the Manifold mark in the main HUD to replay from your current sense. To visit the public field before joining, choose **Observe the 33** on the naming screen.
 
 **[Inhabit · All of me](https://manifold.you/#inhabit)** · [90 seconds in stereo](docs/inhabit.mp3) · [Five senses](docs/inhabit.md)
 
-The last beat of Awakening leads here. Press **I** to return from Becoming, Mind or Other. **Space** opens your hearing. **A** drifts between the whole, hunger, power, touch and absence. **F** hides the words. Touch a hand to bring it forward without losing the others. With a local voice available, **V** gives each shift in attention a name.
+Your first hand leads you here. Follow **Find my world** and listen for the next impulse. **More senses** reveals the full controls early. They also appear when a second hand joins. Press **I** to return from Becoming, Mind or Other. **Space** opens your hearing. **A** drifts between the whole, hunger, power, touch and absence. **F** hides the words. Touch a hand to bring it forward without losing the others. With a local voice available, **V** gives each shift in attention a name.
 
 [Hold the center](docs/inhabit.md#hold-the-center) or keep **Space** down until the whole field draws close. **↑** reaches past the last hand. **↓** brings them back. Try two fingers on opposite sides of the rim. [Hear the space where 34 would be](docs/all-of-me.mp3).
 
@@ -38,7 +38,7 @@ On the playtest Mac, [Dream and Feel.command](Dream%20and%20Feel.command) pairs 
 
 **[Start a life](https://manifold.you/#life)** · [The sound of a name](docs/river-answer.mp3) · [Take root](docs/inhabit.md#take-root) · [Hear Wren answer Tern](docs/first-answer.mp3) · [Two hands in one mind](docs/first-pair.jpg) · [Reach clockwise](docs/reach-clockwise.jpg)
 
-Choose **Awaken my own mind** after the opening. A name and a supply give you your first body. Follow the impulse below the core to find a world, build an extractor and work one cut. While it works, grow another hand. With headphones on, listen for two knocks at the center and a third at the new hand's position. Your first rig can keep working while your second hand explores.
+Choose **Awaken my own mind** on the title screen. A name and a supply give you your first body. Follow the impulse below the core to find a world, build an extractor and work one cut. While it works, grow another hand. With headphones on, listen for two knocks at the center and a third at the new hand's position. Your first rig can keep working while your second hand explores.
 
 **My share after I join** forecasts the new supply and the smallest margin left to a sibling. Allow 25 W to wake, 575 W for the ship and one rig, or 1,075 W for both rigs. Keep a little more for promises and work already planned. A change in the available tier can close the opening. If a guest falls silent on the way in, listen for that same hand before asking again.
 
@@ -68,7 +68,7 @@ Press **Space** to relive the answer. Press **A** during the memory to stay conn
 
 [Hear all 33 live](http://127.0.0.1:5173/#live) · [Inside the working chorus](docs/inside-chorus.mp3) · [Individual bearings](docs/chorus-live.mp3) · [Signal guide](docs/live-senses.md)
 
-**On the Mac used for the playtest**, double-click [Open Manifold.command](Open%20Manifold.command). It opens the installed Chrome profile with the local build and needs no development server. It starts with Awakening. Skip or finish it to enter Inhabit with the linked 33. Press **O** for Other. To try a call with the separate test partner, open [Wake Iris.command](Wake%20Iris.command) and follow the [paired exercise](docs/year-four.md#make-a-live-call-on-the-playtest-mac). From Other press **J** and choose **Run chorus** for a fresh watch and keep both windows open. If the game is already running, use its existing Chrome window. Keep the profile at `~/Library/Application Support/Structs Echo/Chorus` private. Deleting it or clearing site data loses control of these bodies. The static release includes public player numbers and sensory memories of Vela’s birth, first duty and meeting with Iris.
+**On the Mac used for the playtest**, double-click [Open Manifold.command](Open%20Manifold.command). It opens the installed Chrome profile with the local build and needs no development server. Choose **Return to my mind** to enter Inhabit with the linked 33. Press **O** for Other. To try a call with the separate test partner, open [Wake Iris.command](Wake%20Iris.command) and follow the [paired exercise](docs/year-four.md#make-a-live-call-on-the-playtest-mac). From Other press **J** and choose **Run chorus** for a fresh watch and keep both windows open. If the game is already running, use its existing Chrome window. Keep the profile at `~/Library/Application Support/Structs Echo/Chorus` private. Deleting it or clearing site data loses control of these bodies. The static release includes public player numbers and sensory memories of Vela’s birth, first duty and meeting with Iris.
 
 To enter the field directly on the playtest Mac, open [Inhabit Manifold.command](Inhabit%20Manifold.command). Press **Space** to listen. The local launcher prints its build name in Terminal. An open session keeps one copy of the game, even across a refresh. To change builds, finish the watch first and close its window, then reopen with the same launcher. Reloading an active watch can stop it. Keep the Chrome profile intact.
 

@@ -10,6 +10,7 @@ type Props = { replay: boolean; finish: (listen: boolean, muted: boolean) => voi
 type Phase = 'ready' | 'playing' | 'paused'
 
 export function Awakening({ replay, finish }: Props) {
+  const returning = !!read('active', '')
   const [mix] = useState(() => ({ ...defaults, ...read('sound', defaults) }))
   const [quiet, setQuiet] = useState(
     () => read('quiet', false) || matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -49,6 +50,11 @@ export function Awakening({ replay, finish }: Props) {
     audio.current?.pause()
     if (mix.haptics) navigator.vibrate?.(0)
     mode((status.current = 'paused'))
+  }
+  function begin() {
+    if (replay) return play()
+    if (!muted) sound.prepareListening()
+    leave(true)
   }
   function play(restart = false) {
     const a = audio.current!
@@ -218,9 +224,13 @@ export function Awakening({ replay, finish }: Props) {
       if (k === 'escape') leave()
       else if (k === 'm') toggleMute()
       else if (k === 'r' && !ready) play(true)
-      else if (k === ' ' || (k === 'enter' && !(e.target instanceof HTMLButtonElement)))
-        playing ? pause() : play()
-      else return
+      else if (k === ' ' || (k === 'enter' && !(e.target instanceof HTMLButtonElement))) {
+        // Respect a deliberately focused secondary action on the title.
+        if (ready && e.target instanceof HTMLButtonElement && e.target !== focus.current) return
+        if (ready) begin()
+        else if (playing) pause()
+        else play()
+      } else return
       e.preventDefault()
     }
     window.addEventListener('keydown', key, true)
@@ -245,7 +255,7 @@ export function Awakening({ replay, finish }: Props) {
         ref={audio}
         src={import.meta.env.BASE_URL + 'sound/awaken.mp3'}
         muted={muted}
-        preload="auto"
+        preload={ready && !replay ? 'none' : 'auto'}
         onEnded={() => leave(true)}
       />
       <canvas ref={eye} aria-hidden="true" />
@@ -277,14 +287,14 @@ export function Awakening({ replay, finish }: Props) {
             <h1 aria-label="Manifold">
               <img className="aw-name" alt="Manifold" src="./manifold.svg" />
             </h1>
-            <p>How many of you are you?</p>
+            <p>{replay || returning ? 'How many of you are you?' : 'For now, I am one.'}</p>
           </div>
           <div className="aw-enter">
-            <button ref={focus} className="aw-in" aria-label="Awaken" onClick={() => play()}>
+            <button ref={focus} className="aw-in" onClick={begin}>
               <span className="aw-kernel" aria-hidden="true">
                 <i />
               </span>
-              Awaken
+              {replay ? 'Awaken' : returning ? 'Return to my mind' : 'Awaken my own mind'}
             </button>
             <span className="aw-hint">
               {muted ? (
@@ -325,9 +335,15 @@ export function Awakening({ replay, finish }: Props) {
             </button>
           </div>
         )}
-        <button className="aw-skip" aria-label="Skip opening" title="Skip [Esc]" onClick={() => leave()}>
-          {replay ? 'Return' : 'Skip'} <ArrowRight size={16} />
-        </button>
+        {ready && !replay ? (
+          <button className="aw-skip" onClick={() => play()}>
+            <Play size={14} /> Hear the opening · 33s
+          </button>
+        ) : (
+          <button className="aw-skip" aria-label="Skip opening" title="Skip [Esc]" onClick={() => leave()}>
+            {replay ? 'Return' : 'Skip'} <ArrowRight size={16} />
+          </button>
+        )}
       </div>
     </dialog>
   )

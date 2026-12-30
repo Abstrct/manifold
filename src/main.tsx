@@ -235,10 +235,10 @@ function App({ replay, listen, muted }: { replay: () => void; listen: boolean; m
     conductor.shift.wake,
   )
   useEffect(() => {
-    if (!waking || panel !== 'inhabit') return
+    if (!waking || (!starting && panel !== 'inhabit')) return
     wake(false)
     if (!silenced && !document.hidden) hearing.enable()
-  }, [waking, panel, silenced, hearing.enable])
+  }, [waking, starting, panel, silenced, hearing.enable])
   useEffect(() => {
     if (panel === 'birth' && imagined) return rememberHand(null)
     if (!imagined) return
@@ -813,7 +813,9 @@ function Manifold() {
   }, [])
   function enter(heard: boolean, mutedOpening: boolean) {
     if (!mounted) {
-      prior.current = '#inhabit'
+      // A first visit belongs to one hand. Only an existing link should
+      // enter the field without deliberately choosing to observe it.
+      prior.current = read('active', '') ? '#inhabit' : '#life'
       carry(heard)
       mute(mutedOpening)
       mount(true)

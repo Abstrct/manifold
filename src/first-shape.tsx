@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, AudioLines, Volume2, VolumeX } from 'lucide-react'
+import { AudioLines, Eye, Volume2, VolumeX } from 'lucide-react'
 import { useMind } from './model'
 import { sound } from './hearing'
 import { callLength, ripples } from './name-call'
@@ -81,8 +81,8 @@ export default function FirstShape({ quiet, toggle }: { quiet: boolean; toggle: 
   return (
     <>
       <div className="fo-links">
-        <button type="button" onClick={() => open('inhabit')}>
-          <ArrowLeft size={17} /> Inhabit
+        <button type="button" onClick={() => open('inhabit')} title="Observe another mind without joining">
+          <Eye size={17} /> Observe the 33
         </button>
         <button type="button" aria-label="Sound" aria-pressed={hearingNow} title="Sound [M]" onClick={toggle}>
           {hearingNow ? <Volume2 size={19} /> : <VolumeX size={19} />}

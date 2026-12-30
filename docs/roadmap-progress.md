@@ -6,7 +6,7 @@
 
 ## One life across many hands
 
-Start with the sound low. Press **Space** in the opening. At the iris, hold the center and press **↑** to reach for the next life. On a phone, hold a finger at the center and slide to the empty place. The public field follows 33 actual testnet hands. You can try commands there in practice. **Awaken my own mind** starts a separate life.
+Start with the sound low. Press **Space** or choose **Awaken my own mind** on the title screen. Hear your name, choose a supply and awaken one hand. Follow **Find my world**. At the iris, hold the center and press **↑** to reach for the next life. On a phone, hold a finger at the center and slide to the empty place. Before joining, **Observe the 33** lets you practice with public readings from 33 testnet hands.
 
 The dates below belong to a playtest on 29 December 2026. The original 33 spent the session in a production Dream on the preceding build. Four other installations let us grow fourteen fresh hands, work, meet across guilds and risk a guard. We directed both sides of the encounters. Reaching a hand in a public reading never gives control of it.
 

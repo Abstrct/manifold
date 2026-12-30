@@ -207,6 +207,7 @@ export default function Inhabit({ being: b, nursery, quiet, message, toggleSound
   const [grip, grasp] = useState(false)
   const [tending, tend] = useState(false)
   const [guide, teach] = useState(false)
+  const [expanded, expand] = useState(false)
   const controls = useRef<HTMLElement>(null)
   const [naming, name] = useState(false)
   const [seenHint, taught] = useState(false)
@@ -258,6 +259,14 @@ export default function Inhabit({ being: b, nursery, quiet, message, toggleSound
     !alert
       ? impulse
       : undefined
+  // One hand can learn directly from its next real action. Keep the full
+  // field a gesture away and reveal it naturally when another hand arrives.
+  const solo =
+    linked &&
+    hands.length === 1 &&
+    !expanded &&
+    focus === undefined &&
+    (!!life || (!hands[0].body && sense === 'whole' && !taking && !gliding))
   const more =
     hands.length >= 2 &&
     !missing &&
@@ -430,12 +439,14 @@ export default function Inhabit({ being: b, nursery, quiet, message, toggleSound
     return () => window.clearTimeout(id)
   }, [wandering, sense, pace])
   function wander() {
+    expand(true)
     touch(undefined)
     glide(!gliding)
     taught(true)
     box.current?.focus({ preventScroll: true })
   }
   function turn(next: InsideSense, auto = false) {
+    expand(true)
     heard(undefined)
     look(next)
     if (auto || next === 'whole' || next === 'absence' || place.hollow) touch(undefined)
@@ -652,7 +663,7 @@ export default function Inhabit({ being: b, nursery, quiet, message, toggleSound
         <SecondName being={b} nursery={nursery} opening={opening} slot={s.next.slot} close={leaveName} />
       )}
       {!bare && !guide && !grip && !tending && !opening && !contact.palm && (
-        <div className="inc-bottom" data-first={!!life}>
+        <div className="inc-bottom" data-first={!!life} data-solo={solo}>
           <div className="inc-present">
             <button aria-label="Previous bearing" onClick={() => feel(stepHand(s, -1))}>
               <ChevronLeft />
@@ -760,28 +771,45 @@ export default function Inhabit({ being: b, nursery, quiet, message, toggleSound
                 <Hand size={15} /> Grip
               </button>
             )}
-            <button
-              key={missing ? 'missing' : life?.button || go}
-              disabled={life?.disabled}
-              onClick={() => {
-                if (missing) return touch(undefined)
-                if (life) {
-                  if (life.live && document.hidden) return
-                  life.act()
-                  flash(performance.now())
-                } else if (collective) gather(true)
-                else open(go)
-              }}
-              className="inc-go"
-              data-command={!!life?.live}
-            >
-              {missing ? 'Feel all hands' : (life?.button ?? action)}
-              <ArrowUpRight size={15} />
-            </button>
+            {solo && !life ? (
+              <button className="inc-go" onClick={() => m.refresh(hands[0].id)}>
+                Listen again
+              </button>
+            ) : (
+              <button
+                key={missing ? 'missing' : life?.button || go}
+                disabled={life?.disabled}
+                onClick={() => {
+                  if (missing) return touch(undefined)
+                  if (life) {
+                    if (life.live && document.hidden) return
+                    life.act()
+                    flash(performance.now())
+                  } else if (collective) gather(true)
+                  else open(go)
+                }}
+                className="inc-go"
+                data-command={!!life?.live}
+              >
+                {missing ? 'Feel all hands' : (life?.button ?? action)}
+                <ArrowUpRight size={15} />
+              </button>
+            )}
+            {solo && (
+              <button
+                className="inc-more"
+                onClick={() => {
+                  expand(true)
+                  box.current?.focus({ preventScroll: true })
+                }}
+              >
+                <Eye size={16} /> More senses
+              </button>
+            )}
           </div>
         </div>
       )}
-      {!bare && !guide && !grip && !tending && !opening && !contact.palm && (!seenHint || hint) && (
+      {!bare && !guide && !grip && !tending && !opening && !contact.palm && ((!seenHint && !solo) || hint) && (
         <div className="inc-hint">{hint || 'Touch one hand or hold the center'}</div>
       )}
       {guide && !bare && (

@@ -45,6 +45,8 @@ window.put=(o={})=>{
         structId:i?'':'5-20',online:!i&&!!o.open},
       refine:{required:6,progress:hot?o.heat:0,solvedToday:hot,hasSolved:hot,solvedDay:hot?String(day):'0',structId:hot?'5-21':'',online:false}
     }
+    if(o.unbound)Object.assign(p,{planetId:'',planetName:'',fleetId:'',fleetLocation:'',structs:[],planetOre:0,
+      load:0,mine:{required:3,progress:0,solvedToday:false,structId:'',online:false}})
     return feel(id,i,p,tasks[id]?.name,0,false)
   })
   const self=restoreWill({purpose:o.garden?'garden':'freedom'})
@@ -76,6 +78,7 @@ const stubs = {
   'campaign.ts': 'export const canPatrol=()=>false',
   'strategy.ts': 'export const raidHold=()=>true',
   'formation.ts': `export const useDesigns=()=>({}), directive=(_m,_id,order)=>{
+    if(order.kind==='explore'&&!_m.bodies[0].planetId) return {disabled:false,view:{after:1675},issue:()=>{throw Error('unexpected order')}}
     if(order.kind!=='mine'||order.structId!=='5-20')throw Error('unexpected directive')
     return {disabled:false,view:{reserve:0,pending:0}}
   }`,
@@ -179,7 +182,17 @@ test('the second cut, ore and a new landing keep a next choice without automatic
   health()
   const caption = p.locator('.inc-present p')
   const grow = button('Imagine a second hand')
+  await show({ unbound: true, step: true })
+  await button('Find my world').waitFor()
+  assert.equal(await button('Drift').count(), 0)
+  assert.equal(await grow.count(), 0)
+  await image('world')
+  await show({})
   await grow.waitFor()
+  await button('More senses').waitFor()
+  assert.equal(await button('Drift').count(), 0)
+  assert.equal(await button('Every hand').count(), 0)
+  assert.equal(await button('Power').count(), 0)
   assert.match(await caption.innerText(), /Cut 2 of 3 · next opening Tue.*7:00\s?PM local/)
   await image('cut')
   await p.keyboard.press('v')
@@ -251,6 +264,15 @@ test('the second cut, ore and a new landing keep a next choice without automatic
 
   await show({ child: true })
   health()
+  await button('Power').waitFor()
+  await button('Drift').waitFor()
+  assert.equal(await button('More senses').count(), 0)
+  await show({})
+  await button('More senses').tap()
+  await button('Drift').waitFor()
+  await button('Power').waitFor()
+  await grow.waitFor()
+  await show({ child: true })
   await button('Tend').tap()
   const frame = button('Allow one frame'),
     hold = button('Hold to tend')

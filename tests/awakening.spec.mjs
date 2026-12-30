@@ -93,7 +93,8 @@ async function opening(t, hash = '', mobile = false, soundUnavailable = false) {
   }
   const ready = async () => {
     await phase('ready')
-    await button('Awaken').waitFor()
+    await button('Awaken my own mind').waitFor()
+    await button('Hear the opening · 33s').waitFor()
     assert.match(await page.title(), /Manifold/i)
     assert.equal(await page.locator('.app').count(), 0)
     assert.deepEqual(remote, [])
@@ -107,20 +108,73 @@ async function opening(t, hash = '', mobile = false, soundUnavailable = false) {
     assert.equal(await page.locator('.ot-signal').count(), 0)
     await clean()
   }
+  const life = async () => {
+    await page.waitForURL(origin + '/#life')
+    await stage.waitFor({ state: 'hidden' })
+    const form = page.getByRole('dialog', { name: 'First life' })
+    await form.getByLabel('Designation').waitFor()
+    await form.getByRole('button', { name: 'Awaken', exact: true }).waitFor()
+    assert.equal(await page.locator('.inc, .shared-mind').count(), 0)
+    await unlinked()
+    return form
+  }
   const field = async () => {
     await page.locator('.inc').waitFor()
     await stage.waitFor({ state: 'hidden' })
     await page.waitForURL(origin + '/#inhabit')
     await page.getByRole('button', { name: 'Awaken my own mind', exact: true }).waitFor()
-    await clean()
+    await unlinked()
   }
-  return { page, stage, ready, phase, button, choose, clean, unlinked, other, field }
+  return { page, stage, ready, phase, button, choose, clean, unlinked, other, field, life }
 }
 
-test('Manifold stays quiet until invited, plays the opening and enters Inhabit as an observer', async (t) => {
-  const { page, stage, ready, phase, button, choose, clean, field } = await opening(t)
+test('The first gesture opens my own voice without starting the film, the chorus or a new player', async (t) => {
+  const { page, ready, choose, life, unlinked } = await opening(t)
   await ready()
-  await choose('Awaken')
+  await page.evaluate(() => {
+    window.films = 0
+    document.addEventListener(
+      'play',
+      (e) => {
+        if (e.target.closest('.awakening')) window.films++
+      },
+      true,
+    )
+  })
+  await choose('Awaken my own mind')
+  const form = await life()
+  await form.getByTitle('Sound [M]').and(page.locator('[aria-pressed=true]')).waitFor()
+  await form.getByLabel('Designation').fill('Alba')
+  await form.getByRole('button', { name: 'Hear this name' }).click()
+  assert.equal(await page.evaluate(() => window.films), 0)
+  await unlinked()
+})
+
+test('The footer leaves the first gesture reachable on a landscape phone', async (t) => {
+  const { page, ready, choose, life } = await opening(t, '', true)
+  await page.setViewportSize({ width: 640, height: 320 })
+  await ready()
+  await choose('Awaken my own mind')
+  await life()
+})
+
+test('A returning installation heads back to its hands and never enrolls again on Space', async (t) => {
+  const { page, stage, button } = await opening(t)
+  await page.evaluate(() => localStorage.setItem('echo.active', JSON.stringify('linked')))
+  await page.reload()
+  await button('Return to my mind').waitFor()
+  await page.keyboard.press('Space')
+  await page.waitForURL(origin + '/#inhabit')
+  await stage.waitFor({ state: 'hidden' })
+  await page.getByText(/My saved hands changed/).waitFor()
+  assert.equal(await page.locator('.life-dialog').count(), 0)
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('echo.active'))), 'linked')
+})
+
+test('The optional opening carries sound to my own first life', async (t) => {
+  const { page, stage, ready, phase, button, choose, clean, life } = await opening(t)
+  await ready()
+  await choose('Hear the opening · 33s')
   await phase('playing')
   const audio = stage.locator('audio[src]')
   await page.waitForFunction(() => {
@@ -144,19 +198,15 @@ test('Manifold stays quiet until invited, plays the opening and enters Inhabit a
   await audio.evaluate((a) => {
     a.currentTime = a.duration - 0.7
   })
-  await field()
+  const form = await life()
   await page.evaluate(
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
   )
-  await clean()
-  await page.getByTitle('Sound [M]').and(page.locator('[aria-pressed=true]')).waitFor()
-  await page.keyboard.press('o')
-  await page.locator('.ot').waitFor()
-  await clean()
+  await form.getByTitle('Sound [M]').and(page.locator('[aria-pressed=true]')).waitFor()
 })
 
 test('A small reduced-motion screen can mute, pause, restart and skip a direct opening', async (t) => {
-  const { stage, ready, button, choose, phase, field } = await opening(t, '#awaken', true)
+  const { stage, ready, button, choose, phase, life } = await opening(t, '#awaken', true)
   const fits = async () => {
     const overflow = await stage.evaluate(async (el) => {
       await document.fonts.ready
@@ -173,7 +223,7 @@ test('A small reduced-motion screen can mute, pause, restart and skip a direct o
   }
   await ready()
   await fits()
-  await choose('Awaken')
+  await choose('Hear the opening · 33s')
   await phase('playing')
   await choose('Mute opening')
   await choose('Unmute opening')
@@ -183,27 +233,27 @@ test('A small reduced-motion screen can mute, pause, restart and skip a direct o
   await choose('Restart opening')
   await button('Skip opening').waitFor()
   await choose('Skip opening')
-  await field()
+  await life()
 })
 
-test('Escape from a fresh title enters Inhabit silently without creating a profile', async (t) => {
-  const { page, ready, field } = await opening(t)
+test('Escape from the title opens my own life silently without creating a profile', async (t) => {
+  const { page, ready, life } = await opening(t)
   await ready()
   await page.keyboard.press('Escape')
-  await field()
-  assert.equal(await page.getByTitle('Sound [M]').getAttribute('aria-pressed'), 'false')
+  const form = await life()
+  assert.equal(await form.getByTitle('Sound [M]').getAttribute('aria-pressed'), 'false')
 })
 
-test('Explicit opening mute keeps Inhabit quiet until I choose sound', async (t) => {
-  const { page, ready, field, choose } = await opening(t)
+test('Space starts a new life silently after muting the title', async (t) => {
+  const { page, ready, life } = await opening(t)
   await ready()
-  await choose('Mute opening')
-  await page.keyboard.press('Escape')
-  await field()
-  const sound = page.getByTitle('Sound [M]')
+  await page.keyboard.press('m')
+  await page.keyboard.press('Space')
+  const form = await life()
+  const sound = form.getByTitle('Sound [M]')
   assert.equal(await sound.getAttribute('aria-pressed'), 'false')
   await page.keyboard.press('m')
-  await page.getByTitle('Sound [M]').and(page.locator('[aria-pressed=true]')).waitFor()
+  await sound.and(page.locator('[aria-pressed=true]')).waitFor()
 })
 
 test('On a phone, Other and a direct life link offer enrollment without sending an order', async (t) => {
@@ -251,7 +301,7 @@ test('On a phone, Other and a direct life link offer enrollment without sending 
 })
 
 test('A new witness can learn by touch, find both practices and leave without giving an order', async (t) => {
-  const { page, ready, choose, field, unlinked } = await opening(t, '', true)
+  const { page, ready, choose, field, life, unlinked } = await opening(t, '', true)
   await page.setViewportSize({ width: 390, height: 844 })
   await ready()
   let height = 5400
@@ -299,7 +349,9 @@ test('A new witness can learn by touch, find both practices and leave without gi
       )
     }
   }
-  await choose('Skip opening')
+  await choose('Awaken my own mind')
+  await life()
+  await button('Observe the 33').tap()
   await field()
   const signal = page.getByText('33 hands in reach · 0 out of contact')
   await signal.waitFor()
@@ -351,13 +403,13 @@ test('A direct game link bypasses the title and HUD replay restores the same sen
 })
 
 test('Missing speech asset keeps a clock, captions, controls and a silent exit', async (t) => {
-  const { page, stage, choose, ready, field } = await opening(t, '', false, true)
+  const { stage, choose, ready, life } = await opening(t, '', false, true)
   await ready()
-  await choose('Awaken')
+  await choose('Hear the opening · 33s')
   await stage.getByText('Captions only').waitFor()
   await stage.getByText('I am here.', { exact: true }).waitFor()
   await choose('Pause opening')
   await choose('Skip opening')
-  await field()
-  assert.equal(await page.getByTitle('Sound [M]').getAttribute('aria-pressed'), 'false')
+  const form = await life()
+  assert.equal(await form.getByTitle('Sound [M]').getAttribute('aria-pressed'), 'false')
 })

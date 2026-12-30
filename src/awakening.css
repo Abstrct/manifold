@@ -56,6 +56,10 @@ dialog.awakening[open] {
 }
 .aw-base {
   bottom: max(2.9dvh, env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+.aw-base button {
+  pointer-events: auto;
 }
 .aw-tools,
 .aw-brand,
@@ -94,6 +98,9 @@ dialog.awakening[open] {
 }
 .aw-base .aw-skip {
   font: 500 14px var(--head);
+}
+.aw-base .aw-skip:hover {
+  color: #a1fae5;
 }
 .aw-title,
 .aw-enter,
@@ -138,13 +145,14 @@ dialog.awakening[open] {
   position: relative;
   isolation: isolate;
   height: 56px;
-  padding: 0 37px;
-  gap: 17px;
+  padding: 0 clamp(17px, 5.5vw, 37px);
+  gap: clamp(10px, 3vw, 17px);
+  white-space: nowrap;
   border-radius: 32px;
   border: 1px solid #e5cfadad;
   color: #fff4de;
-  font: 500 14px var(--head);
-  letter-spacing: 0.225em;
+  font: 500 clamp(12px, 3.55vw, 14px) var(--head);
+  letter-spacing: 0.17em;
   text-transform: uppercase;
   background: linear-gradient(110deg, #182326ed, #161614f5 55%, #281d16eb);
   box-shadow:
@@ -250,6 +258,11 @@ dialog.awakening[open] {
     bottom: max(10px, env(safe-area-inset-bottom));
   }
 }
+@media (max-width: 370px) {
+  .aw-base .aw-skip {
+    font-size: 12px;
+  }
+}
 @media (max-height: 640px) and (orientation: landscape) {
   .aw-title h1 {
     width: min(47dvh, 36vw);
@@ -259,16 +272,16 @@ dialog.awakening[open] {
     margin-top: 2.3dvh;
   }
   .aw-enter {
-    top: 84.7%;
+    top: min(82%, calc(100% - 78px));
     gap: 10px;
   }
   .awakening .aw-in {
-    height: 43px;
+    height: 44px;
     font-size: 12px;
     padding: 0 23px;
   }
   .aw-hint {
-    font-size: 11px;
+    display: none;
   }
   .aw-top {
     top: 4px;

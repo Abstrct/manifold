@@ -217,6 +217,25 @@
 .inc-controls button.first svg {
   color: var(--inc-accent);
 }
+.inc-bottom[data-solo='true'] :is(.inc-track, .inc-present > button, .inc-listen, [aria-label='Drift']) {
+  display: none;
+}
+.inc-bottom[data-solo='true'] .inc-present {
+  justify-content: center;
+}
+.inc-bottom[data-solo='true'] .inc-controls {
+  flex-direction: column;
+  margin-top: clamp(12px, 2.5dvh, 32px);
+  gap: 5px;
+}
+.inc-bottom[data-solo='true'] button.inc-go {
+  font-size: 15px;
+  max-width: 100%;
+  min-height: 44px;
+}
+.inc-bottom[data-solo='true'] button.inc-more {
+  min-height: 44px;
+}
 .inc-bare .inc-top {
   background: none;
   opacity: 0.29;
@@ -490,6 +509,11 @@
   }
 }
 @media (max-height: 600px) and (orientation: landscape) {
+  .inc-bottom[data-solo='true'] .inc-controls {
+    flex-direction: row;
+    margin-top: 3px;
+    gap: 18px;
+  }
   .inc-top {
     padding-block: 5px;
   }
